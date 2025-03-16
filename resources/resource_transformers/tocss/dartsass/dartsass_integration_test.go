@@ -904,5 +904,5 @@ moo { color: #fff; }
 `
 
 	b, err := hugolib.TestE(t, files)
-	b.Assert(err, qt.ErrorMatches, `(?s).*Dart Sass not found; install it or add its location to PATH, see https://gohugo.io/functions/css/sass/#dart-sass.*`)
+	b.Assert(err, qt.ErrorMatches, `(?s).*Dart Sass not found; install it or add its location to PATH, see https://gohugo.io/docs/reference/functions/css/sass/#dart-sass.*`)
 }
