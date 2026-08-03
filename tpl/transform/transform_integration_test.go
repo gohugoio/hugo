@@ -122,7 +122,7 @@ code:{{ transform.Highlight "" (dict "type" "go" "code" "i = 42") }}
 
 	b := hugolib.Test(t, files)
 
-	want := `<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-go" data-lang="go"><span class="line"><span class="cl"><span class="nx">i</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">42</span></span></span></code></pre></div>`
+	want := `<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-go" data-lang="go"><span class="line"><span class="cl"><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">42</span></span></span></code></pre></div>`
 
 	b.AssertFileContent("public/index.html",
 		"lang:"+want,

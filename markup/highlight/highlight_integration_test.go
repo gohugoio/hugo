@@ -117,7 +117,7 @@ i = 42
 	b := hugolib.Test(t, files)
 
 	b.AssertFileContent("public/p1/index.html",
-		`<div class="highlight my-class"><pre tabindex="0" class="chroma"><code class="language-go" data-lang="go"><span class="line"><span class="cl"><span class="nx">i</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">42</span></span></span></code></pre></div>`,
+		`<div class="highlight my-class"><pre tabindex="0" class="chroma"><code class="language-go" data-lang="go"><span class="line"><span class="cl"><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">42</span></span></span></code></pre></div>`,
 	)
 	b.AssertFileContent("public/p2/index.html",
 		`<div class="highlight my-class"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">i = 42</span></span></code></pre></div>`,
