@@ -13,11 +13,16 @@ enableRobotsTXT = true
 
 By default, Hugo generates robots.txt using an [embedded template][].
 
+With `baseURL` set to `'https://example.org/'`, Hugo generates this `robots.txt` file:
+
 ```text
 User-agent: *
+Sitemap: https://example.org/sitemap.xml
 ```
 
 Search engines that honor the Robots Exclusion Protocol interpret this as permission to crawl everything on the site.
+
+Hugo omits the `Sitemap` directive when sitemap generation is disabled. For multilingual single-host projects, the directive points to the sitemap index.
 
 ## Override the embedded template
 
