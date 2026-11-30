@@ -246,3 +246,32 @@ CSS: {{ $css.Content | safeCSS }}|
 
 	b.AssertFileContent("public/index.html", ".tailwindcss-security-error-ignored")
 }
+
+// See issue 15682.
+func TestTailwindCSSExternalURLImport(t *testing.T) {
+	t.Parallel()
+	htesting.SkipSlowTestUnlessCI(t)
+
+	files := `
+-- hugo.toml --
+disableKinds = ['page','rss','section','sitemap','taxonomy','term']
+security.exec.allow = ['^go$', '^git$', '^node$', '^tailwindcss$']
+-- assets/css/main.css --
+@import "tailwindcss";
+@import "https://example.org/a.css";
+.x {color: blue;}
+-- layouts/home.html --
+{{ (resources.Get "css/main.css" | css.TailwindCSS).Publish }}
+-- package.json --
+{
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.7",
+    "tailwindcss": "^4.1.7"
+  }
+}
+`
+
+	b := hugolib.Test(t, files, hugolib.TestOptOsFs(), hugolib.TestOptWithNpmInstall(), hugolib.TestOptInfo())
+
+	b.AssertFileContent("public/css/main.css", `@import "https://example.org/a.css";`)
+}

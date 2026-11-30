@@ -41,6 +41,7 @@ const importIdentifier = "@import"
 var (
 	cssSyntaxErrorRe = regexp.MustCompile(`> (\d+) \|`)
 	shouldImportRe   = regexp.MustCompile(`^@import ["'](.*?)["'];?\s*(/\*.*\*/)?$`)
+	urlImportRe      = regexp.MustCompile(`^([a-zA-Z][a-zA-Z0-9+.-]*:|//)`)
 )
 
 type fileOffset struct {
@@ -222,6 +223,7 @@ func (imp *importResolver) resolve() (io.Reader, error) {
 // This is not:
 //
 //	@import url("navigation.css");
+//	@import "https://example.org/navigation.css";
 //	@import "mobstyle.css" screen and (max-width: 768px);
 func (imp *importResolver) shouldImport(s string) bool {
 	if !strings.HasPrefix(s, importIdentifier) {
@@ -237,6 +239,10 @@ func (imp *importResolver) shouldImport(s string) bool {
 	}
 
 	if len(m) != 3 {
+		return false
+	}
+
+	if urlImportRe.MatchString(m[1]) {
 		return false
 	}
 
