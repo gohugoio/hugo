@@ -99,8 +99,8 @@ func (imp *importResolver) importRecursive(
 ) (int, string, error) {
 	basePath := path.Dir(inPath)
 
-	var replacements []string
 	lines := strings.Split(content, "\n")
+	replaced := false
 
 	trackLine := func(i, offset int, line string) {
 		// TODO(bep) this is not very efficient.
@@ -167,8 +167,8 @@ func (imp *importResolver) importRecursive(
 
 			if imp.contentSeen[hash] {
 				i++
-				// Just replace the line with an empty string.
-				replacements = append(replacements, []string{line, ""}...)
+				lines[offset] = ""
+				replaced = true
 				trackLine(i, offset, "IMPORT")
 				continue
 			}
@@ -185,15 +185,13 @@ func (imp *importResolver) importRecursive(
 
 			i += l
 
-			importContent = []byte(nested)
-
-			replacements = append(replacements, []string{line, string(importContent)}...)
+			lines[offset] = nested
+			replaced = true
 		}
 	}
 
-	if len(replacements) > 0 {
-		repl := strings.NewReplacer(replacements...)
-		content = repl.Replace(content)
+	if replaced {
+		content = strings.Join(lines, "\n")
 	}
 
 	return i, content, nil

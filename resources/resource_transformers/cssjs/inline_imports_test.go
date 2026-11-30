@@ -134,6 +134,30 @@ E_STYLE`)
 	})
 }
 
+// See issue 15681.
+func TestImportResolverDuplicateImportInSameFile(t *testing.T) {
+	c := qt.New(t)
+	fs := afero.NewMemMapFs()
+	c.Assert(afero.WriteFile(fs, "a.css", []byte("A_STYLE"), 0o777), qt.IsNil)
+
+	mainStyles := strings.NewReader(`@import "a.css";
+LOCAL_STYLE
+@import "a.css";`)
+
+	imp := newImportResolver(
+		t.Context(),
+		mainStyles,
+		"styles.css",
+		InlineImports{},
+		fs, loggers.NewDefault(),
+		identity.NopManager,
+	)
+
+	r, err := imp.resolve()
+	c.Assert(err, qt.IsNil)
+	c.Assert(helpers.ReaderToString(r), qt.Equals, "A_STYLE\nLOCAL_STYLE\n")
+}
+
 func TestImportResolverImportContext(t *testing.T) {
 	c := qt.New(t)
 	fs := afero.NewMemMapFs()
