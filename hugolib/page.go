@@ -184,6 +184,11 @@ func (ps *pageState) Param(key any) (any, error) {
 	return resource.Param(ps, ps.s.Params(), key)
 }
 
+// Key returns a unique key for this page and its current output format, used to e.g. hashing.
+func (ps *pageState) Key() string {
+	return ps.Path() + ps.pageOutput.f.Name
+}
+
 // RelatedKeywords implements the related.Document interface needed for fast page searches.
 func (ps *pageState) RelatedKeywords(cfg related.IndexConfig) ([]string, error) {
 	v, found, err := page.NamedPageMetaValue(ps, cfg.Name)

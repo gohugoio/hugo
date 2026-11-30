@@ -2500,3 +2500,28 @@ p1 v1
 	b.EditFileReplaceAll("content/p1.md", "p1 v1", "p1 v2").Build()
 	b.AssertFileContent("public/p1/index.html", "p1 v2")
 }
+
+// See issue 15674.
+func TestRebuildEditSectionIndexDebugLogging(t *testing.T) {
+	t.Parallel()
+	files := `
+-- hugo.toml --
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "robotsTXT", "404"]
+-- content/docs/_index.md --
+---
+title: "Docs"
+---
+-- content/docs/b.md --
+---
+title: "B"
+date: 2024-02-01
+---
+-- layouts/list.html --
+List: {{ .Title }}|{{ .Content }}|
+-- layouts/page.html --
+Page: {{ .Title }}|
+`
+	b := Test(t, files, TestOptRunning(), TestOptDebug())
+	b.EditFileReplaceAll("content/docs/_index.md", `title: "Docs"`, `title: "Docs Edited"`).Build()
+	b.AssertFileContent("public/docs/index.html", "List: Docs Edited|")
+}
