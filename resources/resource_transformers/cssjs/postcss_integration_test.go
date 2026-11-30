@@ -186,6 +186,34 @@ func TestTransformPostCSSImporSkipInlineImportsNotFound(t *testing.T) {
 	s.AssertFileContent("public/css/styles.css", `@import "components/doesnotexist.css";`)
 }
 
+// See issue 15682.
+func TestTransformPostCSSExternalURLImport(t *testing.T) {
+	htesting.SkipSlowTestUnlessCI(t)
+
+	files := `
+-- hugo.toml --
+disableKinds = ['page','rss','section','sitemap','taxonomy','term']
+-- assets/css/main.css --
+@import "https://example.org/a.css";
+@import "//example.org/b.css";
+.x {color: blue;}
+-- layouts/home.html --
+{{ (resources.Get "css/main.css" | css.PostCSS (dict "inlineImports" true)).Publish }}
+-- package.json --
+{
+  "devDependencies": {
+    "postcss-cli": "11.0.0"
+  }
+}
+-- postcss.config.js --
+module.exports = {};
+`
+
+	b := hugolib.Test(t, files, hugolib.TestOptOsFs(), hugolib.TestOptWithNpmInstall(), hugolib.TestOptInfo())
+
+	b.AssertFileContent("public/css/main.css", `@import "https://example.org/a.css";`, `@import "//example.org/b.css";`)
+}
+
 // Issue 9787
 func TestTransformPostCSSResourceCacheWithPathInBaseURL(t *testing.T) {
 	if !htesting.IsCI() {
