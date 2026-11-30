@@ -1225,6 +1225,7 @@ Home.
 	b.Assert(len(b.H.Sites), qt.Equals, 1)
 }
 
+// See issue 15665.
 func TestDisableDefaultLanguageRedirect(t *testing.T) {
 	t.Parallel()
 
@@ -1239,12 +1240,19 @@ title = "English Title"
 title = "Swedish Title"
 -- layouts/home.html --
 Home.
-
-
 `
 	b := Test(t, files)
 
 	b.Assert(len(b.H.Sites), qt.Equals, 2)
+	b.Assert(b.H.Configs.Base.DisableDefaultSiteRedirect, qt.IsTrue)
+	b.AssertFileExists("public/index.html", false)
+
+	b = Test(t, strings.ReplaceAll(files, "disableDefaultLanguageRedirect = true", "disableDefaultLanguageRedirect = true\ndisableDefaultSiteRedirect = false"))
+	b.Assert(b.H.Configs.Base.DisableDefaultSiteRedirect, qt.IsFalse)
+	b.AssertFileExists("public/index.html", true)
+
+	b = Test(t, strings.ReplaceAll(files, "disableDefaultLanguageRedirect = true", "disableDefaultLanguageRedirect = false\ndisableDefaultSiteRedirect = true"))
+	b.Assert(b.H.Configs.Base.DisableDefaultSiteRedirect, qt.IsTrue)
 	b.AssertFileExists("public/index.html", false)
 }
 

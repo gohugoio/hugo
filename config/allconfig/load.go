@@ -205,6 +205,13 @@ func (l configLoader) normalizeCfg(cfg config.Provider) error {
 		}
 	}
 
+	if b, ok := cfg.Get("disableDefaultLanguageRedirect").(bool); ok {
+		hugo.Deprecate("project config disableDefaultLanguageRedirect", "Use disableDefaultSiteRedirect instead.", "v0.172.0")
+		if b && !cfg.IsSet("disableDefaultSiteRedirect") {
+			cfg.Set("disableDefaultSiteRedirect", true)
+		}
+	}
+
 	return nil
 }
 

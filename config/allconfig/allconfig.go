@@ -647,11 +647,6 @@ type RootConfig struct {
 	// If not set, we will use the first output format.
 	DefaultOutputFormat string
 
-	// Disable generation of redirect to the default language when DefaultContentLanguageInSubdir is enabled.
-	// Note that this currently is an alias for DisableDefaultSiteRedirect introduced in v0.154.5.
-	// It's not obvious how a more fine grained setup would work.
-	DisableDefaultLanguageRedirect bool
-
 	// Disable generation of redirects to the default site when DefaultContentRoleInSubdir or DefaultContentVersionInSubdir or DefaultContentLanguageInSubdir is enabled.
 	// The default site is the site is the combination of defaultContentLanguage, defaultContentVersion and defaultContentRole.
 	DisableDefaultSiteRedirect bool
