@@ -151,6 +151,9 @@ func (po *pageOutput) Aliases() []string {
 
 // Key returns a unique key for this page output, used to e.g. hashing.
 func (po *pageOutput) Key() string {
+	if po == nil || po.p == nil {
+		return ""
+	}
 	return po.p.Path() + po.f.Name
 }
 
