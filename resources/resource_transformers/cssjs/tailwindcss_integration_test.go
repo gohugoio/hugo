@@ -14,6 +14,7 @@
 package cssjs_test
 
 import (
+	"strings"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -104,6 +105,40 @@ CSS: {{ $css.Content | safeCSS }}|
 		".foo {\n    color: blue;\n  }",
 		".bar {\n    color: green;\n  }",
 	)
+}
+
+// See issue 15681.
+func TestTailwindCSSDuplicateImportInSameFile(t *testing.T) {
+	t.Parallel()
+	htesting.SkipSlowTestUnlessCI(t)
+
+	files := `
+-- hugo.toml --
+disableKinds = ['page','rss','section','sitemap','taxonomy','term']
+security.exec.allow = ['^go$', '^git$', '^node$', '^tailwindcss$']
+-- assets/css/main.css --
+@import "tailwindcss";
+@import "./parts/a.css";
+.x {color: blue;}
+@import "./parts/a.css";
+-- assets/css/parts/a.css --
+.part-a {color: red;}
+-- layouts/home.html --
+{{ $css := resources.Get "css/main.css" | css.TailwindCSS }}
+CSS: {{ $css.Content | safeCSS }}|
+-- package.json --
+{
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.7",
+    "tailwindcss": "^4.1.7"
+  }
+}
+`
+
+	b := hugolib.Test(t, files, hugolib.TestOptOsFs(), hugolib.TestOptWithNpmInstall(), hugolib.TestOptInfo())
+
+	b.AssertFileContent("public/index.html", ".part-a {")
+	b.Assert(strings.Count(b.FileContent("public/index.html"), ".part-a {"), qt.Equals, 1)
 }
 
 func TestTailwindCSSNoInlineImportsIssue13719(t *testing.T) {
