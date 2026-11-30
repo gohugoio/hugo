@@ -331,7 +331,7 @@ func (s *Site) renderAliasesForPage(p *pageState) error {
 // The default site is the site is the combination of defaultContentLanguage,
 // defaultContentVersion and defaultContentRole.
 func (s *Site) renderDefaultSiteRedirect(home *pageState) error {
-	if s.conf.DisableDefaultLanguageRedirect || s.conf.DisableDefaultSiteRedirect {
+	if s.conf.DisableDefaultSiteRedirect {
 		return nil
 	}
 
