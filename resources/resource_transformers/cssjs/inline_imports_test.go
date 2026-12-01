@@ -65,6 +65,9 @@ func TestShouldImport(t *testing.T) {
 		{input: `@import url("navigation.css");`, expect: false},
 		{input: `@import url('https://fonts.googleapis.com/css?family=Open+Sans:400,400i,800,800i&display=swap');`, expect: false},
 		{input: `@import "printstyle.css" print;`, expect: false},
+		{input: `@import "https://example.org/styles.css";`, expect: false},
+		{input: `@import "http://example.org/styles.css";`, expect: false},
+		{input: `@import "//example.org/styles.css";`, expect: false},
 	} {
 		c.Assert(imp.shouldImport(test.input), qt.Equals, test.expect)
 	}
@@ -245,4 +248,36 @@ LOCAL_STYLE
 		}
 
 	}
+}
+
+// Issue 15682.
+func TestImportResolverSkipsRemoteImports(t *testing.T) {
+	c := qt.New(t)
+	fs := afero.NewMemMapFs()
+
+	writeFile := func(name, content string) {
+		c.Assert(afero.WriteFile(fs, name, []byte(content), 0o777), qt.IsNil)
+	}
+
+	writeFile("local.css", "LOCAL_STYLE")
+
+	mainStyles := strings.NewReader(`@import "https://example.org/styles.css";
+@import "//example.org/styles.css";
+@import "local.css";`)
+
+	imp := newImportResolver(
+		t.Context(),
+		mainStyles,
+		"styles.css",
+		InlineImports{},
+		fs, loggers.NewDefault(),
+		identity.NopManager,
+	)
+
+	r, err := imp.resolve()
+	c.Assert(err, qt.IsNil)
+
+	c.Assert(helpers.ReaderToString(r), hqt.IsSameString, `@import "https://example.org/styles.css";
+@import "//example.org/styles.css";
+LOCAL_STYLE`)
 }

@@ -246,7 +246,16 @@ func (imp *importResolver) shouldImport(s string) bool {
 		return false
 	}
 
+	// The browser fetches remote imports itself.
+	if isRemoteImport(m[1]) {
+		return false
+	}
+
 	return true
+}
+
+func isRemoteImport(s string) bool {
+	return strings.HasPrefix(s, "//") || strings.Contains(s, "://")
 }
 
 func (imp *importResolver) toFileError(output string) error {
