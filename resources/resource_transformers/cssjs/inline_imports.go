@@ -99,7 +99,9 @@ func (imp *importResolver) importRecursive(
 ) (int, string, error) {
 	basePath := path.Dir(inPath)
 
-	var replacements []string
+	// Replace by line index: two imports of the same file share the same line
+	// text, and a text replacer would inline the first match twice.
+	replacements := make(map[int]string)
 	lines := strings.Split(content, "\n")
 
 	trackLine := func(i, offset int, line string) {
@@ -168,7 +170,7 @@ func (imp *importResolver) importRecursive(
 			if imp.contentSeen[hash] {
 				i++
 				// Just replace the line with an empty string.
-				replacements = append(replacements, []string{line, ""}...)
+				replacements[offset] = ""
 				trackLine(i, offset, "IMPORT")
 				continue
 			}
@@ -187,14 +189,15 @@ func (imp *importResolver) importRecursive(
 
 			importContent = []byte(nested)
 
-			replacements = append(replacements, []string{line, string(importContent)}...)
+			replacements[offset] = string(importContent)
 		}
 	}
 
-	if len(replacements) > 0 {
-		repl := strings.NewReplacer(replacements...)
-		content = repl.Replace(content)
+	for offset, replacement := range replacements {
+		// Keep the leading whitespace of the line being replaced.
+		lines[offset] = strings.Replace(lines[offset], strings.TrimSpace(lines[offset]), replacement, 1)
 	}
+	content = strings.Join(lines, "\n")
 
 	return i, content, nil
 }

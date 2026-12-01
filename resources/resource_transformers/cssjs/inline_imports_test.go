@@ -246,3 +246,31 @@ LOCAL_STYLE
 
 	}
 }
+
+// Issue 15681.
+func TestImportResolverInlinesDuplicateImportOnce(t *testing.T) {
+	c := qt.New(t)
+	fs := afero.NewMemMapFs()
+	c.Assert(fs.MkdirAll("parts", 0o777), qt.IsNil)
+	c.Assert(afero.WriteFile(fs, "parts/a.css", []byte(".part-a { color: red; }"), 0o777), qt.IsNil)
+
+	mainStyles := strings.NewReader(`@import "parts/a.css";
+.x { y: 1; }
+@import "parts/a.css";`)
+
+	imp := newImportResolver(
+		t.Context(),
+		mainStyles,
+		"main.css",
+		InlineImports{},
+		fs, loggers.NewDefault(),
+		identity.NopManager,
+	)
+
+	r, err := imp.resolve()
+	c.Assert(err, qt.IsNil)
+
+	c.Assert(helpers.ReaderToString(r), hqt.IsSameString, `.part-a { color: red; }
+.x { y: 1; }
+`)
+}
