@@ -7,7 +7,7 @@
 		{{- with $u.RawQuery -}}
 			{{- $src = printf "%s?%s" $src . -}}
 		{{- end -}}
-		{{- with $u.Fragment -}}
+		{{- with $u.EscapedFragment -}}
 			{{- $src = printf "%s#%s" $src . -}}
 		{{- end -}}
 	{{- end -}}
