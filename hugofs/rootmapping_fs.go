@@ -105,6 +105,9 @@ func NewRootMappingFs(fs afero.Fs, rms ...*RootMapping) (*RootMappingFs, error) 
 			dirFrom, nameFrom := filepath.Split(rm.From)
 			dirTo, nameTo := filepath.Split(rm.To)
 			dirFrom, dirTo = strings.TrimSuffix(dirFrom, filepathSeparator), strings.TrimSuffix(dirTo, filepathSeparator)
+			if dirTo == "" {
+				dirTo = filepathSeparator
+			}
 			rm.From = dirFrom
 			singleFileMeta := rm.Meta.Copy()
 			singleFileMeta.Name = nameFrom

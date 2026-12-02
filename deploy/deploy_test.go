@@ -244,7 +244,7 @@ func TestWalkLocal(t *testing.T) {
 
 	for desc, tc := range tests {
 		t.Run(desc, func(t *testing.T) {
-			fs := afero.NewMemMapFs()
+			fs := newMemPublishFs(t)
 			for _, name := range tc.Given {
 				dir, _ := path.Split(name)
 				if dir != "" {
@@ -301,7 +301,7 @@ func TestStripIndexHTML(t *testing.T) {
 
 func TestStripIndexHTMLMatcher(t *testing.T) {
 	// StripIndexHTML should not affect matchers.
-	fs := afero.NewMemMapFs()
+	fs := newMemPublishFs(t)
 	if err := fs.Mkdir("dir", 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -590,7 +590,7 @@ func initFsTests(t *testing.T) []*fsTest {
 	tmpfsdir := t.TempDir()
 	tmpbucketdir := t.TempDir()
 
-	memfs := afero.NewMemMapFs()
+	memfs := newMemPublishFs(t)
 	membucket := memblob.OpenBucket(nil)
 	t.Cleanup(func() { membucket.Close() })
 
@@ -1099,4 +1099,14 @@ func newDeployer() *Deployer {
 		logger: loggers.NewDefault(),
 		cfg:    deployconfig.DeployConfig{Workers: 2},
 	}
+}
+
+// newMemPublishFs returns an in-memory filesystem rooted at an existing
+// publish dir, like the one Hugo passes to the deployer.
+func newMemPublishFs(t testing.TB) afero.Fs {
+	fs := afero.NewMemMapFs()
+	if err := fs.MkdirAll("/public", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return hugofs.NewBasePathFs(fs, "/public")
 }

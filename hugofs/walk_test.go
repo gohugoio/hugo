@@ -37,7 +37,7 @@ func TestWalk(t *testing.T) {
 	afero.WriteFile(fs, "c.txt", []byte("content"), 0o777)
 	afero.WriteFile(fs, "a.txt", []byte("content"), 0o777)
 
-	names, err := collectPaths(fs, "")
+	names, err := collectPaths(fs, "/")
 
 	c.Assert(err, qt.IsNil)
 	c.Assert(names, qt.DeepEquals, []string{"/a.txt", "/b.txt", "/c.txt"})
