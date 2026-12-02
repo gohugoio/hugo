@@ -22,19 +22,19 @@ import (
 	"github.com/spf13/afero"
 )
 
-// symlinkChecker caches Lstat results for directories.
+// SymlinkChecker caches Lstat results for directories.
 // We assume that symlinks are not created or removed while Hugo is running.
-type symlinkChecker struct {
+type SymlinkChecker struct {
 	fs    afero.Fs
 	cache *hmaps.Cache[string, bool]
 }
 
-func newSymlinkChecker(fs afero.Fs) *symlinkChecker {
-	return &symlinkChecker{fs: fs, cache: hmaps.NewCacheWithOptions[string, bool](hmaps.CacheOptions{Size: 10000})}
+func NewSymlinkChecker(fs afero.Fs) *SymlinkChecker {
+	return &SymlinkChecker{fs: fs, cache: hmaps.NewCacheWithOptions[string, bool](hmaps.CacheOptions{Size: 10000})}
 }
 
 // isSymlink reports whether name is a symlink. A missing name is not a symlink.
-func (c *symlinkChecker) isSymlink(name string) (bool, error) {
+func (c *SymlinkChecker) isSymlink(name string) (bool, error) {
 	return c.cache.GetOrCreate(name, func() (bool, error) {
 		fi, err := LstatIfPossible(c.fs, name)
 		if err != nil {
@@ -49,7 +49,7 @@ func (c *symlinkChecker) isSymlink(name string) (bool, error) {
 
 // hasSymlinkParent reports whether dir or any of its parents below base is a symlink.
 // base itself is not checked; an empty base walks to the root of fs.
-func (c *symlinkChecker) hasSymlinkParent(base, dir string) (bool, error) {
+func (c *SymlinkChecker) hasSymlinkParent(base, dir string) (bool, error) {
 	for dir != base && dir != "." {
 		parent := filepath.Dir(dir)
 		if parent == dir {
@@ -64,10 +64,10 @@ func (c *symlinkChecker) hasSymlinkParent(base, dir string) (bool, error) {
 	return false, nil
 }
 
-// isSymlinkOrHasSymlinkParent reports whether name is a symlink or has a symlinked parent below base.
+// IsSymlinkOrHasSymlinkParent reports whether name is a symlink or has a symlinked parent below base.
 // Parents are only checked when base is set; absolute mount sources may legitimately
 // live below symlinked directories (e.g. /tmp on macOS).
-func (c *symlinkChecker) isSymlinkOrHasSymlinkParent(base, name string) (bool, error) {
+func (c *SymlinkChecker) IsSymlinkOrHasSymlinkParent(base, name string) (bool, error) {
 	symlink, err := c.isSymlink(name)
 	if err != nil || symlink {
 		return symlink, err
@@ -79,14 +79,24 @@ func (c *symlinkChecker) isSymlinkOrHasSymlinkParent(base, name string) (bool, e
 }
 
 // NewDropSymlinksFs returns an afero.Fs wrapper that treats symlinks as non-existing files.
-func NewDropSymlinksFs(base afero.Fs) *DropSymlinksFs {
-	return &DropSymlinksFs{Fs: base, symlinks: newSymlinkChecker(base)}
+func NewDropSymlinksFs(fs afero.Fs) *DropSymlinksFs {
+	return NewDropSymlinksFsBelow(fs, "")
+}
+
+// NewDropSymlinksFsBelow is like NewDropSymlinksFs, but only checks parent
+// directories below base; base itself and its parents are not checked.
+func NewDropSymlinksFsBelow(fs afero.Fs, base string) *DropSymlinksFs {
+	if base != "" {
+		base = filepath.Clean(base)
+	}
+	return &DropSymlinksFs{Fs: fs, base: base, symlinks: NewSymlinkChecker(fs)}
 }
 
 // DropSymlinksFs is an afero.Fs wrapper that treats symlinks as non-existing files.
 type DropSymlinksFs struct {
 	afero.Fs
-	symlinks *symlinkChecker
+	base     string
+	symlinks *SymlinkChecker
 }
 
 func (fs *DropSymlinksFs) Open(name string) (afero.File, error) {
@@ -108,7 +118,7 @@ func (fs *DropSymlinksFs) Stat(name string) (os.FileInfo, error) {
 	if fi.Mode()&os.ModeSymlink != 0 {
 		return nil, os.ErrNotExist
 	}
-	symlinkParent, err := fs.symlinks.hasSymlinkParent("", filepath.Dir(name))
+	symlinkParent, err := fs.symlinks.hasSymlinkParent(fs.base, filepath.Dir(name))
 	if err != nil {
 		return nil, err
 	}
@@ -116,10 +126,4 @@ func (fs *DropSymlinksFs) Stat(name string) (os.FileInfo, error) {
 		return nil, os.ErrNotExist
 	}
 	return fi, nil
-}
-
-// IsSymlinkOrHasSymlinkParent reports whether name is a symlink or has a symlinked parent below base.
-// base itself is not checked.
-func IsSymlinkOrHasSymlinkParent(fs afero.Fs, base, name string) (bool, error) {
-	return newSymlinkChecker(fs).isSymlinkOrHasSymlinkParent(base, name)
 }

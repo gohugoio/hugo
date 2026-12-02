@@ -384,7 +384,7 @@ func (c *collector) checkNoSymlinksInOwnerDir(owner Module, moduleDir string) er
 	if err != nil || rel == "." || !filepath.IsLocal(rel) {
 		return nil
 	}
-	symlink, err := hugofs.IsSymlinkOrHasSymlinkParent(c.fs, ownerDir, moduleDir)
+	symlink, err := hugofs.NewSymlinkChecker(c.fs).IsSymlinkOrHasSymlinkParent(ownerDir, moduleDir)
 	if err != nil {
 		return err
 	}
@@ -499,11 +499,14 @@ func (c *collector) applyThemeConfig(tc *moduleAdapter) error {
 		err            error
 	)
 
+	// Don't follow symlinks out of the theme.
+	fs := hugofs.NewDropSymlinksFsBelow(c.fs, tc.Dir())
+
 LOOP:
 	for _, configBaseName := range config.DefaultConfigNames {
 		for _, configFormats := range config.ValidConfigFileExtensions {
 			configFilename = filepath.Join(tc.Dir(), configBaseName+"."+configFormats)
-			hasConfigFile, _ = afero.Exists(c.fs, configFilename)
+			hasConfigFile, _ = afero.Exists(fs, configFilename)
 			if hasConfigFile {
 				break LOOP
 			}
@@ -513,9 +516,9 @@ LOOP:
 	// The old theme information file.
 	themeTOML := filepath.Join(tc.Dir(), "theme.toml")
 
-	hasThemeTOML, _ := afero.Exists(c.fs, themeTOML)
+	hasThemeTOML, _ := afero.Exists(fs, themeTOML)
 	if hasThemeTOML {
-		data, err := afero.ReadFile(c.fs, themeTOML)
+		data, err := afero.ReadFile(fs, themeTOML)
 		if err != nil {
 			return err
 		}
@@ -530,7 +533,7 @@ LOOP:
 	if hasConfigFile {
 		if configFilename != "" {
 			var err error
-			tc.cfg, err = config.FromFile(c.fs, configFilename)
+			tc.cfg, err = config.FromFile(fs, configFilename)
 			if err != nil {
 				return err
 			}
@@ -542,7 +545,7 @@ LOOP:
 
 	// Also check for a config dir, which we overlay on top of the file configuration.
 	configDir := filepath.Join(tc.Dir(), "config")
-	dcfg, dirnames, err := config.LoadConfigFromDir(c.fs, configDir, c.ccfg.Environment)
+	dcfg, dirnames, err := config.LoadConfigFromDir(fs, configDir, c.ccfg.Environment)
 	if err != nil {
 		return err
 	}
@@ -768,6 +771,9 @@ func (c *collector) mountCommonJSConfig(owner *moduleAdapter, mounts []Mount) ([
 					if filepath.ToSlash(wsDir) == filepath.ToSlash(files.FolderPackagesHugoAutoGen) {
 						continue
 					}
+					if !owner.projectMod && !filepath.IsLocal(wsDir) {
+						continue
+					}
 					wsPackageJSON := filepath.Join(wsDir, files.FilenamePackageJSON)
 					if fi, err := c.fs.Stat(filepath.Join(owner.Dir(), wsPackageJSON)); err == nil && !fi.IsDir() {
 						mounts = append(mounts, Mount{
@@ -878,6 +884,16 @@ func (c *collector) normalizeMounts(owner *moduleAdapter, mounts []Mount) ([]Mou
 				// A common pattern for Tailwind 3 is to mount that file to get it on the server watch list.
 
 				// A common pattern is also to add hugo_stats.json to .gitignore.
+
+				if !owner.projectMod {
+					symlink, err := hugofs.NewSymlinkChecker(c.fs).IsSymlinkOrHasSymlinkParent(dir, sourceDir)
+					if err != nil {
+						return nil, err
+					}
+					if symlink {
+						continue
+					}
+				}
 
 				// Create an empty file.
 				f, err := c.fs.Create(sourceDir)

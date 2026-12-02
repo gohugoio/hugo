@@ -843,19 +843,19 @@ func (b *sourceFilesystemsBuilder) createOverlayFs(
 			}
 		}
 
-		getResourcesDir := func() string {
+		resourcesFs := func() afero.Fs {
 			if md.isMainProject {
-				return b.p.AbsResourcesDir
+				return hugofs.NewBasePathFs(modBase, b.p.AbsResourcesDir)
 			}
 			_, filename := absPathify(files.FolderResources)
-			return filename
+			return hugofs.NewBasePathFs(hugofs.NewDropSymlinksFsBelow(modBase, md.dir), filename)
 		}
 
 		collector.overlayMounts = collector.overlayMounts.Append(rmfs)
 		collector.overlayMountsContent = collector.overlayMountsContent.Append(rmfsContent)
 		collector.overlayMountsStatic = collector.overlayMountsStatic.Append(rmfsStatic)
 		collector.overlayFull = collector.overlayFull.Append(hugofs.NewBasePathFs(modBase, md.dir))
-		collector.overlayResources = collector.overlayResources.Append(hugofs.NewBasePathFs(modBase, getResourcesDir()))
+		collector.overlayResources = collector.overlayResources.Append(resourcesFs())
 
 	}
 
