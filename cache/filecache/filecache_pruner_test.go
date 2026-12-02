@@ -67,7 +67,7 @@ func TestPruneCacheEntryWithOtherCaseCaseSensitiveFs(t *testing.T) {
 	t.Parallel()
 	c := qt.New(t)
 
-	fs := afero.NewMemMapFs()
+	fs := afero.NewBasePathFs(afero.NewMemMapFs(), "/c")
 	cache := filecache.NewCache(fs, filecache.FileCacheConfig{Dir: "cache", MaxAge: -1})
 
 	c.Assert(cache.SetBytes("MyBundle/i1", []byte("abc")), qt.IsNil)

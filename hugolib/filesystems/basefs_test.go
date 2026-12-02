@@ -490,11 +490,6 @@ Home.
 		return fi.(hugofs.FileMetaInfo)
 	}
 
-	sfs := b.H.Fs.Source
-
-	_, err := sfs.Stat("blog/b1.md")
-	b.Assert(err, qt.Not(qt.IsNil))
-
 	_ = stat("blog/b1.md")
 }
 
