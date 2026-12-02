@@ -774,8 +774,8 @@ func (a *allPagesAssembler) doCreatePages(prefix string, depth int) error {
 
 		forEeachResourceOwnerPage(
 			func(p *pageState) bool {
-				duplicateResourceFiles := a.h.Cfg.IsMultihost()
-				if !duplicateResourceFiles && p.m.pageConfigSource.ContentMediaType.IsMarkdown() {
+				duplicateResourceFiles := true
+				if !a.h.Cfg.IsMultihost() && p.m.pageConfigSource.ContentMediaType.IsMarkdown() {
 					duplicateResourceFiles = p.s.ContentSpec.Converters.GetMarkupConfig().Goldmark.DuplicateResourceFiles
 				}
 
