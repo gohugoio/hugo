@@ -413,6 +413,63 @@ Single content.
 	b.AssertFileContent("public/section-not-bundle/single/index.html", "Section Single|<p>Single content.</p>")
 }
 
+// See issue 15696.
+func TestBundleResourcesNonMarkdownMultilingual(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = 'https://example.org/foo/'
+disableKinds = ['rss','sitemap','taxonomy','term']
+defaultContentLanguage = 'en'
+defaultContentLanguageInSubdir = true
+[languages.en]
+weight = 1
+[languages.de]
+weight = 2
+[security]
+allowContent = ['.*']
+-- layouts/all.html --
+{{ .Content }}
+-- content/p1/index.de.md --
+---
+title: p1 de
+---
+![a](red.png)
+-- content/p1/index.en.md --
+---
+title: p1 en
+---
+![a](red.png)
+-- content/p1/red.png --
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR42mL6z8AAGAADCQECA3HAYwAAAABJRU5ErkJggg==
+-- content/p2/index.de.html --
+---
+title: p2 de
+---
+<img src="blue.png" alt="b">
+-- content/p2/index.en.html --
+---
+title: p2 en
+---
+<img src="blue.png" alt="b">
+-- content/p2/blue.png --
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR42mJiYPgPGAABCwEC4/1hhwAAAABJRU5ErkJggg==
+`
+
+	b := Test(t, files)
+
+	b.AssertFileContent("public/de/p1/index.html", `<img src="/foo/en/p1/red.png" alt="a">`)
+	b.AssertFileContent("public/en/p1/index.html", `<img src="/foo/en/p1/red.png" alt="a">`)
+	b.AssertFileExists("public/en/p1/red.png", true)
+	b.AssertFileExists("public/de/p1/red.png", false)
+
+	b.AssertFileContent("public/de/p2/index.html", `<img src="blue.png" alt="b">`)
+	b.AssertFileContent("public/en/p2/index.html", `<img src="blue.png" alt="b">`)
+	b.AssertFileExists("public/en/p2/blue.png", true)
+	b.AssertFileExists("public/de/p2/blue.png", true)
+}
+
 func TestBundledResourcesMultilingualDuplicateResourceFiles(t *testing.T) {
 	t.Parallel()
 
