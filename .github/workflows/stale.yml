@@ -3,8 +3,9 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '30 1 * * *'
-permissions:
-  contents: read
+permissions: {}
+concurrency:
+  group: ${{ github.workflow }}
 jobs:
   stale:
     permissions:

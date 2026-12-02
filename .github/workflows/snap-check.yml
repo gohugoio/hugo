@@ -1,0 +1,56 @@
+name: Check Snap Store version
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * *'
+permissions: {}
+concurrency:
+  group: ${{ github.workflow }}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      GRACE_DAYS: 5
+    steps:
+      - name: Report stale snap
+        run: |
+          set -euo pipefail
+
+          cutoff=$(date -u -d "-${GRACE_DAYS} days" +%Y-%m-%dT%H:%M:%SZ)
+          tag=$(gh release list --exclude-drafts --exclude-pre-releases --limit 20 --json tagName,publishedAt \
+            --jq "[.[] | select(.publishedAt <= \"$cutoff\")] | first | .tagName // empty")
+          if [ -z "$tag" ]; then
+            echo "No release older than ${GRACE_DAYS} days."
+            exit 0
+          fi
+          want=${tag#v}
+
+          stale=$(curl -fsS -H 'Snap-Device-Series: 16' 'https://api.snapcraft.io/v2/snaps/info/hugo?fields=version' |
+            jq -r '.["channel-map"][] | select(.channel.name == "stable" and .channel.track == "latest") | "\(.channel.architecture) \(.version)"' |
+            while read -r arch have; do
+              if [ "$(printf '%s\n%s\n' "$have" "$want" | sort -V | head -n1)" != "$want" ]; then
+                echo "- \`$arch\`: \`$have\`"
+              fi
+            done)
+
+          if [ -z "$stale" ]; then
+            echo "Snap stable is at or above $tag."
+            exit 0
+          fi
+
+          title="Snap Store stable channel not updated to $tag"
+          if [ -n "$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[].number')" ]; then
+            echo "Issue already open: $title"
+            exit 0
+          fi
+
+          printf '%s\n' \
+            "[$tag](https://github.com/$GH_REPO/releases/tag/$tag) was released more than ${GRACE_DAYS} days ago, but the [Snap Store](https://snapcraft.io/hugo) \`latest/stable\` channel is behind:" \
+            "" "$stale" "" \
+            "Please check the snap build and release." |
+            gh issue create --title "$title" --body-file -

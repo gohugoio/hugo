@@ -12,8 +12,12 @@ env:
   DART_SASS_SHA_WINDOWS: 0bc4708b37cd1bac4740e83ac5e3176e66b774f77fd5dd364da5b5cfc9bfb469
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
+    timeout-minutes: 120
     strategy:
       matrix:
         go-version: [1.27.x]
@@ -33,12 +37,14 @@ jobs:
           swap-storage: true
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
       - if: matrix.os == 'windows-latest'
         # C: has little free space; runner.temp lives on the same drive as the workspace.
         name: "Move Go cache and temp dirs off C:"
         run: |
           Get-PSDrive -PSProvider FileSystem
-          $d = "${{ runner.temp }}"
+          $d = $env:RUNNER_TEMP
           foreach ($n in "gocache","gomodcache","gotmp","tmp") { New-Item -ItemType Directory -Force "$d\$n" | Out-Null }
           "GOCACHE=$d\gocache"       >> $env:GITHUB_ENV
           "GOMODCACHE=$d\gomodcache" >> $env:GITHUB_ENV
@@ -124,9 +130,9 @@ jobs:
       - if: matrix.os == 'ubuntu-latest'
         name: Run staticcheck
         run: |
-          export STATICCHECK_CACHE="${{ runner.temp }}/staticcheck"
+          export STATICCHECK_CACHE="$RUNNER_TEMP/staticcheck"
           staticcheck ./...
-          rm -rf ${{ runner.temp }}/staticcheck
+          rm -rf "$STATICCHECK_CACHE"
       - if: matrix.os != 'windows-latest'
         name: Check
         run: |
