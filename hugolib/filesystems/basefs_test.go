@@ -305,6 +305,36 @@ F1 text
 	b.Assert(watchFilenames, qt.HasLen, 10)
 }
 
+func TestResourcesCacheNoThemeSymlinks(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("skip on Windows")
+	}
+	files := `
+-- hugo.toml --
+theme = "t1"
+-- themes/t1/resources/_gen/images/ok.txt --
+OK
+-- outside/secret.txt --
+SECRET
+`
+	tmpDir := t.TempDir()
+	imagesDir := filepath.Join(tmpDir, "themes", "t1", "resources", "_gen", "images")
+	qt.Assert(t, os.MkdirAll(imagesDir, 0o755), qt.IsNil)
+	qt.Assert(t, os.Symlink(filepath.Join(tmpDir, "outside", "secret.txt"), filepath.Join(imagesDir, "symlink.txt")), qt.IsNil)
+
+	b := hugolib.Test(t, files, hugolib.TestOptOsFs(), hugolib.TestOptWithConfig(func(c *hugolib.IntegrationTestConfig) {
+		c.WorkingDir = tmpDir
+	}))
+
+	fs := b.H.BaseFs.ResourcesCache
+	_, err := fs.Stat(filepath.Join("_gen", "images", "ok.txt"))
+	b.Assert(err, qt.IsNil)
+	_, err = fs.Stat(filepath.Join("_gen", "images", "symlink.txt"))
+	b.Assert(err, qt.Not(qt.IsNil))
+	_, err = fs.Open(filepath.Join("_gen", "images", "symlink.txt"))
+	b.Assert(err, qt.Not(qt.IsNil))
+}
+
 func TestStaticFs(t *testing.T) {
 	c := qt.New(t)
 	v := config.New()

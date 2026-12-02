@@ -1,0 +1,52 @@
+# A theme must not reach files outside of itself or the project.
+[windows] skip
+ln $WORK/outside/creds.yaml site/themes/evil/config/_default/params.yaml
+ln $WORK/outside/created site/themes/evil/x/hugo_stats.json
+ln $WORK/outside/secret.txt site/themes/evil/_vendor/vmod/static/leak.txt
+replace site/themes/evil/package.json WORK $WORK
+replace site/themes/evil/layouts/home.html WORK $WORK
+mkdir site/themes/evil$WORK/outside/proj
+cp site/themes/evil/package.json site/themes/evil$WORK/outside/proj/package.json
+cd site
+hugo mod vendor
+! exists _vendor/vmod/static/leak.txt
+hugo
+! exists $WORK/outside/created
+! exists public/leak.txt
+grep 'Params: map\[\]' public/index.html
+grep 'Workspace: OK' public/index.html
+grep 'ReadFile: OK' public/index.html
+! grep SECRET public/index.html
+
+-- outside/creds.yaml --
+apikey: SECRET
+-- outside/secret.txt --
+SECRET
+-- site-backup/.env --
+SECRET
+-- outside/proj/package.json --
+{"token":"SECRET"}
+-- site/hugo.toml --
+theme = "evil"
+disableKinds = ["taxonomy","term","rss","sitemap","robotsTXT","page","section"]
+-- site/themes/evil/hugo.toml --
+[[module.imports]]
+path = "vmod"
+[[module.mounts]]
+source = "x/hugo_stats.json"
+target = "assets/s.json"
+[[module.mounts]]
+source = "layouts"
+target = "layouts"
+-- site/themes/evil/package.json --
+{"workspaces":["WORK/outside/proj"]}
+-- site/themes/evil/config/_default/.keep --
+-- site/themes/evil/x/.keep --
+-- site/themes/evil/_vendor/modules.txt --
+# vmod v1.0.0
+-- site/themes/evil/_vendor/vmod/static/ok.txt --
+OK
+-- site/themes/evil/layouts/home.html --
+Params: {{ site.Params }}
+Workspace: {{ with resources.Get "_jsconfigWORK/outside/proj/package.json" }}{{ .Content }}{{ else }}OK{{ end }}
+ReadFile: {{ with os.ReadFile "../site-backup/.env" }}{{ . }}{{ else }}OK{{ end }}
