@@ -1,7 +1,7 @@
 {{- $u := urls.Parse .Destination -}}
 {{- $href := $u.String -}}
-{{- if strings.HasPrefix $u.String "#" -}}
-	{{- $href = printf "%s#%s" .PageInner.RelPermalink $u.Fragment -}}
+{{- if strings.HasPrefix .Destination "#" -}}
+	{{- $href = printf "%s#%s" .PageInner.RelPermalink $u.EscapedFragment -}}
 {{- else if and $href (not $u.IsAbs) -}}
 	{{- $path := strings.TrimPrefix "./" $u.Path -}}
 	{{- with or
@@ -13,7 +13,7 @@
 		{{- with $u.RawQuery -}}
 			{{- $href = printf "%s?%s" $href . -}}
 		{{- end -}}
-		{{- with $u.Fragment -}}
+		{{- with $u.EscapedFragment -}}
 			{{- $href = printf "%s#%s" $href . -}}
 		{{- end -}}
 	{{- end -}}

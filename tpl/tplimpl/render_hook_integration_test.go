@@ -67,6 +67,10 @@ title: s1/p3
 [110](#foo)
 [120](p1#foo)
 [130](p1/#foo)
+[140](#)
+[150](#:~:text=a%2Cb)
+[160](p1#:~:text=a%2Cb)
+[170](/s1/p1/#x%23y)
 
 // section page
 [200](s1)
@@ -104,6 +108,10 @@ title: s1/p3
 		`<a href="/s1/p3/#foo">110</a>`,
 		`<a href="/s1/p1/#foo">120</a>`,
 		`<a href="/s1/p1/#foo">130</a>`,
+		`<a href="/s1/p3/#">140</a>`,              // Issue 15689
+		`<a href="/s1/p3/#:~:text=a%2Cb">150</a>`, // Issue 15689
+		`<a href="/s1/p1/#:~:text=a%2Cb">160</a>`, // Issue 15689
+		`<a href="/s1/p1/#x%23y">170</a>`,         // Issue 15689
 
 		`<a href="/s1/">200</a>`,
 		`<a href="/s1/">210</a>`,
@@ -166,6 +174,8 @@ useEmbedded = 'always'
 
 ![alt4](pixel.png)
 {id="\"><script>alert()</script>"}
+
+![alt5](pixel.png#x%23y)
 -- content/p1/pixel.png --
 iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==
 -- layouts/single.html --
@@ -179,6 +189,7 @@ iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAA
 		`<img src="/dir/p1/pixel.png" alt="alt2-&amp;&lt;&gt;&#39;" title="&amp;&lt;&gt;&#39;">`,
 		`<img src="/dir/p1/pixel.png?a=b&amp;c=d#fragment" alt="alt3">`,
 		`<img src="/dir/p1/pixel.png" alt="alt4">`,
+		`<img src="/dir/p1/pixel.png#x%23y" alt="alt5">`, // Issue 15689
 	)
 
 	files = strings.Replace(files, "block = false", "block = true", -1)
@@ -190,6 +201,7 @@ iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAA
 		`<img src="/dir/p1/pixel.png" alt="alt2-&amp;&lt;&gt;&#39;" title="&amp;&lt;&gt;&#39;">`,
 		`<img src="/dir/p1/pixel.png?a=b&amp;c=d#fragment" alt="alt3" class="foo" id="bar">`,
 		`<img src="/dir/p1/pixel.png" alt="alt4" id="&#34;&gt;&lt;script&gt;alert()&lt;/script&gt;">`,
+		`<img src="/dir/p1/pixel.png#x%23y" alt="alt5">`, // Issue 15689
 	)
 }
 
