@@ -69,6 +69,8 @@ type resourceSource struct {
 	rc     *pagemeta.ResourceConfig
 
 	r resource.Resource
+
+	bundleTranslationKeys map[sitesmatrix.Vector]string
 }
 
 func (r *resourceSource) assignSiteVector(vec sitesmatrix.Vector) *resourceSource {
@@ -166,7 +168,35 @@ func (p *resourceSource) lookupContentNode(v sitesmatrix.Vector) contentNode {
 	return nil
 }
 
+// A file normally complements other languages at the same logical path.
+// An explicit translationKey can make those bundles independent.
+func (p *resourceSource) sharesFileWithBundle(site sitesmatrix.Vector) bool {
+	targetKey, ok := p.bundleTranslationKeys[site]
+	if !ok || p.rc != nil || p.fi == nil {
+		return true
+	}
+	source := p.fi.Meta().SitesMatrix
+	if source.HasLanguage(site.Language()) {
+		return true
+	}
+	var hasOwner bool
+	for vec, key := range p.bundleTranslationKeys {
+		if vec.Role() != site.Role() || vec.Version() != site.Version() || !source.HasLanguage(vec.Language()) {
+			continue
+		}
+		hasOwner = true
+		if key == targetKey {
+			return true
+		}
+	}
+	// Files from a language with no bundle of its own can still be shared.
+	return !hasOwner
+}
+
 func (p *resourceSource) lookupContentNodes(siteVector sitesmatrix.Vector, fallback bool) iter.Seq[contentNodeForSite] {
+	if !p.sharesFileWithBundle(siteVector) {
+		return nil
+	}
 	if siteVector == p.sv {
 		found := p.rc == nil
 		if !found {

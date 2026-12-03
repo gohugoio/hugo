@@ -1378,6 +1378,68 @@ translationKey: foo
 	b.AssertFileContent("public/pt/categories/música/index.html", "true|/en/categories/music/|")
 }
 
+// Issue #12333.
+func TestTranslationKeySeparatesBundleResources(t *testing.T) {
+	files := `
+-- hugo.toml --
+defaultContentLanguage = "en"
+[languages.en]
+baseURL = "https://en.example.org/"
+contentDir = "content/en"
+weight = 1
+[languages.fr]
+baseURL = "https://fr.example.org/"
+contentDir = "content/fr"
+weight = 2
+[languages.de]
+baseURL = "https://de.example.org/"
+contentDir = "content/de"
+weight = 3
+-- layouts/page.html --
+{{ with .Resources.Get "guide.txt" }}Guide: {{ .Content }}|{{ end }}
+French: {{ with .Resources.Get "fr.txt" }}yes{{ else }}no{{ end }}
+-- content/en/p1/index.md --
+---
+translationKey: shared
+---
+-- content/fr/p1/index.md --
+---
+translationKey: separate
+---
+-- content/de/p1/index.md --
+---
+translationKey: shared
+---
+-- content/en/p1/en.txt --
+English
+-- content/fr/p1/fr.txt --
+French
+-- content/de/p1/de.txt --
+German
+-- content/fr/p1/guide.txt --
+French guide
+-- content/de/p1/guide.txt --
+German guide
+`
+
+	b := TestRunning(t, files)
+	b.AssertFileExists("public/en/p1/fr.txt", false)
+	b.AssertFileExists("public/fr/p1/en.txt", false)
+	b.AssertFileExists("public/fr/p1/de.txt", false)
+	b.AssertFileExists("public/de/p1/fr.txt", false)
+	b.AssertFileContent("public/en/p1/de.txt", "German")
+	b.AssertFileContent("public/de/p1/en.txt", "English")
+	b.AssertFileContent("public/en/p1/guide.txt", "German guide")
+	b.AssertFileContent("public/en/p1/index.html", "Guide: German guide")
+	b.AssertFileContent("public/fr/p1/guide.txt", "French guide")
+	b.AssertFileContent("public/en/p1/index.html", "French: no")
+
+	b.EditFileReplaceAll("content/fr/p1/index.md", "translationKey: separate", "translationKey: shared").Build()
+	b.AssertFileContent("public/en/p1/index.html", "French: yes")
+	b.EditFileReplaceAll("content/fr/p1/index.md", "translationKey: shared", "translationKey: separate").Build()
+	b.AssertFileContent("public/en/p1/index.html", "French: no")
+}
+
 // Issue #11540.
 func TestTranslationKeyResourceSharing(t *testing.T) {
 	files := `

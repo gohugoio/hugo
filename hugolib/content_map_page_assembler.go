@@ -174,6 +174,8 @@ func (a *allPagesAssembler) doCreatePages(prefix string, depth int) error {
 	resourceOwnerInfo := struct {
 		n contentNode
 		s string
+
+		translationKeys map[sitesmatrix.Vector]string
 	}{}
 
 	newHomePageMetaSource := func() *pageMetaSource {
@@ -768,6 +770,9 @@ func (a *allPagesAssembler) doCreatePages(prefix string, depth int) error {
 			return transformPagesAndCreateMissingStructuralNodes(s, n, true)
 		}
 
+		for source := range cnh.contentNodeToSeq(n) {
+			source.(*resourceSource).bundleTranslationKeys = resourceOwnerInfo.translationKeys
+		}
 		nodes := make(contentNodesMap)
 		ns = doctree.NodeTransformStateReplaced
 		n2 = nodes
@@ -907,6 +912,7 @@ func (a *allPagesAssembler) doCreatePages(prefix string, depth int) error {
 		// Walk nested resources.
 		resourceOwnerInfo.s = s
 		resourceOwnerInfo.n = n2
+		resourceOwnerInfo.translationKeys = bundleTranslationKeys(n2)
 		rw = rw.WithPrefix(s + "/")
 		if err := rw.Walk(a.ctx); err != nil {
 			return nil, 0, err
@@ -930,6 +936,22 @@ func (a *allPagesAssembler) doCreatePages(prefix string, depth int) error {
 		return err
 	}
 
+	return nil
+}
+
+// Only bundles using explicit translation keys need to restrict language fallback.
+func bundleTranslationKeys(n contentNode) map[sitesmatrix.Vector]string {
+	owners, _ := n.(contentNodesMap)
+	for _, owner := range owners {
+		if owner.(*pageState).m.pageConfig.TranslationKey == "" {
+			continue
+		}
+		keys := make(map[sitesmatrix.Vector]string, len(owners))
+		for vec, owner := range owners {
+			keys[vec] = owner.(*pageState).TranslationKey()
+		}
+		return keys
+	}
 	return nil
 }
 
