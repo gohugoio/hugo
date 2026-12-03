@@ -37,6 +37,7 @@ const (
 )
 
 var DefaultConfig = Config{
+	Engine: "chroma",
 	// The highlighter style to use.
 	// See https://xyproto.github.io/splash/docs/all.html
 	Style:              "monokai",
@@ -49,6 +50,9 @@ var DefaultConfig = Config{
 }
 
 type Config struct {
+	// Engine selects the tokenizer. "gotreesitter" uses Chroma for unsupported languages.
+	Engine string
+
 	Style string
 
 	// Enable syntax highlighting of fenced code blocks.

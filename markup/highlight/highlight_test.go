@@ -149,6 +149,45 @@ User-Agent: foo
 	})
 }
 
+func TestHighlightTreeSitter(t *testing.T) {
+	c := qt.New(t)
+	cfg := DefaultConfig
+	cfg.NoClasses = false
+	h := New(cfg, nil)
+
+	const code = `"<é>"`
+	const inline = "hl_inline=true"
+	want, err := h.Highlight(code, "golang", inline)
+	c.Assert(err, qt.IsNil)
+	got, err := h.Highlight(code, "golang", inline+",engine=gotreesitter")
+	c.Assert(err, qt.IsNil)
+	c.Assert(got, qt.Equals, want)
+	c.Assert(got, qt.Contains, `<span class="s">&#34;&lt;é&gt;&#34;</span>`)
+
+	got, err = h.Highlight(code, "golang", inline+",engine=gotreesitter,noClasses=true")
+	c.Assert(err, qt.IsNil)
+	c.Assert(got, qt.Contains, `<span style="`)
+}
+
+func TestHighlightTreeSitterFallback(t *testing.T) {
+	c := qt.New(t)
+	h := New(DefaultConfig, nil)
+	for _, tt := range []struct {
+		language, code, options string
+	}{
+		{"bash", "echo foo", "linenos=table"},
+		{"unknown", "<p>unknown</p>", "linenos=inline"},
+		{"unknown", "<p>unknown</p>", "guessSyntax=true"},
+		{"go", "", "linenos=table"},
+	} {
+		want, err := h.Highlight(tt.code, tt.language, tt.options)
+		c.Assert(err, qt.IsNil)
+		got, err := h.Highlight(tt.code, tt.language, tt.options+",engine=gotreesitter")
+		c.Assert(err, qt.IsNil)
+		c.Assert(got, qt.Equals, want, qt.Commentf("language=%s options=%s", tt.language, tt.options))
+	}
+}
+
 func TestGitHubDarkStyleIncludesNameOther(t *testing.T) {
 	c := qt.New(t)
 

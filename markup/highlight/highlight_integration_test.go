@@ -276,6 +276,46 @@ package main
 	)
 }
 
+func TestHighlightTreeSitterCodeFences(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+[markup.highlight]
+engine = "gotreesitter"
+noClasses = false
+-- content/p1.md --
+---
+title: p1
+---
+§§§sql {linenos=table linenostart=7 anchorlinenos=true lineanchors=query hl_lines=[2]}
+SELECT '<é>'
+FROM users;
+§§§
+
+§§§sql {engine=chroma}
+SELECT 42;
+§§§
+
+§§§bash
+echo foo
+§§§
+-- layouts/page.html --
+{{ .Content }}
+`
+
+	b := hugolib.Test(t, files)
+	b.AssertFileContent("public/p1/index.html",
+		`<table class="lntable">`,
+		`href="#query-7">7</a>`,
+		`<span class="line hl"><span class="cl"><span class="k">FROM</span>`,
+		`<span class="s">&#39;&lt;é&gt;&#39;</span>`,
+		`<span class="mi">42</span>`,
+		`<span class="nb">echo</span>`,
+		`! engine="chroma"`,
+	)
+}
+
 func TestHighlightCacheAcrossSites(t *testing.T) {
 	t.Parallel()
 

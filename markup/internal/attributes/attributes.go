@@ -28,6 +28,7 @@ import (
 // Markdown attributes used as options by the Chroma highlighter.
 var chromaHighlightProcessingAttributes = map[string]bool{
 	"anchorLineNos":      true,
+	"engine":             true,
 	"guessSyntax":        true,
 	"hl_Lines":           true,
 	"hl_inline":          true,

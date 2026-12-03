@@ -59,7 +59,7 @@ type Cache interface {
 }
 
 func New(cfg Config, cache Cache) Highlighter {
-	return chromaHighlighter{
+	return highlighter{
 		cfg:   cfg,
 		cache: cache,
 	}
@@ -72,12 +72,12 @@ type Highlighter interface {
 	hooks.IsDefaultCodeBlockRendererProvider
 }
 
-type chromaHighlighter struct {
+type highlighter struct {
 	cfg   Config
 	cache Cache
 }
 
-func (h chromaHighlighter) Highlight(code, lang string, opts any) (string, error) {
+func (h highlighter) Highlight(code, lang string, opts any) (string, error) {
 	cfg := h.cfg
 	if err := applyOptions(opts, &cfg, &lang, &code); err != nil {
 		return "", err
@@ -90,7 +90,7 @@ func (h chromaHighlighter) Highlight(code, lang string, opts any) (string, error
 	return string(res.highlighted), nil
 }
 
-func (h chromaHighlighter) HighlightCodeBlock(ctx hooks.CodeblockContext, opts any) (HighlightResult, error) {
+func (h highlighter) HighlightCodeBlock(ctx hooks.CodeblockContext, opts any) (HighlightResult, error) {
 	cfg := h.cfg
 
 	attributes := ctx.(hooks.AttributesOptionsSliceProvider).AttributesSlice()
@@ -113,7 +113,7 @@ func (h chromaHighlighter) HighlightCodeBlock(ctx hooks.CodeblockContext, opts a
 	return h.highlightCached(code, lang, attributes, cfg)
 }
 
-func (h chromaHighlighter) RenderCodeblock(cctx context.Context, w hugio.FlexiWriter, ctx hooks.CodeblockContext) error {
+func (h highlighter) RenderCodeblock(cctx context.Context, w hugio.FlexiWriter, ctx hooks.CodeblockContext) error {
 	cfg := h.cfg
 
 	attributes := ctx.(hooks.AttributesOptionsSliceProvider).AttributesSlice()
@@ -137,7 +137,7 @@ func (h chromaHighlighter) RenderCodeblock(cctx context.Context, w hugio.FlexiWr
 }
 
 // The result depends only on the arguments, so it's safe to share across sites.
-func (h chromaHighlighter) highlightCached(code, lang string, attributes []attributes.Attribute, cfg Config) (HighlightResult, error) {
+func (h highlighter) highlightCached(code, lang string, attributes []attributes.Attribute, cfg Config) (HighlightResult, error) {
 	if h.cache == nil {
 		return highlightToResult(code, lang, attributes, cfg)
 	}
@@ -164,7 +164,7 @@ func highlightToResult(code, lang string, attributes []attributes.Attribute, cfg
 	}, nil
 }
 
-func (h chromaHighlighter) IsDefaultCodeBlockRenderer() bool {
+func (h highlighter) IsDefaultCodeBlockRenderer() bool {
 	return true
 }
 
@@ -218,11 +218,16 @@ func highlight(fw hugio.FlexiWriter, code, lang string, attributes []attributes.
 	if style == nil {
 		style = styles.Fallback
 	}
-	lexer = chroma.Coalesce(lexer)
-
-	iterator, err := lexer.Tokenise(nil, code)
-	if err != nil {
-		return 0, 0, err
+	var iterator chroma.Iterator
+	if strings.EqualFold(cfg.Engine, "gotreesitter") {
+		iterator = treeSitterTokens(code, lexer.Config().Name)
+	}
+	if iterator == nil {
+		var err error
+		iterator, err = chroma.Coalesce(lexer).Tokenise(nil, code)
+		if err != nil {
+			return 0, 0, err
+		}
 	}
 
 	if !cfg.Hl_inline {
