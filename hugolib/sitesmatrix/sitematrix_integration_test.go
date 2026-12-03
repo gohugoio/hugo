@@ -1993,6 +1993,58 @@ Role: {{ .Site.Role.Name }}|{{ range .Resources }}{{ .Name }}|{{ end }}$
 	b.AssertFileContent("public/guest/bundle/index.html", "Role: guest|$")
 }
 
+// See issue 15694.
+func TestSharedPageResourceFallbackKeepsRole(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ['home', 'rss', 'section', 'sitemap', 'taxonomy', 'term']
+defaultContentLanguageInSubdir = true
+defaultContentVersion = 'v2'
+defaultContentVersionInSubdir = true
+defaultContentRole = 'web'
+defaultContentRoleInSubdir = true
+[languages.en]
+weight = 1
+[languages.de]
+weight = 2
+[versions.v1]
+[versions.v2]
+[roles.web]
+weight = 1
+[roles.print]
+weight = 2
+[[module.mounts]]
+source = 'content'
+target = 'content'
+[module.mounts.sites.matrix]
+roles = '**'
+versions = '**'
+-- content/lesson/index.en.md --
+Colour chart
+-- content/lesson/index.de.md --
+Farbkarte
+-- content/lesson/key.txt --
+Blue = 1
+-- layouts/page.html --
+{{ with .Resources.Get "key.txt" }}{{ .RelPermalink }}{{ end }}
+`
+
+	for range 4 {
+		b := hugolib.Test(t, files)
+		for _, role := range []string{"web", "print"} {
+			for _, version := range []string{"v1", "v2"} {
+				for _, lang := range []string{"en", "de"} {
+					dir := fmt.Sprintf("public/%s/%s/%s/lesson/", role, version, lang)
+					b.AssertFileContent(dir+"index.html", "/"+role+"/v2/en/lesson/key.txt")
+					b.AssertFileExists(dir+"key.txt", version == "v2" && lang == "en")
+				}
+			}
+		}
+	}
+}
+
 // Issue 15624.
 func TestSharedPageResourcePublishPathIsStable(t *testing.T) {
 	t.Parallel()

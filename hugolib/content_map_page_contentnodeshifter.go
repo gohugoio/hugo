@@ -156,14 +156,12 @@ func (s *contentNodeShifter) Insert(old, new contentNode) (contentNode, contentN
 }
 
 func (s *contentNodeShifter) Shift(n contentNode, siteVector sitesmatrix.Vector, fallback bool) (contentNode, bool) {
-	var exact contentNode
-	switch v := n.(type) {
-	case contentNodeLookupContentNode:
-		exact = v.lookupContentNode(siteVector)
-	default:
+	lookup, ok := n.(contentNodeLookupContentNode)
+	if !ok {
 		panic(fmt.Sprintf("Shift: unknown type %T for %q", n, n.Path()))
 	}
 
+	exact := lookup.lookupContentNode(siteVector)
 	if exact != nil {
 		if !fallback {
 			return exact, true
@@ -184,8 +182,16 @@ func (s *contentNodeShifter) Shift(n contentNode, siteVector sitesmatrix.Vector,
 		return nil, false
 	}
 
-	if vvv := cnh.findContentNodeForSiteVector(siteVector, fallback, cnh.contentNodeToSeq(n)); vvv != nil {
-		return vvv, true
+	if match := cnh.findContentNodeForSiteVector(siteVector, fallback, cnh.contentNodeToSeq(n)); match != nil {
+		if r, ok := match.(*resourceSource); ok && r.fi != nil && r.sv.Role() != siteVector.Role() {
+			// Use the copy of the same file published for this role at the fallback language and version.
+			vec := r.sv
+			vec[sitesmatrix.Role] = siteVector.Role()
+			if local, ok := lookup.lookupContentNode(vec).(*resourceSource); ok && local.nodeSourceEntryID() == r.nodeSourceEntryID() {
+				return local, true
+			}
+		}
+		return match, true
 	}
 
 	return nil, false
