@@ -18,6 +18,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html"
 	"html/template"
 	"path"
 	"reflect"
@@ -36,6 +37,7 @@ import (
 
 	"github.com/gohugoio/hugo/parser/pageparser"
 	"github.com/gohugoio/hugo/resources/page"
+	goldmarkhtml "github.com/yuin/goldmark/renderer/html"
 
 	"github.com/gohugoio/hugo/common/text"
 	"github.com/gohugoio/hugo/common/urls"
@@ -722,9 +724,12 @@ Loop:
 
 // Replace prefixed shortcode tokens with the real content.
 // Note: This function will rewrite the input slice.
+// If escapeInTag is set, output that lands inside an HTML tag (e.g. an attribute value) is HTML-escaped,
+// and dangerous URLs are replaced with #ZgotmplZ.
 func expandShortcodeTokens(
 	ctx context.Context,
 	source []byte,
+	escapeInTag bool,
 	tokenHandler func(ctx context.Context, token string) ([]byte, error),
 ) ([]byte, error) {
 	start := 0
@@ -751,6 +756,14 @@ func expandShortcodeTokens(
 			return nil, err
 		}
 
+		if escapeInTag && inHTMLTag(source, j) {
+			v := html.UnescapeString(string(newVal))
+			if goldmarkhtml.IsDangerousURL([]byte(strings.TrimSpace(v))) {
+				v = "#ZgotmplZ"
+			}
+			newVal = []byte(html.EscapeString(v))
+		}
+
 		// Issue #1148: Check for wrapping p-tags <p>
 		if j >= 3 && bytes.Equal(source[j-3:j], pStart) {
 			if (k+4) < len(source) && bytes.Equal(source[end:end+4], pEnd) {
@@ -767,6 +780,13 @@ func expandShortcodeTokens(
 	}
 
 	return source, nil
+}
+
+// inHTMLTag reports whether position i in the rendered HTML b is inside a tag.
+// This relies on < and > being escaped in text and attribute values.
+func inHTMLTag(b []byte, i int) bool {
+	j := bytes.LastIndexAny(b[:i], "<>")
+	return j != -1 && b[j] == '<'
 }
 
 func renderShortcodeWithPage(ctx context.Context, h *tplimpl.TemplateStore, tmpl *tplimpl.TemplInfo, data *ShortcodeWithPage) (string, error) {
