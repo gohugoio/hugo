@@ -222,9 +222,9 @@ type helperContentNode struct{}
 
 func (h helperContentNode) findContentNodeForSiteVector(q sitesmatrix.Vector, fallback bool, candidates contentNodeSeq) contentNodeForSite {
 	var (
-		best         contentNodeForSite = nil
-		bestDistance int
-		bestWeight   int
+		best       contentNodeForSite = nil
+		bestVec    sitesmatrix.Vector
+		bestWeight int
 	)
 
 	for n := range candidates {
@@ -232,6 +232,8 @@ func (h helperContentNode) findContentNodeForSiteVector(q sitesmatrix.Vector, fa
 		// get stable output. This compare will also make sure that we pick
 		// language, version and role according to their individual sort order:
 		// Closer is better, and matches above are better than matches below.
+		// The dimensions are compared in order, so a tie in one dimension is
+		// resolved by the next.
 		if m := n.(contentNodeLookupContentNodes).lookupContentNodes(q, fallback); m != nil {
 			for nn := range m {
 				vec := nn.siteVector()
@@ -245,29 +247,21 @@ func (h helperContentNode) findContentNodeForSiteVector(q sitesmatrix.Vector, fa
 					return nn
 				}
 
-				distance := q.Distance(vec)
-				distanceAbs := absint(distance)
-
 				if best == nil {
 					best = nn
-					bestDistance = distance
+					bestVec = vec
 					bestWeight = w
 				} else {
-					bestDistanceAbs := absint(bestDistance)
 					if w > 0 && bestWeight == 0 {
 						// Prefer file-backed pages over auto pages.
 						best = nn
-						bestDistance = distance
+						bestVec = vec
 						bestWeight = w
 					} else if (w > 0) == (bestWeight > 0) {
 						// Both file-backed or both auto: use distance.
-						if distanceAbs < bestDistanceAbs {
+						if q.CompareDistance(vec, bestVec) < 0 {
 							best = nn
-							bestDistance = distance
-							bestWeight = w
-						} else if distanceAbs == bestDistanceAbs && distance > 0 {
-							best = nn
-							bestDistance = distance
+							bestVec = vec
 							bestWeight = w
 						}
 					}
@@ -376,13 +370,6 @@ type weightedContentNode struct {
 
 func (n contentNodesMap) isEmpty() bool {
 	return len(n) == 0
-}
-
-func absint(i int) int {
-	if i < 0 {
-		return -i
-	}
-	return i
 }
 
 func contentNodeToContentNodesPage(n contentNode) (contentNodesMap, bool) {

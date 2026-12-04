@@ -2069,3 +2069,191 @@ v2
 		b.AssertFileExists("public/v2.0.0/de/p1/a.txt", false)
 	}
 }
+
+// See issue 15694.
+func TestSharedPageResourceFallbackKeepsRoleAcrossVersions(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ['home','rss','section','sitemap','taxonomy','term']
+
+defaultContentRoleInSubdir = true
+defaultContentVersion = 'v2'
+defaultContentVersionInSubdir = true
+
+[roles.guest]
+weight = 1
+[roles.member]
+weight = 2
+
+[versions.v1]
+[versions.v2]
+
+[[module.mounts]]
+source = 'content'
+target = 'content'
+[module.mounts.sites.matrix]
+roles = '**'
+versions = '**'
+-- content/b/index.md --
+---
+title: b
+---
+
+![a](a.txt)
+-- content/b/a.txt --
+a
+-- layouts/page.html --
+{{ .Content }}
+`
+
+	// The result depended on map iteration order, so build several times.
+	for range 20 {
+		b := hugolib.Test(t, files)
+
+		b.AssertFileContent("public/guest/v1/b/index.html", `src="/guest/v2/b/a.txt"`)
+		b.AssertFileContent("public/member/v1/b/index.html", `src="/member/v2/b/a.txt"`)
+		b.AssertFileContent("public/guest/v2/b/index.html", `src="/guest/v2/b/a.txt"`)
+		b.AssertFileContent("public/member/v2/b/index.html", `src="/member/v2/b/a.txt"`)
+
+		b.AssertFileExists("public/guest/v2/b/a.txt", true)
+		b.AssertFileExists("public/member/v2/b/a.txt", true)
+		b.AssertFileExists("public/guest/v1/b/a.txt", false)
+		b.AssertFileExists("public/member/v1/b/a.txt", false)
+	}
+}
+
+// See issue 15694.
+func TestSharedPageResourceFallbackKeepsRoleAcrossLanguages(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ['home','rss','section','sitemap','taxonomy','term']
+
+defaultContentLanguageInSubdir = true
+defaultContentRoleInSubdir = true
+
+[languages.en]
+weight = 1
+[languages.de]
+weight = 2
+
+[roles.guest]
+weight = 1
+[roles.member]
+weight = 2
+
+[[module.mounts]]
+source = 'content'
+target = 'content'
+[module.mounts.sites.matrix]
+roles = '**'
+-- content/b/index.en.md --
+---
+title: b
+---
+
+![a](a.txt)
+-- content/b/index.de.md --
+---
+title: b
+---
+
+![a](a.txt)
+-- content/b/a.txt --
+a
+-- layouts/page.html --
+{{ .Content }}
+`
+
+	// The result depended on map iteration order, so build several times.
+	for range 20 {
+		b := hugolib.Test(t, files)
+
+		b.AssertFileContent("public/guest/de/b/index.html", `src="/guest/en/b/a.txt"`)
+		b.AssertFileContent("public/member/de/b/index.html", `src="/member/en/b/a.txt"`)
+		b.AssertFileContent("public/guest/en/b/index.html", `src="/guest/en/b/a.txt"`)
+		b.AssertFileContent("public/member/en/b/index.html", `src="/member/en/b/a.txt"`)
+
+		b.AssertFileExists("public/guest/en/b/a.txt", true)
+		b.AssertFileExists("public/member/en/b/a.txt", true)
+		b.AssertFileExists("public/guest/de/b/a.txt", false)
+		b.AssertFileExists("public/member/de/b/a.txt", false)
+	}
+}
+
+// Issue 15694.
+func TestSharedPageResourceFallbackKeepsRoleAcrossLanguagesAndVersions(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ['home','rss','section','sitemap','taxonomy','term']
+
+defaultContentLanguageInSubdir = true
+defaultContentRoleInSubdir = true
+defaultContentVersion = 'v2'
+defaultContentVersionInSubdir = true
+
+[languages.en]
+weight = 1
+[languages.de]
+weight = 2
+
+[roles.guest]
+weight = 1
+[roles.member]
+weight = 2
+
+[versions.v1]
+[versions.v2]
+
+[[module.mounts]]
+source = 'content'
+target = 'content'
+[module.mounts.sites.matrix]
+roles = '**'
+versions = '**'
+-- content/b/index.en.md --
+---
+title: b
+---
+
+![a](a.txt)
+-- content/b/index.de.md --
+---
+title: b
+---
+
+![a](a.txt)
+-- content/b/a.txt --
+a
+-- layouts/page.html --
+{{ .Content }}
+`
+
+	// The result depended on map iteration order, so build several times.
+	for range 20 {
+		b := hugolib.Test(t, files)
+
+		b.AssertFileContent("public/guest/v1/de/b/index.html", `src="/guest/v2/en/b/a.txt"`)
+		b.AssertFileContent("public/member/v1/de/b/index.html", `src="/member/v2/en/b/a.txt"`)
+		b.AssertFileContent("public/guest/v1/en/b/index.html", `src="/guest/v2/en/b/a.txt"`)
+		b.AssertFileContent("public/member/v1/en/b/index.html", `src="/member/v2/en/b/a.txt"`)
+		b.AssertFileContent("public/guest/v2/de/b/index.html", `src="/guest/v2/en/b/a.txt"`)
+		b.AssertFileContent("public/member/v2/de/b/index.html", `src="/member/v2/en/b/a.txt"`)
+		b.AssertFileContent("public/guest/v2/en/b/index.html", `src="/guest/v2/en/b/a.txt"`)
+		b.AssertFileContent("public/member/v2/en/b/index.html", `src="/member/v2/en/b/a.txt"`)
+
+		b.AssertFileExists("public/guest/v2/en/b/a.txt", true)
+		b.AssertFileExists("public/member/v2/en/b/a.txt", true)
+		b.AssertFileExists("public/guest/v1/de/b/a.txt", false)
+		b.AssertFileExists("public/member/v1/de/b/a.txt", false)
+		b.AssertFileExists("public/guest/v1/en/b/a.txt", false)
+		b.AssertFileExists("public/member/v1/en/b/a.txt", false)
+		b.AssertFileExists("public/guest/v2/de/b/a.txt", false)
+		b.AssertFileExists("public/member/v2/de/b/a.txt", false)
+	}
+}
