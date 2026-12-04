@@ -392,6 +392,9 @@ func parseORGDate(s string) string {
 func (d Decoder) unmarshalORG(data []byte, v any) error {
 	config := org.New()
 	config.Log = log.Default() // TODO(bep)
+	config.ReadFile = func(filename string) ([]byte, error) {
+		return nil, fmt.Errorf("reading files (e.g. #+SETUPFILE) is not supported in Org front matter or data: %q", filename)
+	}
 	document := config.Parse(bytes.NewReader(data), "")
 	if document.Error != nil {
 		return document.Error

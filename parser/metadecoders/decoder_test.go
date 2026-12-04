@@ -14,6 +14,8 @@
 package metadecoders
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -153,6 +155,17 @@ func TestUnmarshalToInterface(t *testing.T) {
 		}
 
 	}
+}
+
+func TestUnmarshalORGSetupFileNotRead(t *testing.T) {
+	c := qt.New(t)
+
+	setupFile := filepath.Join(t.TempDir(), "setup.org")
+	c.Assert(os.WriteFile(setupFile, []byte("#+DESCRIPTION: secret"), 0o644), qt.IsNil)
+
+	m, err := Default.UnmarshalToMap([]byte("#+TITLE: t\n#+SETUPFILE: "+setupFile), ORG)
+	c.Assert(err, qt.IsNil)
+	c.Assert(m, qt.DeepEquals, map[string]any{"title": "t"})
 }
 
 func TestUnmarshalStringTo(t *testing.T) {
