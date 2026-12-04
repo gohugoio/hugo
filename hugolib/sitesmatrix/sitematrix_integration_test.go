@@ -1438,7 +1438,6 @@ disableKinds = ["sitemap", "taxonomy", "term"]
 defaultContentLanguageInSubDir = true
 defaultContentVersionInSubDir = true
 defaultContentRoleInSubDir = true
-disableDefaultLanguageRedirect = false
 disableDefaultSiteRedirect = false
 defaultContentLanguage = "en"
 defaultContentVersion = "v1.0.0"
@@ -1506,7 +1505,7 @@ func TestSitesMatrixRedirectsDisableDefaultLanguageRedirect(t *testing.T) {
 		b.AssertFileContent("public/guest/v1.0.0/en/index.html", "Home.")
 	}
 
-	runTest(strings.ReplaceAll(files, "disableDefaultLanguageRedirect = false", "disableDefaultLanguageRedirect = true"))
+	runTest(strings.ReplaceAll(files, "disableDefaultSiteRedirect = false", "disableDefaultLanguageRedirect = true"))
 	runTest(strings.ReplaceAll(files, "disableDefaultSiteRedirect = false", "disableDefaultSiteRedirect = true"))
 }
 
@@ -1533,7 +1532,6 @@ disableKinds = ["sitemap", "taxonomy", "term"]
 defaultContentLanguageInSubDir = true
 defaultContentVersionInSubDir = true
 defaultContentRoleInSubDir = true
-disableDefaultLanguageRedirect = false
 disableDefaultSiteRedirect = false
 defaultContentLanguage = "en"
 [languages]
