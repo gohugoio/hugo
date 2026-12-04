@@ -746,14 +746,15 @@ func (fs *RootMappingFs) statRoot(root *RootMapping, filename string) (FileMetaI
 		filename = filepath.Join(dir, n)
 	}
 
-	if !root.Meta.InclusionFilter.Match(root.trimFrom(filename), true) {
-		return nil, os.ErrNotExist
-	}
-
+	trimmed := root.trimFrom(filename)
 	filename = root.filename(filename)
 	fi, err := LstatIfPossible(fs.Fs, filename)
 	if err != nil {
 		return nil, err
+	}
+
+	if !root.Meta.InclusionFilter.Match(trimmed, fi.IsDir()) {
+		return nil, os.ErrNotExist
 	}
 
 	// Don't allow symlinks to escape the mount, neither as the file itself
