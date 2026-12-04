@@ -972,3 +972,32 @@ templateMetrics = true
 	b.Assert(got, qt.Contains, "/docs/_content.gotmpl")
 	b.Assert(got, qt.Not(qt.Contains), "content/docs/_content.gotmpl")
 }
+
+func TestPagesFromGoTmplParentDirInPath(t *testing.T) {
+	t.Parallel()
+
+	filesTemplate := `
+-- hugo.toml --
+disableKinds = ["taxonomy", "term", "rss", "sitemap"]
+-- content/docs/_content.gotmpl --
+ADD
+-- layouts/all.html --
+{{ .Title }}
+`
+
+	for _, test := range []struct {
+		add    string
+		expect string
+	}{
+		{`{{ $.AddPage (dict "path" "../about" "title" "a") }}`, `path "../about" must not contain ".."`},
+		{`{{ $.AddPage (dict "path" "p1" "slug" ".." "title" "a") }}`, `slug ".." must not contain ".."`},
+		{`{{ $.AddResource (dict "path" "../../app.js" "content" (dict "value" "a")) }}`, `path "../../app.js" must not contain ".."`},
+	} {
+		t.Run(test.expect, func(t *testing.T) {
+			files := strings.ReplaceAll(filesTemplate, "ADD", test.add)
+			b, err := hugolib.TestE(t, files)
+			b.Assert(err, qt.IsNotNil)
+			b.Assert(err.Error(), qt.Contains, test.expect)
+		})
+	}
+}
