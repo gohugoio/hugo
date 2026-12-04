@@ -54,22 +54,33 @@ func (v1 Vector) Compare(v2 Vector) int {
 	return 0
 }
 
-// Distance returns the distance between v1 and v2
-// using the first dimension that is different.
-func (v1 Vector) Distance(v2 Vector) int {
-	if v1[0] != v2[0] {
-		return v1[0] - v2[0]
-	}
-	if v1[1] != v2[1] {
-		return v1[1] - v2[1]
-	}
-	if v1[2] != v2[2] {
-		return v1[2] - v2[2]
+// CompareDistance compares how close v2 and v3 are to v1.
+// It returns -1 if v2 is closer, 1 if v3 is closer, and 0 if v2 and v3 are equal.
+// The dimensions are compared in order of precedence (Language, Version, Role),
+// moving to the next dimension only if the current one is a tie. Within a
+// dimension, the smaller absolute difference wins; if both are equally far away,
+// the one with the lower index (above v1 in sort order) wins.
+func (v1 Vector) CompareDistance(v2, v3 Vector) int {
+	for _, i := range [...]int{Language, Version, Role} {
+		d2, d3 := v1[i]-v2[i], v1[i]-v3[i]
+		if d2 == d3 {
+			continue
+		}
+		a2, a3 := max(d2, -d2), max(d3, -d3) // absolute values
+		if a2 != a3 {
+			if a2 < a3 {
+				return -1
+			}
+			return 1
+		}
+		// Same distance, opposite directions: prefer the one above.
+		if d2 > 0 {
+			return -1
+		}
+		return 1
 	}
 	return 0
 }
-
-// EuclideanDistanceSquared returns the Euclidean distance between two vectors as the sum of the squared differences.
 
 func (v1 Vector) HasVector(v2 Vector) bool {
 	return v1 == v2
