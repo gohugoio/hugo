@@ -7,6 +7,7 @@
 * If you need to add temporary debug printing, use `hdebug.Printf`.[^1]
 * Never export symbols that's not needed outside of the package.
 * Avoid global state at (almost) all cost.
+* When I say to do a specific thing in a certain way and you think there's a better option, please tell me.
 * This is a project with a long history; assume that a similar problem has been solved before, look hard for helper functions before creating new ones.
 * In tests, almost always write end-to-end integration tests using `hugolib.Test` or one of its siblings. Write unit tests only for isolated utilities.
 * In tests, use `qt` matchers (e.g. `b.Assert(err, qt.ErrorMatches, ...)`) instead of raw `if`/`t.Fatal` checks.
