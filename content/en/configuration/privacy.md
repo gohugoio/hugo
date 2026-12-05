@@ -2,7 +2,6 @@
 title: Configure privacy
 linkTitle: Privacy
 description: Configure your site to help comply with regional privacy regulations.
-categories: []
 keywords: []
 ---
 
@@ -26,7 +25,7 @@ Some of these templates include settings to enhance privacy.
 ## Configuration
 
 > [!NOTE]
-> These settings affect the behavior of some of Hugo's embedded templates. These settings may or may not affect the behavior of templates provided by third parties in their modules or themes.
+> These settings affect the behavior of some of Hugo's embedded templates. These settings may or may not affect the behavior of templates provided by third-party modules.
 
 These are the default privacy settings for Hugo's embedded templates:
 
@@ -43,7 +42,7 @@ See each template's documentation for a description of its privacy settings:
 
 [Disqus partial]: /templates/embedded/#privacy-disqus
 [Google Analytics partial]: /templates/embedded/#privacy-google-analytics
-[Instagram shortcode]: /shortcodes/instagram/#privacy
-[Vimeo shortcode]: /shortcodes/vimeo/#privacy
-[X shortcode]: /shortcodes/x/#privacy
-[YouTube shortcode]: /shortcodes/youtube/#privacy
+[Instagram shortcode]: /shortcodes/instagram/#usage
+[Vimeo shortcode]: /shortcodes/vimeo/#usage
+[X shortcode]: /shortcodes/x/#usage
+[YouTube shortcode]: /shortcodes/youtube/#usage

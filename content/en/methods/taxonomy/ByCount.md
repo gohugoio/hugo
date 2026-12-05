@@ -1,7 +1,6 @@
 ---
 title: ByCount
 description: Returns an ordered taxonomy, sorted by the number of pages associated with each term.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -13,7 +12,7 @@ The `ByCount` method on a `Taxonomy` object returns an [ordered taxonomy](g), so
 
 While a `Taxonomy` object is a [map](g), an ordered taxonomy is a [slice](g), where each element is an object that contains the term and a slice of its [weighted pages](g).
 
-{{% include "/_common/methods/taxonomy/get-a-taxonomy-object.md" %}}
+{{% include "/_common/taxonomy-get-object.md" %}}
 
 ## Get the ordered taxonomy
 
@@ -35,11 +34,9 @@ To inspect the data structure:
 <pre>{{ debug.Dump $taxonomyObject.ByCount }}</pre>
 ```
 
-{{% include "/_common/methods/taxonomy/ordered-taxonomy-element-methods.md" %}}
+{{% include "/_common/taxonomy-ordered-element-methods.md" %}}
 
 ## Example
-
-With this template:
 
 ```go-html-template
 {{ range $taxonomyObject.ByCount }}

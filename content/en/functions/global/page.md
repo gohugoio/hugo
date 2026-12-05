@@ -1,7 +1,6 @@
 ---
 title: page
-description: Returns the Page object of the current page, accessible from any context.
-categories: []
+description: Returns the Page object passed to the top-level template, accessible from any context.
 keywords: []
 params:
   functions_and_methods:
@@ -12,36 +11,56 @@ params:
 
 ## Usage
 
-At the top level of a template that receives a `Page` object in context, these are equivalent:
+The `page` function returns the `Page` object passed to the top-level template, accessible from any context.
 
-```go-html-template
-{{ .Params.foo }}
-{{ .Page.Params.foo }}
-{{ page.Params.foo }}
+> [!WARNING]
+> Do not use the global `page` function in shortcodes, _partial_ templates called by shortcodes, or _partial_ templates cached by the [`partials.IncludeCached`][] function, as described in the [examples](#examples).
+
+Hugo passes a `Page` object as the data context into the top-level template. This means that you can access the current page with the `.` in the template:
+
+```go-html-template {file="layouts/page.html"}
+{{ .Title }}
 ```
 
-When a `Page` object is not in context, you can use the global `page` function:
+However, a [partial template](g) receives only the data passed to it. To access the `Page` object within a _partial_ template, you must pass it, either as the context or within a map alongside other values.
 
-```go-html-template
-{{ page.Params.foo }}
+Pass the `Page` object as the context:
+
+```go-html-template {file="layouts/page.html"}
+{{ partial "foo.html" . }}
 ```
 
-> [!NOTE]
-> Do not use the global `page` function in shortcodes, _partial_ templates called by shortcodes, or cached _partial_ templates. See [examples](#examples) below.
+```go-html-template {file="layouts/_partials/foo.html"}
+{{ .Title }}
+```
 
-Hugo almost always passes a `Page` as the data context into the top-level template (e.g., `baseof.html`). The one exception is the multihost sitemap template. This means that you can access the current page with the `.` in the template.
+Pass the `Page` object within a map alongside other values:
 
-However, when deeply nested inside a [partial template](g) or [render hook](g), it is not always practical or possible to access the `Page` object.
+```go-html-template {file="layouts/page.html"}
+{{ partial "foo.html" (dict "page" . "color" "red") }}
+```
 
-Use the global `page` function to access the `Page` object from anywhere in any template.
+```go-html-template {file="layouts/_partials/foo.html"}
+{{ .page.Title }}
+{{ .color }}
+```
+
+When a `Page` object is not in context, you can use the global `page` function instead:
+
+```go-html-template {file="layouts/page.html"}
+{{ partial "foo.html" (dict "color" "red") }}
+```
+
+```go-html-template {file="layouts/_partials/foo.html"}
+{{ page.Title }}
+{{ .color }}
+```
 
 ## Examples
 
-The following examples demonstrate common pitfalls when using the global `page` function.
+These examples show common pitfalls and how to avoid them.
 
 ### Be aware of top-level context
-
-The global `page` function accesses the `Page` object passed into the top-level template.
 
 With this content structure:
 
@@ -64,7 +83,7 @@ And this code in the _home_ template:
 {{ end }}
 ```
 
-The rendered output will be:
+The rendered output is:
 
 ```text
 My Home Page
@@ -72,17 +91,19 @@ My Home Page
 My Home Page
 ```
 
-In the example above, the global `page` function accesses the `Page` object passed into the _home_ template; it does not access the `Page` object of the iterated pages.
+In the example above, the global `page` function accesses the `Page` object passed into the _home_ template, not the `Page` object of the iterated pages. Use the dot to access the iterated pages:
+
+```go-html-template {file="layouts/home.html"}
+{{ range site.Sections }}
+  {{ range .Pages }}
+    {{ .Title }}
+  {{ end }}
+{{ end }}
+```
 
 ### Be aware of caching
 
-Do not use the global `page` function in:
-
-- Shortcodes
-- _Partial_ templates called by shortcodes
-- _Partial_ templates cached by the [`partialCached`][] function
-
-Hugo caches rendered shortcodes. If you use the global `page` function within a shortcode, and the page content is rendered in two or more templates, the cached shortcode may be incorrect.
+Hugo renders the content of a page once, including its shortcodes, then caches the result. If you use the global `page` function within a shortcode, and two or more templates render the page content, the cached content may be incorrect.
 
 Consider this _section_ template:
 
@@ -93,9 +114,10 @@ Consider this _section_ template:
 {{ end }}
 ```
 
-When you call the [`Summary`][] method, Hugo renders the page content including shortcodes. In this case, within a shortcode, the global `page` function accesses the `Page` object of the section page, not the content page.
+When you call the [`Summary`][] method, Hugo renders the page content, including shortcodes. In this case, within a shortcode, the global `page` function accesses the `Page` object of the section page, not the content page.
 
-If Hugo renders the section page before a content page, the cached rendered shortcode will be incorrect. You cannot control the rendering sequence due to concurrency.
+If Hugo renders the section page before a content page, the cached content is incorrect. You cannot control the rendering sequence due to concurrency. Within a shortcode, use the [`Page`][] method on the `Shortcode` object instead.
 
+[`Page`]: /methods/shortcode/page/
 [`Summary`]: /methods/page/summary/
-[`partialCached`]: /functions/partials/includecached/
+[`partials.IncludeCached`]: /functions/partials/includecached/

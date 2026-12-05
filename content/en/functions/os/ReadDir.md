@@ -1,18 +1,23 @@
 ---
 title: os.ReadDir
-description: Returns an array of FileInfo structures sorted by file name, one element for each directory entry.
-categories: []
+description: Returns a slice of FileInfo objects sorted by file name, one for each entry in the given directory.
 keywords: []
 params:
   functions_and_methods:
     aliases: [readDir]
-    returnType: os.FileInfo
+    returnType: '[]os.FileInfo'
     signatures: [os.ReadDir PATH]
 ---
 
-The `os.ReadDir` function resolves the path relative to the root of your project directory. A leading path separator (`/`) is optional.
+## Usage
 
-With this directory structure:
+The `os.ReadDir` function returns a [slice](g) of `FileInfo` objects sorted by file name, one for each entry in the given directory. The function resolves the `PATH` relative to the root of your [project](g) directory. A leading path separator (`/`) is optional. The function is not recursive, and it returns an empty slice if the directory does not exist.
+
+Each `FileInfo` object has methods such as `IsDir`, `ModTime`, `Name`, and `Size`, as described in the [Go documentation][].
+
+## Examples
+
+These examples use this content structure:
 
 ```tree
 content/
@@ -23,24 +28,20 @@ content/
     └── article-2.md
 ```
 
-This template code:
+Listing the entries in the `content` directory:
 
 ```go-html-template
-{{ range readDir "content" }}
+{{ range os.ReadDir "content" }}
   {{ .Name }} → {{ .IsDir }}
 {{ end }}
 ```
 
-Produces:
+The rendered output:
 
-```html
+```text
 about.md → false
 contact.md → false
 news → true
 ```
-
-Note that `os.ReadDir` is not recursive.
-
-Details of the `FileInfo` structure are available in the [Go documentation][].
 
 [Go documentation]: https://pkg.go.dev/io/fs#FileInfo

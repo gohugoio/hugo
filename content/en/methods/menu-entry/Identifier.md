@@ -1,7 +1,6 @@
 ---
 title: Identifier
 description: Returns the identifier property of the given menu entry.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -29,13 +28,12 @@ This example uses the `Identifier` method when querying the translation table on
 
 ```go-html-template
 <ul>
-  {{ range .Site.Menus.main }}
+  {{ range site.Menus.main }}
     <li><a href="{{ .URL }}">{{ or (T .Identifier) .Name }}</a></li>
   {{ end }}
 </ul>
 ```
 
-> [!NOTE]
-> In the menu definition above, note that the `identifier` property is only required when two or more menu entries have the same name, or when localizing the name using translation tables.
+In the menu definition above, note that the `identifier` property is only required when two or more menu entries have the same name, or when localizing the name using translation tables.
 
 [automatically]: /content-management/menus/#define-automatically

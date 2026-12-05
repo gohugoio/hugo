@@ -1,7 +1,6 @@
 ---
 title: Deploy to Codeberg Pages
 description: Deploy your project to Codeberg Pages.
-categories: []
 keywords: []
 ---
 
@@ -11,7 +10,7 @@ Use these instructions to enable continuous deployment from a Codeberg repositor
 
 ## Prerequisites
 
-Please complete the following tasks before continuing:
+Complete the following tasks before continuing:
 
 1. [Create](https://codeberg.org/user/sign_up) a Codeberg account.
 1. [Log in](https://codeberg.org/user/login) to your Codeberg account.
@@ -23,7 +22,7 @@ Please complete the following tasks before continuing:
 ## Procedure
 
 Step 1
-: Visit your Codeberg repository. Go to **Settings**&nbsp;>&nbsp;**Units**&nbsp;>&nbsp;**Overview**. Enable **Actions** and press the **Save Settings** button.
+: Visit your Codeberg repository. Go to **Settings** > **Units** > **Overview**. Enable **Actions** and press the **Save Settings** button.
 
   ![screen capture](cb-pages-01.png)
 
@@ -46,10 +45,10 @@ Step 2
       runs-on: codeberg-small
       env:
         # Define tool versions
-        DART_SASS_VERSION: 1.105.0
-        GO_VERSION: 1.27.1
-        HUGO_VERSION: 0.167.0
-        NODE_VERSION: 24.21.0
+        DART_SASS_VERSION: 1.108.2
+        GO_VERSION: 1.27.4
+        HUGO_VERSION: 0.171.0
+        NODE_VERSION: 24.22.3
 
         # Set the build time zone
         TZ: Europe/Oslo

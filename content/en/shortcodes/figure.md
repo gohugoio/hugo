@@ -2,18 +2,66 @@
 title: Figure shortcode
 linkTitle: Figure
 description: Insert an HTML figure element into your content using the figure shortcode.
-categories: []
 keywords: []
 ---
 
-> [!NOTE]
+## Usage
+
+The `figure` shortcode renders an HTML `figure` element containing an image, with an optional link, title, caption, and attribution.
+
+The shortcode resolves the image path by looking for a matching [page resource](g), falling back to a matching [global resource](g). Hugo passes remote URLs through unchanged, and does not log an error or warning if it cannot resolve the path.
+
+{{% include "/_common/static-to-assets-mount.md" %}}
+
+> [!TIP]
 > To override Hugo's embedded `figure` shortcode, copy the [source code][] to a file with the same name in the `layouts/_shortcodes` directory.
 
-## Example
+## Arguments
 
-With this Markdown:
+The `figure` shortcode accepts named arguments.
 
-```md
+`alt`
+: (`string`) The `alt` attribute of the `img` element. If you do not set this argument, Hugo uses the `caption` converted to plain text.
+
+`attr`
+: (`string`) The attribution, rendered from Markdown to HTML. Hugo places the attribution after the caption, within the `figcaption` element.
+
+`attrlink`
+: (`string`) The `href` attribute of the anchor element that wraps the attribution.
+
+`caption`
+: (`string`) The caption, rendered from Markdown to HTML. Hugo places the caption at the bottom of the `figcaption` element.
+
+`class`
+: (`string`) The `class` attribute of the `figure` element.
+
+`height`
+: (`int`) The `height` attribute of the `img` element.
+
+`link`
+: (`string`) The `href` attribute of the anchor element that wraps the `img` element.
+
+`loading`
+: (`string`) The `loading` attribute of the `img` element.
+
+`rel`
+: (`string`) The `rel` attribute of the anchor element that wraps the `img` element.
+
+`src`
+: (`string`) The path to the image, typically a page resource or a global resource. Hugo uses this value to set the `src` attribute of the `img` element.
+
+`target`
+: (`string`) The `target` attribute of the anchor element that wraps the `img` element.
+
+`title`
+: (`string`) The title, wrapped in an `h4` element at the top of the `figcaption` element.
+
+`width`
+: (`int`) The `width` attribute of the `img` element.
+
+## Examples
+
+```md {file="content/example.md"}
 {{</* figure
   src="/images/examples/zion-national-park.jpg"
   alt="A photograph of Zion National Park"
@@ -23,23 +71,7 @@ With this Markdown:
 */>}}
 ```
 
-Hugo renders this HTML:
-
-```html
-<figure class="ma0 w-75">
-  <a href="https://www.nps.gov/zion/index.htm">
-    <img
-      src="/images/examples/zion-national-park.jpg"
-      alt="A photograph of Zion National Park"
-    >
-  </a>
-  <figcaption>
-    <p>Zion National Park</p>
-  </figcaption>
-</figure>
-```
-
-Which looks like this in your browser:
+Your browser displays this:
 
 {{< figure
   src="/images/examples/zion-national-park.jpg"
@@ -49,61 +81,28 @@ Which looks like this in your browser:
   class="ma0 w-75"
 >}}
 
-## Arguments
+With a title and an attribution:
 
-`src`
-: (`string`) The `src` attribute of the `img` element. Typically this is a [page resource](g) or a [global resource](g).
+```md {file="content/example.md"}
+{{</* figure
+  src="/images/examples/zion-national-park.jpg"
+  alt="A photograph of Zion National Park"
+  title="Zion National Park"
+  caption="Southwestern Utah"
+  attr="National Park Service"
+  attrlink="https://www.nps.gov/"
+*/>}}
+```
 
-`alt`
-: (`string`) The `alt` attribute of the `img` element.
+Your browser displays this:
 
-`width`
-: (`int`) The `width` attribute of the `img` element.
-
-`height`
-: (`int`) The `height` attribute of the `img` element.
-
-`loading`
-: (`string`) The `loading` attribute of the `img` element.
-
-`class`
-: (`string`) The `class` attribute of the `figure` element.
-
-`link`
-: (`string`) The `href` attribute of the anchor element that wraps the `img` element.
-
-`target`
-: (`string`) The `target` attribute of the anchor element that wraps the `img` element.
-
-`rel`
-: (`rel`) The `rel` attribute of the anchor element that wraps the `img` element.
-
-`title`
-: (`string`) Within the `figurecaption` element, the title is at the top, wrapped within an `h4` element.
-
-`caption`
-: (`string`) Within the `figurecaption` element, the caption is at the bottom and may contain plain text or markdown.
-
-`attr`
-: (`string`) Within the `figurecaption` element, the attribution appears next to the caption and may contain plain text or markdown.
-
-`attrlink`
-: (`string`) The `href` attribute of the anchor element that wraps the attribution.
-
-## Image location
-
-The `figure` shortcode resolves internal Markdown destinations by looking for a matching [page resource](g), falling back to a matching [global resource](g). Remote destinations are passed through, and the render hook will not throw an error or warning if unable to resolve a destination.
-
-You must place global resources in the `assets` directory. If you have placed your resources in the `static` directory, and you are unable or unwilling to move them, you must mount the `static` directory to the `assets` directory by including both of these entries in your project configuration:
-
-{{< code-toggle file=hugo >}}
-[[module.mounts]]
-source = 'assets'
-target = 'assets'
-
-[[module.mounts]]
-source = 'static'
-target = 'assets'
-{{< /code-toggle >}}
+{{< figure
+  src="/images/examples/zion-national-park.jpg"
+  alt="A photograph of Zion National Park"
+  title="Zion National Park"
+  caption="Southwestern Utah"
+  attr="National Park Service"
+  attrlink="https://www.nps.gov/"
+>}}
 
 [source code]: <{{% eturl figure %}}>

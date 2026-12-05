@@ -1,7 +1,6 @@
 ---
 title: Deploy to Firebase
 description: Deploy your project to Firebase.
-categories: []
 keywords: []
 ---
 
@@ -11,7 +10,7 @@ Use these instructions to enable continuous deployment from a GitHub repository.
 
 ## Prerequisites
 
-Please complete the following tasks before continuing:
+Complete the following tasks before continuing:
 
 1. [Create](https://accounts.google.com/) a Google account.
 1. [Log in](https://accounts.google.com/) to your Google account.
@@ -77,10 +76,10 @@ Step 3
   name: Build and deploy
   env:
     # Define tool versions
-    DART_SASS_VERSION: 1.105.0
-    GO_VERSION: 1.27.1
-    HUGO_VERSION: 0.167.0
-    NODE_VERSION: 24.21.0
+    DART_SASS_VERSION: 1.108.2
+    GO_VERSION: 1.27.4
+    HUGO_VERSION: 0.171.0
+    NODE_VERSION: 24.22.3
 
     # Set the build time zone
     TZ: Europe/Oslo

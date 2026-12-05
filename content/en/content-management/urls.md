@@ -1,7 +1,6 @@
 ---
 title: URL management
 description: Control the structure and appearance of URLs through front matter entries and settings in your project configuration.
-categories: []
 keywords: []
 ---
 
@@ -12,6 +11,8 @@ By default, when Hugo renders a page, the resulting URL matches the file path wi
 ```text
 content/posts/post-1.md → https://example.org/posts/post-1/
 ```
+
+Hugo derives [URL paths][] from the [logical path](g) of each page, removing some characters and converting the result to lower case.
 
 You can change the structure and appearance of URLs with front matter values and configuration settings.
 
@@ -157,7 +158,7 @@ Hugo provides two mutually exclusive configuration settings to alter URLs _after
 
 #### Canonical URLs
 
-> [!CAUTION]
+> [!WARNING]
 > This is a legacy configuration setting, superseded by template functions and Markdown render hooks, and will likely be [removed in a future release][].
 {class="!mt-6"}
 
@@ -178,7 +179,7 @@ canonifyURLs = true
 
 #### Relative URLs
 
-> [!CAUTION]
+> [!WARNING]
 > Do not enable this option unless you are creating a serverless site, navigable via the file system.
 {class="!mt-6"}
 
@@ -234,7 +235,9 @@ By default, Hugo uses client-side redirection, generating a small HTML file for 
 
 When using this method, Hugo creates a physical directory and an `index.html` file at each alias location. For example, if a page at `content/posts/new.md` has a page-relative alias of `old-path`, a file is generated at `public/posts/old-path/index.html`.
 
-Unless you provide a custom layout, Hugo uses its [embedded alias template][] to generate the redirect files:
+If two or more pages define the same alias, or if an alias matches the URL of an existing page, Hugo publishes each of them to the same path, and the result may change from one build to the next. Hugo does not report these collisions unless you use the `--printPathWarnings` flag when building your project. To fail the build when a collision occurs, also use the `--panicOnWarning` flag.
+
+Unless you provide a custom template, Hugo uses its [embedded alias template][] to generate the redirect files:
 
 ```go-html-template
 <!DOCTYPE html>
@@ -267,8 +270,9 @@ To implement this, you typically create one template to generate the necessary r
 
 See the [`Aliases`][aliases_method] method page for a complete example of how to iterate through pages to generate these rules.
 
-If you implement server-side redirects, you should disable the generation of individual HTML files by setting [`disableAliases`][] to `true` in your project configuration. This setting only prevents the generation of the physical HTML files; the `Aliases` method on a `Page` object remains available for use in your configuration templates.
+If you implement server-side redirects, you should disable the generation of individual HTML files by setting [`disableAliases`][] to `true` in your project configuration. This setting only prevents the generation of the physical HTML files; the `Aliases` method on a `Page` object remains available for use in your configuration templates. Because Hugo does not publish redirect files when `disableAliases` is `true`, the `--printPathWarnings` flag cannot detect alias collisions.
 
+[URL paths]: /content-management/organization/#url-paths
 [`baseURL`]: /configuration/all/#baseurl
 [`disableAliases`]: /configuration/all/#disablealiases
 [`isHTML`]: /configuration/output-formats/#ishtml

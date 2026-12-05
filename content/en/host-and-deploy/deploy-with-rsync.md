@@ -1,7 +1,6 @@
 ---
 title: Deploy with Rsync
 description: Deploy your site to a web server with Rsync.
-categories: []
 keywords: []
 ---
 
@@ -15,7 +14,7 @@ Rsync meets both requirements.
 
 ## Prerequisites
 
-Please complete the following tasks before continuing:
+Complete the following tasks before continuing:
 
 1. Create a Hugo project and test it with the `hugo server` command.
 1. Set the [`baseURL`][] in your project configuration to the URL of your production site.
@@ -68,7 +67,7 @@ Step 1
 
   Set `SRC` to the path of your `public` directory, including the trailing slash. Set `DEST` to the path of the document root on your web server. A path that does not begin with a slash is relative to your home directory, which is common with shared hosting.
 
-  > [!IMPORTANT]
+  > [!NOTE]
   > The trailing slash on `SRC` is required. Without it, Rsync copies the directory itself, rather than its contents, to the document root.
 
 Step 2

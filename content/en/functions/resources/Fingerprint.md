@@ -1,7 +1,6 @@
 ---
 title: resources.Fingerprint
 description: Returns a fingerprinted resource, created by cryptographically hashing the content of the given resource.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -10,11 +9,30 @@ params:
     signatures: ['resources.Fingerprint [ALGORITHM] RESOURCE']
 ---
 
-{{% include "/_common/methods/resource/global-page-remote-resources.md" %}}
+## Usage
+
+The `resources.Fingerprint` function returns a fingerprinted resource, created by cryptographically hashing the content of the given resource. Although most commonly used with CSS and JavaScript resources, you can use this function with any resource type.
+
+{{% include "/_common/resource-types-note.md" %}}
+
+After hashing the resource content:
+
+- The values returned by the [`Permalink`][] and [`RelPermalink`][] methods include the hash sum.
+- The [`Data.Integrity`][] method returns a [Subresource Integrity][] (SRI) value consisting of the name of the hash algorithm, one hyphen, and the base64-encoded hash sum.
+
+## Arguments
+
+`ALGORITHM`
+: (`string`) The hash algorithm, one of `md5`, `sha256`, `sha384`, or `sha512`. Default is `sha256`. Hugo uses the same algorithm for the file name and the SRI value, and browsers do not accept `md5` for SRI. If you use the SRI value, do not use `md5`.
+
+`RESOURCE`
+: (`resource.Resource`) The resource to fingerprint.
+
+## Examples
 
 ```go-html-template
 {{ with resources.Get "js/main.js" }}
-  {{ with . | fingerprint "sha256" }}
+  {{ with resources.Fingerprint "sha256" . }}
     <script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous"></script>
   {{ end }}
 {{ end }}
@@ -26,13 +44,7 @@ Hugo renders this to something like:
 <script src="/js/main.62e...df1.js" integrity="sha256-Yuh...rfE=" crossorigin="anonymous"></script>
 ```
 
-Although most commonly used with CSS and JavaScript resources, you can use the `resources.Fingerprint` function with any resource type.
-
-The hash algorithm may be one of `md5`, `sha256` (default), `sha384`, or `sha512`.
-
-After cryptographically hashing the resource content:
-
-1. The values returned by the `Permalink` and `RelPermalink` methods include the hash sum
-1. The resource's `.Data.Integrity` method returns a [Subresource Integrity][] (SRI) value consisting of the name of the hash algorithm, one hyphen, and the base64-encoded hash sum
-
+[`Data.Integrity`]: /methods/resource/data/
+[`Permalink`]: /methods/resource/permalink/
+[`RelPermalink`]: /methods/resource/relpermalink/
 [Subresource Integrity]: https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity

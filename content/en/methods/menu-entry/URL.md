@@ -1,7 +1,6 @@
 ---
 title: URL
 description: Returns the relative permalink of the page associated with the given menu entry, else its url property.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -13,7 +12,7 @@ For menu entries associated with a page, the `URL` method returns the page's [`R
 
 ```go-html-template
 <ul>
-  {{ range .Site.Menus.main }}
+  {{ range site.Menus.main }}
     <li><a href="{{ .URL }}">{{ .Name }}</a></li>
   {{ end }}
 </ul>

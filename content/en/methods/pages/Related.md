@@ -1,7 +1,6 @@
 ---
 title: Related
 description: Returns a collection of pages related to the given page.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -18,7 +17,7 @@ Based on front matter, Hugo uses several factors to identify content related to 
 The argument passed to the `Related` method may be a `Page` or an options map. For example, to pass the current page:
 
 ```go-html-template {file="layouts/page.html"}
-{{ with .Site.RegularPages.Related . | first 5 }}
+{{ with site.RegularPages.Related . | first 5 }}
   <p>Related pages:</p>
   <ul>
     {{ range . }}
@@ -35,7 +34,7 @@ To pass an options map:
   "document" .
   "indices" (slice "tags" "keywords")
 }}
-{{ with .Site.RegularPages.Related $opts | first 5 }}
+{{ with site.RegularPages.Related $opts | first 5 }}
   <p>Related pages:</p>
   <ul>
     {{ range . }}

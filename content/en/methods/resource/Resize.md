@@ -1,7 +1,6 @@
 ---
 title: Resize
 description: Returns a new image resource resized according to the given processing specification.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -9,12 +8,11 @@ params:
     signatures: [RESOURCE.Resize SPECIFICATION]
 ---
 
-{{% include "/_common/methods/resource/global-page-remote-resources.md" %}}
+{{% include "/_common/resource-types-note.md" %}}
 
 The `Resize` method returns a new resource from a [processable image](g) according to the given [processing specification](#processing-specification).
 
-> [!NOTE]
-> Use the [`reflect.IsImageResourceProcessable`][] function to verify that an image can be processed.
+{{% include "/_common/image-processable-tip.md" %}}
 
 ## Usage
 
@@ -32,7 +30,7 @@ If you specify both width and height (such as `300x150`), the resulting image wi
 
 In the example above, `"300x"` is the processing specification.
 
-{{% include "/_common/methods/resource/processing-spec.md" %}}
+{{% include "/_common/image-processing-spec.md" %}}
 
 ## Example
 
@@ -47,9 +45,6 @@ In the example above, `"300x"` is the processing specification.
 {{< img
   src="images/examples/zion-national-park.jpg"
   alt="Zion National Park"
-  filter="Process"
-  filterArgs="resize 300x"
+  filter=`images.Process "resize 300x"`
   example=true
 >}}
-
-[`reflect.IsImageResourceProcessable`]: /functions/reflect/isimageresourceprocessable/

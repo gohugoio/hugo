@@ -1,7 +1,6 @@
 ---
 title: All settings
 description: The complete list of Hugo configuration settings.
-categories: []
 keywords: []
 weight: 20
 ---
@@ -13,7 +12,7 @@ Each top-level key in the project configuration is either a general setting or a
 A general setting is a single value, such as [`baseURL`](#baseurl) or [`title`](#title). A configuration category groups related, nested settings, such as [`markup`](#markup), [`menus`](#menus), or [`params`](#params).
 
 `_merge`
-: (`string`) Controls how Hugo merges theme and module configuration into the project configuration. Set at any level of nesting within a configuration category to control merging for that section, at the root of a category to control merging for the entire category, or at the root of the project configuration to change the default for every category that does not specify its own value. One of `none`, `shallow`, or `deep`. See [merge configuration settings][] and the [security implications][] of changing the default `none` strategy.
+: (`string`) Controls how Hugo merges module configuration into the project configuration. Set at any level of nesting within a configuration category to control merging for that section, at the root of a category to control merging for the entire category, or at the root of the project configuration to change the default for every category that does not specify its own value. One of `none`, `shallow`, or `deep`. See [merge configuration settings][] and the [security implications][] of changing the default `none` strategy.
 
 `archetypeDir`
 : (`string`) The designated directory for [archetypes](g). Default is `archetypes`. {{% module-mounts-note %}}
@@ -96,7 +95,6 @@ A general setting is a single value, such as [`baseURL`](#baseurl) or [`title`](
 : (`bool`) Whether to disable the generation of HTML redirect files for each path defined in the [`aliases`][aliases_front_matter] front matter field. When `true`, Hugo will not create physical files for [client-side redirection][], but the alias data remains available via the [`Aliases`][aliases_page_method] method on a `Page` object. Default is `false`.
 
 `disableDefaultLanguageRedirect`
-: {{< new-in 0.140.0 />}}
 : (`bool`) Whether to disable generation of the alias redirect for the default content language. When [`defaultContentLanguageInSubdir`](#defaultcontentlanguageinsubdir) is `true`, this setting prevents the root directory from redirecting to the language subdirectory. Conversely, when `defaultContentLanguageInSubdir` is `false`, this setting prevents the language subdirectory from redirecting to the root directory. This is superseded by the more general [`disableDefaultSiteRedirect`](#disabledefaultsiteredirect) setting. Default is `false`.
 
 `disableDefaultSiteRedirect`
@@ -116,7 +114,7 @@ A general setting is a single value, such as [`baseURL`](#baseurl) or [`title`](
 : (`bool`) Whether to disable automatic live reloading of the browser window. Default is `false`.
 
 `disablePathToLower`
-: (`bool`) Whether to disable transformation of page URLs to lower case. Default is `false`.
+: (`bool`) Whether to disable the conversion of [URL paths][] to lower case. Default is `false`.
 
 `enableEmoji`
 : (`bool`) Whether to allow emoji in Markdown. Default is `false`.
@@ -167,7 +165,7 @@ A general setting is a single value, such as [`baseURL`](#baseurl) or [`title`](
 `layoutDir`
 : (`string`) The designated directory for templates. Default is `layouts`. {{% module-mounts-note %}}
 
-{{% include "/_common/configuration/locale.md" %}}
+{{% include "/_common/locale-setting.md" %}}
 
   For a multilingual project, specify this value independently for each language key. See [configure languages][].
 
@@ -253,7 +251,7 @@ A general setting is a single value, such as [`baseURL`](#baseurl) or [`title`](
 : (`bool`) See [details][relative-urls] before enabling this feature. Default is `false`.
 
 `removePathAccents`
-: (`bool`) Whether to remove [non-spacing marks][] from [composite characters][] in content paths. Default is `false`.
+: (`bool`) Whether to remove [non-spacing marks][] from [composite characters][] in URL paths. Default is `false`.
 
 `renderSegments`
 : (`[]string`) A slice of [segments](g) to render. If omitted, all segments are rendered. This option is typically set via a command-line flag, such as `hugo build --renderSegments segment1,segment2`. The provided segment names must correspond to those defined in the [`segments`][] configuration.
@@ -307,7 +305,7 @@ A general setting is a single value, such as [`baseURL`](#baseurl) or [`title`](
 : (`string`) The timeout for generating page content, either as a [duration][] or in seconds. This timeout is used to prevent infinite recursion during content generation. You may need to increase this value if your pages take a long time to generate, for example, due to extensive image processing or reliance on remote content. Default is `60s`.
 
 `timeZone`
-: (`string`) The time zone used to parse dates without time zone offsets, including front matter date fields and values passed to the [`time.AsTime`][] and [`time.Format`][] functions. The list of valid values may be system dependent, but should include `UTC`, `Local`, and any location in the [IANA Time Zone Database][]. For example, `America/Los_Angeles` and `Europe/Oslo` are valid time zones.
+: (`string`) The [time zone](g) used to parse dates without [time zone offsets](g), including front matter date fields and values passed to the [`time.AsTime`][] and [`time.Format`][] functions. The list of valid values may be system dependent, but should include `UTC`, `Local`, and any location in the [IANA Time Zone Database][]. For example, `America/Los_Angeles` and `Europe/Oslo` are valid time zones.
 
 `title`
 : (`string`) The site title.
@@ -323,7 +321,7 @@ A general setting is a single value, such as [`baseURL`](#baseurl) or [`title`](
 
 ## Cache directory
 
-Hugo's file cache directory is configurable via the [`cacheDir`](#cachedir) setting or the `HUGO_CACHEDIR` environment variable. If neither is set, Hugo will use, in order of preference:
+Hugo's file cache directory is configurable via the [`cacheDir`](#cachedir) setting, the `HUGO_CACHEDIR` environment variable, or the `--cacheDir` command-line flag, following the [order of precedence][]. If none is set, Hugo will use, in order of preference:
 
 1. If running on Netlify: `/opt/build/cache/hugo_cache/`. This means that if you run your builds on Netlify, all caches configured with `:cacheDir` will be saved and restored on the next build. For other [CI/CD](g) platforms, please read their documentation. For a CircleCI example, see [this configuration][].
 1. In a `hugo_cache` directory below the OS user cache directory as defined by Go's [`os.UserCacheDir`][] function. On Unix systems, per the [XDG base directory specification][], this is `$XDG_CACHE_HOME` if non-empty, else `$HOME/.cache`. On MacOS, this is `$HOME/Library/Caches`. On Windows, this is`%LocalAppData%`. On Plan 9, this is `$home/lib/cache`.
@@ -362,6 +360,7 @@ Some configuration settings, such as menus and custom parameters, can be defined
 [Chicago Manual of Style]: https://www.chicagomanualofstyle.org/home.html
 [IANA Time Zone Database]: https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
 [RFC 5646]: https://datatracker.ietf.org/doc/html/rfc5646#section-2.1
+[URL paths]: /content-management/organization/#url-paths
 [XDG base directory specification]: https://specifications.freedesktop.org/basedir-spec/latest/
 [`FuzzyWordCount`]: /methods/page/fuzzywordcount/
 [`GitInfo`]: /methods/page/gitinfo/
@@ -423,6 +422,7 @@ Some configuration settings, such as menus and custom parameters, can be defined
 [merge configuration settings]: /configuration/introduction/#merge-configuration-settings
 [module mounts]: /configuration/module/#mounts
 [non-spacing marks]: https://www.compart.com/en/unicode/category/Mn
+[order of precedence]: /configuration/introduction/#order-of-precedence
 [relative-urls]: /content-management/urls/#relative-urls
 [security implications]: /configuration/introduction/#security-implications
 [template-metrics]: /troubleshooting/performance/#template-metrics

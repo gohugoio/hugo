@@ -1,7 +1,6 @@
 ---
 title: strings.HasPrefix
 description: Reports whether the given string begins with the given prefix.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -10,6 +9,12 @@ params:
     signatures: [strings.HasPrefix STRING PREFIX]
 ---
 
+## Usage
+
+The `strings.HasPrefix` function reports whether the given string begins with the given prefix.
+
+## Examples
+
 ```go-html-template
-{{ hasPrefix "Hugo" "Hu" }} → true
+{{ strings.HasPrefix "Hugo" "Hu" }} → true
 ```

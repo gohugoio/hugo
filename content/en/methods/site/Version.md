@@ -1,7 +1,6 @@
 ---
 title: Version
 description: Returns the Version object for the given site.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -23,12 +22,12 @@ Use these methods on the `Version` object.
 : (`bool`) Reports whether this is the [default version](g).
 
   ```go-html-template
-  {{ .Site.Version.IsDefault }} → true
+  {{ site.Version.IsDefault }} → true
   ```
 
 `Name`
 : (`string`) Returns the version name. This is the lowercased key from your project configuration.
 
   ```go-html-template
-  {{ .Site.Version.Name }} → v1.0.0
+  {{ site.Version.Name }} → v1.0.0
   ```

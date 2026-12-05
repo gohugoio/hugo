@@ -1,7 +1,6 @@
 ---
 title: Summary
 description: Returns the summary of the given page.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -16,6 +15,8 @@ params:
 
 You can define a [summary][] manually, in front matter, or automatically. A manual summary takes precedence over a front matter summary, and a front matter summary takes precedence over an automatic summary.
 
+To get the front matter summary without rendering Markdown, use the [`RawSummary`][] method on a `Page` object.
+
 To list the pages in a section with a summary beneath each link:
 
 ```go-html-template
@@ -24,9 +25,6 @@ To list the pages in a section with a summary beneath each link:
   {{ .Summary }}
 {{ end }}
 ```
-
-> [!WARNING]
-> Automatic `.Summary` may cut block tags (e.g., `blockquote`) in the middle, causing the browser to recover the end tag. See [automatic summary][] for details and for ways to avoid this.
 
 Depending on content length and how you define the summary, the summary may be equivalent to the content itself. To determine whether the content length exceeds the summary length, use the [`Truncated`][] method on a `Page` object. This is useful for conditionally rendering a “read more” link:
 
@@ -40,9 +38,11 @@ Depending on content length and how you define the summary, the summary may be e
 {{ end }}
 ```
 
-> [!NOTE]
-> The `Truncated` method returns `false` if you define the summary in front matter.
+{{% include "/_common/summary-truncated-note.md" %}}
 
+To render the content in a named scope, call [`Markup.Render.Summary`][] on a `Page` object.
+
+[`Markup.Render.Summary`]: /methods/page/markup/#summary
+[`RawSummary`]: /methods/page/rawsummary/
 [`Truncated`]: /methods/page/truncated/
-[automatic summary]: /content-management/summaries/#automatic-summary
 [summary]: /content-management/summaries/

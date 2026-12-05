@@ -2,7 +2,6 @@
 title: Configure outputs
 linkTitle: Outputs
 description: Configure which output formats to render for each page kind.
-categories: []
 keywords: []
 ---
 
@@ -41,7 +40,7 @@ title = 'Example'
 outputs = ['json']
 {{< /code-toggle >}}
 
-In its default configuration, Hugo will render both the `html` and `json` output formats for this page. The `outputs` field appends to, rather than replaces, the project's configured outputs.
+In its default configuration, Hugo renders both the `html` and `json` output formats for this page. The `outputs` field appends to, rather than replaces, the project's configured outputs.
 
 [`Permalink`]: /methods/page/permalink/
 [`RelPermalink`]: /methods/page/relpermalink/

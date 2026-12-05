@@ -1,7 +1,6 @@
 ---
 title: Rotate
 description: Returns a collection of pages that vary along the specified dimension while sharing the current page's values for the other dimensions, including the current page, sorted by the dimension's default sort order.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -27,7 +26,7 @@ Use the following rules to understand how Hugo sorts the collection returned by 
 
 ## Examples
 
-To render a list of the current page's language variants, including the current page, while sharing its current version and role:
+This example renders a list of the current page's language variants, including the current page, while sharing its current version and role:
 
 ```go-html-template
 {{/* Returns languages sorted by weight ascending, then lexicographically ascending */}}

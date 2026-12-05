@@ -1,7 +1,6 @@
 ---
 title: crypto.MD5
 description: Returns the MD5 checksum of the given input, encoded to a hexadecimal string.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -10,14 +9,12 @@ params:
     signatures: [crypto.MD5 INPUT]
 ---
 
+## Usage
+
+The `crypto.MD5` function returns the MD5 checksum of the given input, encoded to a hexadecimal string.
+
+## Examples
+
 ```go-html-template
-{{ md5 "Hello world" }} → 3e25960a79dbc69b674cd4ec67a72c62
+{{ crypto.MD5 "Hello world" }} → 3e25960a79dbc69b674cd4ec67a72c62
 ```
-
-This can be useful if you want to use [Gravatar][] for generating a unique avatar:
-
-```html
-<img src="https://www.gravatar.com/avatar/{{ md5 "your@email.com" }}?s=100&d=identicon">
-```
-
-[Gravatar]: https://en.gravatar.com/

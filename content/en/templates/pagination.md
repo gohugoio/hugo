@@ -1,7 +1,6 @@
 ---
 title: Pagination
 description: Split a list page into two or more subsets.
-categories: []
 keywords: []
 weight: 160
 ---
@@ -91,9 +90,6 @@ In the example above, we:
 
 ## Caching
 
-> [!NOTE]
-> The most common templating mistake related to pagination is invoking pagination more than once for a given list page.
-
 Regardless of pagination method, the initial invocation is cached and cannot be changed. If you invoke pagination more than once for a given list page, subsequent invocations use the cached result. This means that subsequent invocations will not behave as written.
 
 When paginating conditionally, do not use the `compare.Conditional` function due to its eager evaluation of arguments. Use an `if-else` construct instead.
@@ -147,7 +143,7 @@ Create custom navigation components using any of the `Pager` methods:
 
 ## Structure
 
-The example below depicts the published site structure when paginating a list page.
+The example below depicts the structure of the `public` directory when paginating a list page.
 
 With this content:
 
@@ -181,7 +177,7 @@ And this _section_ template:
 {{ partial "pagination.html" . }}
 ```
 
-The published site has this structure:
+The `public` directory has this structure:
 
 ```tree
 public/
@@ -212,7 +208,7 @@ To disable alias generation for the first pager, change your project configurati
   path = 'page'
 {{< /code-toggle >}}
 
-Now the published site will have this structure:
+Now the `public` directory will have this structure:
 
 ```tree
 public/

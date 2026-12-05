@@ -1,7 +1,6 @@
 ---
 title: Introduction
 description: Configure your site using files, directories, and environment variables.
-categories: []
 keywords: []
 weight: 10
 ---
@@ -35,9 +34,6 @@ title = 'ABC Widgets, Inc.'
 {{< /code-toggle >}}
 
 Only define settings that deviate from the defaults. A smaller configuration file is easier to read, understand, and debug. Keep your configuration concise.
-
-> [!NOTE]
-> The best configuration file is a short configuration file.
 
 {{< new-in 0.167.0 />}}
 
@@ -79,8 +75,7 @@ hugo build --config a.toml,b.yaml,c.json
 
 Hugo loads the files in the order listed, and each file recursively overwrites matching keys from the files before it. In other words, for a conflicting key, the value from the last-listed file wins.
 
-> [!NOTE]
-> See the specifications for each file format: [TOML][], [YAML][], and [JSON][].
+See the specifications for each file format: [TOML][], [YAML][], and [JSON][].
 
 ## Configuration directory
 
@@ -222,7 +217,7 @@ To satisfy these requirements, configure your site as follows:
 
 ## Merge configuration settings
 
-Hugo merges configuration settings from themes and modules, prioritizing the project's own settings. This is distinct from combining configuration files with the `--config` flag, or splitting configuration across a [configuration directory](#configuration-directory), both of which always overwrite keys of the same name. Given this simplified project structure with two themes:
+Hugo merges configuration settings from [modules](g), including [themes](g), prioritizing the project's own settings. This is distinct from combining configuration files with the `--config` flag, or splitting configuration across a [configuration directory](#configuration-directory), both of which always overwrite keys of the same name. Given this simplified project structure with two themes:
 
 ```tree
 project/
@@ -287,17 +282,17 @@ title = 'My New Hugo Site'
 theme = ['theme-a','theme-b']
 {{< /code-toggle >}}
 
-A root-level `_merge` set to `none` disables merging of theme and module configuration entirely, regardless of any `_merge` value set on individual configuration categories. A root-level `_merge` set to `shallow` or `deep` instead changes the default merge strategy for configuration categories that do not specify their own `_merge` value.
+A root-level `_merge` set to `none` disables merging of module configuration entirely, regardless of any `_merge` value set on individual configuration categories. A root-level `_merge` set to `shallow` or `deep` instead changes the default merge strategy for configuration categories that do not specify their own `_merge` value.
 
 > [!NOTE]
-> Hugo can merge map configuration values from modules and themes into the project configuration, but cannot merge slice values. This applies to slice-typed configuration categories such as `menus`, as well as to map keys whose values are slices, such as the per-kind format lists in `outputs`.
+> Hugo can merge map configuration values from modules into the project configuration, but cannot merge slice values. This applies to slice-typed configuration categories such as `menus`, as well as to map keys whose values are slices, such as the per-kind format lists in `outputs`.
 
 ### Security implications
 
-Most configuration categories default to a `none` merge strategy specifically to protect your project from third-party themes and modules.
+Most configuration categories default to a `none` merge strategy specifically to protect your project from third-party modules.
 
-> [!CAUTION]
-> Setting `_merge` to `shallow` or `deep` removes that protection, whether applied directly to a security-sensitive key such as `markup` or `security`, or set at the root of your configuration to change the default for every key. Only use a permissive `_merge` value for these keys if you trust every theme and module in your project.
+> [!WARNING]
+> Setting `_merge` to `shallow` or `deep` removes that protection, whether applied directly to a security-sensitive key such as `markup` or `security`, or set at the root of your configuration to change the default for every key. Only use a permissive `_merge` value for these keys if you trust every module in your project.
 
 ## Environment variables
 
@@ -309,10 +304,9 @@ export HUGO_ENABLEGITINFO=true
 hugo
 ```
 
-The above configures the [`baseURL`][] and [`enableGitInfo`][] settings and then builds your site.
+The above configures the [`baseURL`][] and [`enableGitInfo`][] settings and then builds your project.
 
-> [!NOTE]
-> An environment variable takes precedence over the values set in the configuration file. This means that if you set a configuration value with both an environment variable and in the configuration file, Hugo uses the value from the environment variable.
+An environment variable overrides the same setting in your project configuration, and a command-line flag overrides both, as described in the [order of precedence](#order-of-precedence).
 
 Environment variables simplify configuration for [CI/CD](g) platforms by allowing you to set values directly within their respective configuration and workflow files.
 
@@ -329,16 +323,33 @@ In addition to configuring standard settings, environment variables may be used 
 : (`string`) The absolute path to the Dart Sass executable. By default, Hugo searches for the executable in each of the paths in the `PATH` environment variable.
 
 `HUGO_ENVIRONMENT`
-: (`string`) The build environment. Default is `production` when running `hugo build` and `development` when running `hugo server`.
+: (`string`) The build environment. Default is `development` when running `hugo server`, and `production` otherwise. The `--environment` command-line flag overrides this value.
 
 `HUGO_FILE_LOG_FORMAT`
-: (`string`) A format string for the file path, line number, and column number displayed when reporting errors, or when calling the `Position` method from a shortcode or Markdown render hook. Valid tokens are `:file`, `:line`, and `:col`. Default is `:file::line::col`.
+: (`string`) A format string for the file path, line number, and column number displayed when reporting errors, or when calling the `Position` method from a shortcode or Markdown render hook. Valid tokens are `:file`, `:line`, and `:col`. Default is `":file::line::col"`, where the quotation marks are part of the format.
 
 `HUGO_MEMORYLIMIT`
-: (`int`) The maximum amount of system memory, in gigabytes, that Hugo can use while rendering your site. Default is 25% of total system memory. Note that `HUGO_MEMORYLIMIT` is a "best effort" setting. Don't expect Hugo to build a million pages with only 1 GB of memory. You can get more information about how this behaves during the build by running `hugo build --logLevel info` and look for the `dynacache` label.
+: (`int`) The maximum amount of system memory, in gigabytes, that Hugo can use while building your project. Default is 25% of total system memory. Note that `HUGO_MEMORYLIMIT` is a "best effort" setting. Don't expect Hugo to build a million pages with only 1 GB of memory. You can get more information about how this behaves during the build by running `hugo build --logLevel info` and look for the `dynacache` label.
 
 `HUGO_NUMWORKERMULTIPLIER`
 : (`int`) The number of workers used in parallel processing. Default is the number of logical CPUs.
+
+## Order of precedence
+
+Hugo determines the value of each setting from these sources, listed from lowest to highest precedence:
+
+1. The default value
+1. Your project configuration, including settings from the [configuration directory](#configuration-directory) and settings [merged from modules](#merge-configuration-settings)
+1. An operating system environment variable, such as `HUGO_BUILDDRAFTS`
+1. A command-line flag, such as `--buildDrafts`
+
+For a conflicting setting, the value from the source with the highest precedence wins. For example, Hugo includes draft content when you run this command, because the command-line flag overrides the environment variable:
+
+```sh
+HUGO_BUILDDRAFTS=false hugo build --buildDrafts
+```
+
+The same applies to the environment. If you set both the `HUGO_ENVIRONMENT` environment variable and the `--environment` flag, Hugo uses the value from the flag, both to select the environment-specific configuration directory and as the value returned by the [`hugo.Environment`][] function.
 
 ## Current configuration
 
@@ -366,6 +377,7 @@ hugo config mounts
 [YAML]: https://yaml.org/spec/
 [`baseURL`]: /configuration/all#baseurl
 [`enableGitInfo`]: /configuration/all#enablegitinfo
+[`hugo.Environment`]: /functions/hugo/environment/
 [`imaging`]: /configuration/all#imaging
 [`locale`]: /configuration/all#locale
 [`params`]: /configuration/all#params

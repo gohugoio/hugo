@@ -1,7 +1,6 @@
 ---
 title: urls.Ref
-description: Returns the absolute URL of the page with the given path, language, and output format.
-categories: []
+description: Returns the absolute URL of the page with the given logical path.
 keywords: []
 params:
   functions_and_methods:
@@ -14,32 +13,46 @@ params:
 
 ## Usage
 
-The `ref` function takes two arguments:
+The `urls.Ref` function returns the absolute URL of the page with the given [logical path](g). By default, the URL is for the target page in the current language. To return the URL for a different language or output format, pass an options map instead of a path.
 
-1. The context for resolving relative paths (typically the current page).
-1. Either the target page's path or an options map (see below).
+To return a relative URL, use the [`urls.RelRef`][] function instead.
+
+{{% include "/_common/ref-and-relref-error-handling.md" %}}
+
+## Arguments
+
+`PAGE`
+: (`page.Page`) The page used to resolve relative paths and to determine the default language.
+
+`PATH`
+: (`string`) The logical path of the target page, as described in the `path` option.
+
+`OPTIONS`
+: (`map`) The logical path, language, and output format of the target page. See [options](#options-1).
 
 ## Options
 
-{{% include "_common/ref-and-relref-options.md" %}}
+{{% include "/_common/ref-and-relref-options.md" %}}
 
 ## Examples
 
-The following examples show the rendered output for a page on the English version of the site:
+These examples use a page in the English site of a multilingual project:
 
 ```go-html-template
-{{ ref . "/books/book-1" }} → https://example.org/en/books/book-1/
-
-{{ $opts := dict "path" "/books/book-1" }}
-{{ ref . $opts }} → https://example.org/en/books/book-1/
-
-{{ $opts := dict "path" "/books/book-1" "lang" "de" }}
-{{ ref . $opts }} → https://example.org/de/books/book-1/
-
-{{ $opts := dict "path" "/books/book-1" "lang" "de" "outputFormat" "json" }}
-{{ ref . $opts }} → https://example.org/de/books/book-1/index.json
+{{ urls.Ref . "/books/book-1" }} → https://example.org/en/books/book-1/
 ```
 
-## Error handling
+Passing an options map:
 
-{{% include "_common/ref-and-relref-error-handling.md" %}}
+```go-html-template
+{{ $opts := dict "path" "/books/book-1" }}
+{{ urls.Ref . $opts }} → https://example.org/en/books/book-1/
+
+{{ $opts := dict "path" "/books/book-1" "lang" "de" }}
+{{ urls.Ref . $opts }} → https://example.org/de/books/book-1/
+
+{{ $opts := dict "path" "/books/book-1" "lang" "de" "outputFormat" "json" }}
+{{ urls.Ref . $opts }} → https://example.org/de/books/book-1/index.json
+```
+
+[`urls.RelRef`]: /functions/urls/relref/

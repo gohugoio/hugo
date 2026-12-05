@@ -1,7 +1,6 @@
 ---
 title: collections.Index
 description: Returns an element or value from the given slice or map at the specified key(s).
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -10,40 +9,46 @@ params:
     signatures: [collections.Index SLICE|MAP KEY...]
 ---
 
-Each indexed item must be a map or a slice:
+## Usage
+
+The `collections.Index` function returns an element or value from the given slice or map at the specified keys. Use an integer index to access an element of a slice, and a key to access a value of a map.
+
+To access a nested value, pass two or more keys, or a slice of keys. Each item that you index must be a slice or a map. If a map key does not exist, or if a slice index is out of range, the function returns `nil`.
+
+Use this function to access a value when the key is stored in a variable, or when the key is not a valid identifier, such as a key that contains a hyphen.
+
+## Examples
 
 ```go-html-template
 {{ $s := slice "a" "b" "c" }}
-{{ index $s 0 }} → a
-{{ index $s 1 }} → b
+{{ collections.Index $s 0 }} → a
+{{ collections.Index $s 1 }} → b
 
 {{ $m := dict "a" 100 "b" 200 }}
-{{ index $m "b" }} → 200
+{{ collections.Index $m "b" }} → 200
 ```
 
-Use two or more keys to access a nested value:
+Accessing a nested value with two or more keys:
 
 ```go-html-template
 {{ $m := dict "a" 100 "b" 200 "c" (slice 10 20 30) }}
-{{ index $m "c" 1 }} → 20
+{{ collections.Index $m "c" 1 }} → 20
 
 {{ $m := dict "a" 100 "b" 200 "c" (dict "d" 10 "e" 20) }}
-{{ index $m "c" "e" }} → 20
+{{ collections.Index $m "c" "e" }} → 20
 ```
 
-You may also use a slice of keys to access a nested value:
+Accessing a nested value with a slice of keys:
 
 ```go-html-template
 {{ $m := dict "a" 100 "b" 200 "c" (dict "d" 10 "e" 20) }}
 {{ $s := slice "c" "e" }}
-{{ index $m $s }} → 20
+{{ collections.Index $m $s }} → 20
 ```
 
-Use the `collections.Index` function to access a nested value when the key is variable. For example, these are equivalent:
+Accessing a value with a key stored in a variable, which is equivalent to `site.Params.foo`:
 
 ```go-html-template
-{{ .Site.Params.foo }}
-
 {{ $k := "foo" }}
-{{ index .Site.Params $k }}
+{{ collections.Index site.Params $k }}
 ```

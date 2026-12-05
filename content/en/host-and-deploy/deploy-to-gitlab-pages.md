@@ -1,7 +1,6 @@
 ---
 title: Deploy to GitLab Pages
 description: Deploy your project to GitLab Pages.
-categories: []
 keywords: []
 ---
 
@@ -11,7 +10,7 @@ Use these instructions to enable continuous deployment from a GitLab repository 
 
 ## Prerequisites
 
-Please complete the following tasks before continuing:
+Complete the following tasks before continuing:
 
 1. [Create](https://gitlab.com/users/sign_up) a GitLab account.
 1. [Log in](https://gitlab.com/users/sign_in) to your GitLab account.
@@ -32,10 +31,10 @@ Step 1
   ```yaml {file=".gitlab-ci.yml" copy=true}
   variables:
     # Define tool versions
-    DART_SASS_VERSION: 1.105.0
-    GO_VERSION: 1.27.1
-    HUGO_VERSION: 0.167.0
-    NODE_VERSION: 24.21.0
+    DART_SASS_VERSION: 1.108.2
+    GO_VERSION: 1.27.4
+    HUGO_VERSION: 0.171.0
+    NODE_VERSION: 24.22.3
 
     # Set the build timezone
     TZ: Europe/Oslo
@@ -188,7 +187,7 @@ Step 4
 : Commit the changes to your local Git repository and push to your GitLab repository.
 
 Step 5
-: From your GitLab repository, navigate to **Build**&nbsp;>&nbsp;**Pipelines** to follow the CI pipeline building your page.
+: From your GitLab repository, navigate to **Build** > **Pipelines** to follow the CI pipeline building your page.
 
 Step 6
 : When the pipeline has passed, your new website is available at `https://<YourUsername>.gitlab.io/<your-hugo-site>/`.
@@ -202,7 +201,7 @@ For more information on hosting and managing your site with GitLab Pages, consul
 - [General documentation][]
 - [Custom domain setup][]
 
-[Custom domain setup]: https://docs.gitlab.com/ee/user/project/pages/custom_domains_ssl_tls_certificates/
+[Custom domain setup]: https://docs.gitlab.com/user/project/pages/custom_domains_ssl_tls_certification/
 [General documentation]: https://docs.gitlab.com/ee/user/project/pages/
 [`baseURL`]: /configuration/all/#baseurl
 [`cacheDir`]: /configuration/all/#cachedir

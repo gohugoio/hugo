@@ -1,7 +1,6 @@
 ---
 title: Deploy to GitHub Pages
 description: Deploy your project to GitHub Pages.
-categories: []
 keywords: []
 ---
 
@@ -13,12 +12,11 @@ Use these instructions to enable continuous deployment from a GitHub repository 
 
 There are three types of GitHub Pages sites: project, user, and organization. Project sites are connected to a specific project hosted on GitHub. User and organization sites are connected to a specific account on GitHub.com.
 
-> [!NOTE]
-> See the [GitHub Pages documentation][] to understand the requirements for repository ownership and naming.
+See the [GitHub Pages documentation][] to understand the requirements for repository ownership and naming.
 
 ## Prerequisites
 
-Please complete the following tasks before continuing:
+Complete the following tasks before continuing:
 
 1. [Create](https://github.com/signup) a GitHub account.
 1. [Log in](https://github.com/login) to your GitHub account.
@@ -30,7 +28,7 @@ Please complete the following tasks before continuing:
 ## Procedure
 
 Step 1
-: Visit your GitHub repository. From the main menu choose **Settings**&nbsp;>&nbsp;**Pages**. In the center of your screen you will see this:
+: Visit your GitHub repository. From the main menu choose **Settings** > **Pages**. In the center of your screen you will see this:
 
   ![screen capture](gh-pages-01.png)
 
@@ -45,10 +43,10 @@ Step 2
   name: Build and deploy
   env:
     # Define tool versions
-    DART_SASS_VERSION: 1.105.0
-    GO_VERSION: 1.27.1
-    HUGO_VERSION: 0.167.0
-    NODE_VERSION: 24.21.0
+    DART_SASS_VERSION: 1.108.2
+    GO_VERSION: 1.27.4
+    HUGO_VERSION: 0.171.0
+    NODE_VERSION: 24.22.3
 
     # Set the build time zone
     TZ: Europe/Oslo

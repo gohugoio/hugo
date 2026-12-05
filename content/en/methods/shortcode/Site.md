@@ -1,7 +1,6 @@
 ---
 title: Site
 description: Returns the Site object.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -15,4 +14,8 @@ See [Site methods][].
 {{ .Site.Title }}
 ```
 
+> [!TIP]
+> To simplify your templates, use the global [`site`][] function instead. Unlike the `Site` method, the `site` function is available in any context.
+
 [Site methods]: /methods/site/
+[`site`]: /functions/global/site/

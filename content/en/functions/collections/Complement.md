@@ -1,72 +1,57 @@
 ---
 title: collections.Complement
 description: Returns a slice by identifying elements in the last given slice that do not appear in any of the preceding slices.
-categories: []
 keywords: []
 params:
   functions_and_methods:
     aliases: [complement]
     returnType: '[]any'
-    signatures: ['collections.Complement SLICE [SLICE...]']
+    signatures: [collections.Complement SLICE SLICE...]
 ---
 
-To find the elements within `$c3` that do not exist in `$c1` or `$c2`:
+## Usage
+
+The `collections.Complement` function returns a slice by identifying elements in the last given slice that do not appear in any of the preceding slices. The function requires at least two slices. It keeps duplicate elements in the last slice, and keeps the elements in their original order.
+
+To exclude pages of one or more types from a page collection, you can also use the [`collections.Where`][] function with the `not in` operator.
+
+## Examples
+
+This example returns the elements of `$s3` that do not appear in `$s1` or `$s2`:
 
 ```go-html-template
-{{ $c1 := slice 3 }}
-{{ $c2 := slice 4 5 }}
-{{ $c3 := slice 1 2 3 4 5 }}
+{{ $s1 := slice 3 }}
+{{ $s2 := slice 4 5 }}
+{{ $s3 := slice 1 2 3 4 5 }}
 
-{{ complement $c1 $c2 $c3 }} → [1 2]
+{{ collections.Complement $s1 $s2 $s3 }} → [1 2]
 ```
 
-> [!NOTE]
-> Make your code simpler to understand by using a [chained pipeline][]:
+Using a [chained pipeline](g):
 
 ```go-html-template
-{{ $c3 | complement $c1 $c2 }} → [1 2]
+{{ $s3 | collections.Complement $s1 $s2 }} → [1 2]
 ```
 
-You can also use the `complement` function with page collections. Let's say your site has five content types:
-
-```tree
-content/
-├── blog/
-├── books/
-├── faqs/
-├── films/
-└── songs/
-```
-
-To list everything except blog articles (`blog`) and frequently asked questions (`faqs`):
+Rendering links to all regular pages except those with a content type of `blog` or `faqs`:
 
 ```go-html-template
 {{ $blog := where site.RegularPages "Type" "blog" }}
 {{ $faqs := where site.RegularPages "Type" "faqs" }}
-{{ range site.RegularPages | complement $blog $faqs }}
+{{ range site.RegularPages | collections.Complement $blog $faqs }}
   <a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>
 {{ end }}
 ```
 
-> [!NOTE]
-> Although the example above demonstrates the `complement` function, you could use the [`where`][] function as well:
-
-```go-html-template
-{{ range where site.RegularPages "Type" "not in" (slice "blog" "faqs") }}
-  <a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>
-{{ end }}
-```
-
-In this example we use the `complement` function to remove [stop words][] from a sentence:
+Removing [stop words][] from a sentence:
 
 ```go-html-template
 {{ $text := "The quick brown fox jumps over the lazy dog" }}
 {{ $stopWords := slice "a" "an" "in" "over" "the" "under" }}
-{{ $filtered := split $text " " | complement $stopWords }}
+{{ $filtered := split $text " " | collections.Complement $stopWords }}
 
 {{ delimit $filtered " " }} → The quick brown fox jumps lazy dog
 ```
 
-[`where`]: /functions/collections/where/
-[chained pipeline]: https://pkg.go.dev/text/template#hdr-Pipelines
+[`collections.Where`]: /functions/collections/where/
 [stop words]: https://en.wikipedia.org/wiki/Stop_word

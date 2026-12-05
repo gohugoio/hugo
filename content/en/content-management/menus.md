@@ -1,7 +1,6 @@
 ---
 title: Menus
 description: Create menus by defining entries, localizing each entry, and rendering the resulting data structure.
-categories: []
 keywords: []
 ---
 
@@ -21,7 +20,7 @@ There are three ways to define menu entries:
 1. In front matter
 1. In your project configuration
 
-> [!NOTE]
+> [!TIP]
 > Although you can use these methods in combination when defining a menu, the menu will be easier to conceptualize and maintain if you use one method throughout the site.
 
 ## Define automatically
@@ -54,8 +53,7 @@ menus = ['main','footer']
 
 Access the entry with `site.Menus.main` and `site.Menus.footer` in your templates. See [menu templates][] for details.
 
-> [!NOTE]
-> The configuration key in the examples above is `menus`. The `menu` (singular) configuration key is an alias for `menus`.
+The configuration key in the examples above is `menus`. The `menu` (singular) configuration key is an alias for `menus`.
 
 ### Properties
 

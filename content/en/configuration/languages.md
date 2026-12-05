@@ -2,7 +2,6 @@
 title: Configure languages
 linkTitle: Languages
 description: Configure the languages in your multilingual project.
-categories: []
 keywords: []
 ---
 
@@ -24,7 +23,6 @@ disableLanguages = []
 : (`bool`) Whether to publish the default content language to a subdirectory matching the [`defaultContentLanguage`](#defaultcontentlanguage). Default is `false`.
 
 `disableDefaultLanguageRedirect`
-: {{< new-in 0.140.0 />}}
 : (`bool`) Whether to disable generation of the alias redirect for the default content language. When [`defaultContentLanguageInSubdir`](#defaultcontentlanguageinsubdir) is `true`, this setting prevents the root directory from redirecting to the language subdirectory. Conversely, when `defaultContentLanguageInSubdir` is `false`, this setting prevents the language subdirectory from redirecting to the root directory. This is superseded by the more general [`disableDefaultSiteRedirect`][] setting. Default is `false`.
 
 `disableLanguages`
@@ -59,13 +57,13 @@ In the above, `en` is the [language key](#language-keys).
 : {{<deprecated-in 0.158.0 />}}
 : Use [`label`](#label) instead.
 
-{{% include "/_common/configuration/locale.md" %}}
+{{% include "/_common/locale-setting.md" %}}
 
 `title`
 : (`string`) The site title for this language. Access this value from a template using the [`Title`][] method on a `Site` object.
 
 `weight`
-: (`int`) The language [weight](g). When set to a non-zero value, this is the primary sort criteria for this language.
+: (`int`) The language [weight](g). When set to a non-zero value, this is the primary sort criterion for this language.
 
 ## Sort order
 
@@ -153,8 +151,7 @@ weight = 2
 subtitle = 'Reference, Tutorials, and Explanations'
 {{< /code-toggle >}}
 
-> [!NOTE]
-> In the example above, omit `contentDir` if [translating by file name][].
+In the example above, omit `contentDir` if [translating by file name][].
 
 ## Multihost
 

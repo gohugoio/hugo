@@ -1,7 +1,6 @@
 ---
 title: RegularPages
 description: Returns a collection of regular pages within the current section.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -65,13 +64,13 @@ When rendering lesson-2, the `RegularPages` method returns:
     lessons/lesson-2/resources/task-list.md
     lessons/lesson-2/resources/worksheet.md
 
-In the last example, the collection includes pages in the resources subdirectory. That directory is not a [section](g)---it does not contain an&nbsp;`_index.md`&nbsp;file. Its contents are part of the lesson-2 section.
+In the last example, the collection includes pages in the resources subdirectory. That directory is not a [section](g)---it does not contain an `_index.md` file. Its contents are part of the lesson-2 section.
 
 > [!NOTE]
 > When used with the `Site` object, the `RegularPages` method recursively returns all regular pages within the site. See [details][].
 
 ```go-html-template
-{{ range .Site.RegularPages.ByTitle }}
+{{ range site.RegularPages.ByTitle }}
   <h2><a href="{{ .RelPermalink }}">{{ .Title }}</a></h2>
 {{ end }}
 ```

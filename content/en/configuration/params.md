@@ -2,7 +2,6 @@
 title: Configure params
 linkTitle: Params
 description: Create custom site parameters.
-categories: []
 keywords: []
 ---
 
@@ -22,8 +21,8 @@ phone = '+1 206-555-1212'
 Access the custom parameters from your templates using the [`Params`][] method on a `Site` object:
 
 ```go-html-template
-{{ .Site.Params.subtitle }} → Reference, Tutorials, and Explanations
-{{ .Site.Params.contact.email }} → info@example.org
+{{ site.Params.subtitle }} → Reference, Tutorials, and Explanations
+{{ site.Params.contact.email }} → info@example.org
 ```
 
 Key names should use camelCase or snake_case. While TOML, YAML, and JSON allow kebab-case keys, they are not valid [identifiers](g) and cannot be used when [chaining](g) identifiers.
@@ -31,14 +30,14 @@ Key names should use camelCase or snake_case. While TOML, YAML, and JSON allow k
 For example, you can do either of these:
 
 ```go-html-template
-{{ .Site.params.camelCase.foo }}
-{{ .Site.params.snake_case.foo }}
+{{ site.Params.camelCase.foo }}
+{{ site.Params.snake_case.foo }}
 ```
 
 But you cannot do this:
 
 ```go-html-template
-{{ .Site.params.kebab-case.foo }}
+{{ site.Params.kebab-case.foo }}
 ```
 
 ## Multilingual projects
@@ -80,7 +79,7 @@ phone = '+1 206-555-1212'
 
 ## Namespacing
 
-To prevent naming conflicts, module and theme developers should namespace any custom parameters specific to their module or theme.
+To prevent naming conflicts, [module](g) developers should namespace any custom parameters specific to their module. This applies to all modules, including [themes](g).
 
 {{< code-toggle file=hugo >}}
 [params.modules.myModule.colors]
@@ -88,10 +87,10 @@ background = '#efefef'
 font = '#222222'
 {{< /code-toggle >}}
 
-To access the module/theme settings:
+To access the module settings:
 
 ```go-html-template
-{{ $cfg := .Site.Params.module.mymodule }}
+{{ $cfg := site.Params.module.mymodule }}
 
 {{ $cfg.colors.background }} → #efefef
 {{ $cfg.colors.font }} → #222222

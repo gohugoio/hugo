@@ -1,7 +1,6 @@
 ---
 title: css.TailwindCSS
 description: Returns a resource created by processing the given resource with the Tailwind CSS CLI.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -10,31 +9,80 @@ params:
     signatures: ['css.TailwindCSS [OPTIONS] RESOURCE']
 ---
 
-Use the `css.TailwindCSS` function to process your Tailwind CSS files. This function uses the Tailwind CSS CLI to:
+## Usage
 
-1. Scan your templates for Tailwind CSS utility class usage.
-1. Compile those utility classes into standard CSS.
-1. Generate an optimized CSS output file.
+The `css.TailwindCSS` function returns a resource created by processing the given resource with the Tailwind CSS CLI. The CLI scans your templates for Tailwind CSS utility classes, then generates a stylesheet that contains only the classes you use. To optimize the output, set the [`optimize`](#optimize) or [`minify`](#minify) option.
+
+Use this function with Tailwind CSS v4.0 or later. These versions require a [modern browser][] to render correctly.
+
+### Requirements
+
+To use this function, install [Node.js][], then install Tailwind CSS v4.0 or later and its command-line interface in the root of your project:
+
+```sh {copy=true}
+npm install --save-dev tailwindcss @tailwindcss/cli
+```
+
+<!-- TODO
+Remove the admonition below somewhere after v0.176.0, 15 minor releases
+after deprecation.
+-->
 
 > [!NOTE]
-> Use this function with Tailwind CSS v4.0 and later, which require a relatively [modern browser][] to render correctly.
+> As of v0.161.0, Hugo no longer supports the Tailwind CSS [standalone binary][]. Install the Tailwind CSS CLI with `npm` as shown above.
 
-## Setup
+### Inject CSS variables
+
+To inject CSS variables into your stylesheet, process the stylesheet with the [`css.Build`][] function before you pass the result to the `css.TailwindCSS` function. Use the [`vars`][] option of the `css.Build` function to set the variables, for example from your project configuration. When you do this:
+
+- Add `tailwindcss` to the [`externals`][] option of the `css.Build` function. The `css.Build` function then leaves the `@import "tailwindcss"` statement unchanged, so the Tailwind CSS CLI can process it.
+- Set the [`disableInlineImports`](#disableinlineimports) option of the `css.TailwindCSS` function to `true`, because the `css.Build` function already replaced the other `@import` statements.
+
+### File system access
+
+{{% include "/_common/node-permissions-tools.md" %}}
+
+## Options
+
+The `css.TailwindCSS` function accepts an options map.
+
+`disableInlineImports`
+: {{< new-in 0.147.4 />}}
+: (`bool`) Whether to disable the replacement of `@import` statements with the content of the imported files. Hugo replaces the statements recursively, but imports each file only once. The import routine does not follow the CSS specification, so you can place `@import` statements anywhere in the file. Default is `false`.
+
+  Hugo does not replace imports that use the `url()` functional notation, and the Tailwind CSS CLI leaves them unchanged in the generated CSS code.
+
+  Hugo does not replace imports with media queries. Hugo passes these statements to the Tailwind CSS CLI, which resolves local paths relative to the project root, not relative to the importing file.
+
+  Hugo does not replace imports of external URLs, such as `@import "https://example.org/styles.css"`, and the Tailwind CSS CLI leaves them unchanged in the generated CSS code. The CLI cannot resolve a protocol-relative URL such as `@import "//example.org/styles.css"`, so use the `url()` functional notation for these imports.
+
+`importContext`
+: {{< new-in 0.165.0 />}}
+: (`resource.ResourceGetter`) A [resource getter](g) to use when resolving `@import` statements. Hugo searches this context first, before falling back to the file system. Hugo matches a resource in the context by the path relative to the `assets` directory. For a path that begins with `./` or `../`, Hugo resolves the path relative to the importing file. For example, when the `assets/css/main.css` file contains `@import "./sub/theme.css"`, a resource named `css/sub/theme.css` matches. For a bare path, Hugo also tries the path as written, so `@import "sub/theme.css"` matches a resource named `sub/theme.css` or `css/sub/theme.css`. Has no effect when [`disableInlineImports`](#disableinlineimports) is `true`.
+
+`minify`
+: (`bool`) Whether to optimize and minify the output. Default is `false`.
+
+`optimize`
+: (`bool`) Whether to optimize the output without minifying. Default is `false`.
+
+`skipInlineImportsNotFound`
+: (`bool`) Whether to continue the build when Hugo cannot resolve an `@import` statement, preserving the original statement. The Tailwind CSS CLI then processes the statement, and the build fails if the CLI cannot find the file. Default is `false`.
+
+## Examples
+
+These examples show how to set up Tailwind CSS in your project and how to inject CSS variables into a stylesheet.
+
+### Project setup
+
+This example generates a stylesheet that contains only the Tailwind CSS utility classes that your site uses. Hugo records the classes in a build stats file, and Tailwind CSS reads that file.
 
 Step 1
-: Install Tailwind CSS v4.0 or later:
+: Install the [typography plugin][], which this example uses to style rendered Markdown:
 
   ```sh {copy=true}
-  npm install --save-dev tailwindcss @tailwindcss/cli @tailwindcss/typography
+  npm install --save-dev @tailwindcss/typography
   ```
-
-  <!-- TODO
-  Remove the admonition below somewhere after v0.176.0, 15 minor releases
-  after deprecation.
-  -->
-
-  > [!NOTE]
-  > As of v0.161.0, Hugo no longer supports the Tailwind [standalone binary][]. You must now install the Tailwind CSS CLI via `npm` as shown above.
 
 Step 2
 : Add this to your project configuration:
@@ -70,7 +118,7 @@ Step 3
   @source "hugo_stats.json";
   ```
 
-  Tailwind CSS respects `.gitignore` files. This means that if `hugo_stats.json` is listed in your `.gitignore` file, Tailwind CSS will ignore it. To make `hugo_stats.json` available to Tailwind CSS you must explicitly source it as shown in the example above.
+  Tailwind CSS ignores the files listed in your `.gitignore` file. If your `.gitignore` file lists the `hugo_stats.json` file, use the `@source` directive as shown above to make the file available to Tailwind CSS.
 
 Step 4
 : Create a _partial_ template to process the CSS with the Tailwind CSS CLI:
@@ -91,7 +139,7 @@ Step 4
   ```
 
 Step 5
-: Call the _partial_ template from your _base_ template, deferring template execution until after all sites and output formats have been rendered:
+: Call the _partial_ template from your _base_ template. Use the [`templates.Defer`][] function to defer execution until Hugo renders all sites and output formats:
 
   ```go-html-template {file="layouts/baseof.html" copy=true}
   <head>
@@ -101,40 +149,15 @@ Step 5
   </head>
   ```
 
-## File system access
+### CSS variables
 
-{{% include "/_common/functions/node-permissions/node-tools.md" %}}
+This example processes a stylesheet with the `css.Build` function to [inject CSS variables](#inject-css-variables), then passes the result to the `css.TailwindCSS` function:
 
-## Options
-
-The `css.TailwindCSS` function accepts an options map.
-
-`disableInlineImports`
-: {{< new-in 0.147.4 />}}
-: (`bool`) Whether to disable inlining of `@import` statements. Inlining is performed recursively, but currently once only per file. It is not possible to import the same file in different scopes (root, media query, etc.). Note that this import routine does not care about the CSS specification, so you can have `@import` statements anywhere in the file. Default is `false`.
-
-`importContext`
-: {{< new-in 0.165.0 />}}
-: (`resource.ResourceGetter`) A [resource getter](g) to use when resolving `@import` statements. Hugo searches this context first, matching by the path as written in the statement, before falling back to the file system. Has no effect when [`disableInlineImports`](#disableinlineimports) is `true`.
-
-`minify`
-: (`bool`) Whether to optimize and minify the output. Default is `false`.
-
-`optimize`
-: (`bool`) Whether to optimize the output without minifying. Default is `false`.
-
-`skipInlineImportsNotFound`
-: (`bool`) Whether to allow the build process to continue despite unresolved import statements, preserving the original import declarations. It is important to note that the inline importer does not process URL-based imports or those with media queries, and these will remain unaltered even when this option is disabled. Default is `false`.
-
-## Inject CSS variables
-
-The [`css.Build`][] function has a [`vars`][] option that can be used to inject CSS variables into your stylesheets. This is particularly useful for dynamically setting values based on your site's configuration or other data. To use this with Tailwind CSS, you can use `css.Build` as a preprocessor step before passing the result to `css.TailwindCSS`. Here's how you can do it:
-
-```go-html-template
-{{ with resources.Get "css/styles.css" }}
+```go-html-template {file="layouts/_partials/css.html" copy=true}
+{{ with resources.Get "css/main.css" }}
   {{ $cssOpts := dict
-    "vars" (dict "favourite-color" "#7f93c9")
     "externals" (slice "tailwindcss")
+    "vars" (dict "favorite-color" "#7f93c9")
   }}
   {{ $tailwindOpts := dict "disableInlineImports" true }}
   {{ with . | css.Build $cssOpts | css.TailwindCSS $tailwindOpts }}
@@ -143,12 +166,22 @@ The [`css.Build`][] function has a [`vars`][] option that can be used to inject 
 {{ end }}
 ```
 
-Some notes to the above:
+Import the variables in the CSS entry file:
 
-- Marking `tailwindcss` as an external in the `css.Build` options prevents it from being processed by the build step, allowing it to be correctly handled by the Tailwind CSS CLI in the subsequent step.
-- The `disableInlineImports` option is set to `true` for the Tailwind CSS step as imports are handled by the `css.Build`.
+```css {file="assets/css/main.css" copy=true}
+@import "tailwindcss";
+@import "hugo:vars";
 
+.highlight {
+  color: var(--favorite-color);
+}
+```
+
+[Node.js]: https://nodejs.org/en
 [modern browser]: https://tailwindcss.com/docs/compatibility#browser-support
 [standalone binary]: https://github.com/tailwindlabs/tailwindcss/releases/latest
 [`css.Build`]: /functions/css/build/
+[`externals`]: /functions/css/build/#externals
+[`templates.Defer`]: /functions/templates/defer/
 [`vars`]: /functions/css/build/#vars
+[typography plugin]: https://github.com/tailwindlabs/tailwindcss-typography

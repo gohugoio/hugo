@@ -1,7 +1,6 @@
 ---
 title: strings.CountRunes
-description: Returns the number of runes in the given string excluding whitespace.
-categories: []
+description: Returns the number of runes in the given string, excluding whitespace and HTML tags.
 keywords: []
 params:
   functions_and_methods:
@@ -10,10 +9,26 @@ params:
     signatures: [strings.CountRunes STRING]
 ---
 
-In contrast with the [`strings.RuneCount`][] function, which counts every rune in a string, `strings.CountRunes` excludes whitespace.
+## Usage
+
+The `strings.CountRunes` function returns the number of runes in the given string, excluding whitespace and HTML tags. In contrast, the [`strings.RuneCount`][] function counts every rune in a string.
+
+## Examples
 
 ```go-html-template
-{{ "Hello, 世界" | strings.CountRunes }} → 8
+{{ "Hugo is a static site generator." | strings.CountRunes }} → 27
+```
+
+Counting runes in a string that contains HTML tags:
+
+```go-html-template
+{{ "<p>Hugo is a <em>static</em> site generator.</p>" | strings.CountRunes }} → 27
+```
+
+Counting runes in a string that contains Chinese characters:
+
+```go-html-template
+{{ "Hugo 是一个静态网站生成器" | strings.CountRunes }} → 14
 ```
 
 [`strings.RuneCount`]: /functions/strings/runecount/

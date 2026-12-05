@@ -1,7 +1,6 @@
 ---
 title: Menus
 description: Returns a collection of menu objects for the given site.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -11,8 +10,7 @@ params:
 
 The `Menus` method on a `Site` object returns a collection of menus, where each menu contains one or more entries, either flat or nested. Each entry points to a page within the site, or to an external resource.
 
-> [!NOTE]
-> Menus can be defined and localized in several ways. Please see the [menus][] section for a complete explanation and examples.
+Menus can be defined and localized in several ways. Please see the [menus][] section for a complete explanation and examples.
 
 A site can have multiple menus. For example, a main menu and a footer menu:
 

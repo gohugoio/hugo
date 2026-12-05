@@ -1,7 +1,6 @@
 ---
 title: Format
 description: Returns a textual representation of the time.Time value formatted according to the layout string.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -17,7 +16,7 @@ params:
 {{ $t.Format $format }} → 27 Jan 2023
 ```
 
-> [!NOTE]
+> [!TIP]
 > To [localize](g) the return value, use the [`time.Format`][] function instead.
 
 Use the `Format` method with any `time.Time` value, including the four predefined front matter dates:
@@ -31,8 +30,7 @@ Use the `Format` method with any `time.Time` value, including the four predefine
 {{ .Lastmod.Format $format }}
 ```
 
-> [!NOTE]
-> Use the [`time.Format`][] function to format string representations of dates, and to format raw TOML dates that exclude time and time zone offset.
+Use the [`time.Format`][] function to format string representations of dates, and to format raw TOML dates that exclude time and time zone offset.
 
 ## Layout string
 
@@ -40,7 +38,7 @@ Use the `Format` method with any `time.Time` value, including the four predefine
 
 ## Examples
 
-Given this front matter:
+These examples use this front matter:
 
 {{< code-toggle fm=true >}}
 title = "About time"
@@ -75,7 +73,7 @@ Convert and format any `time.Time` value to either Coordinated Universal Time (U
 
 ## Ordinal representation
 
-Use the [`humanize`][] function to render the day of the month as an ordinal number:
+Use the [`humanize`][] function to format the day of the month as an ordinal number:
 
 ```go-html-template
 {{ $t := "2023-01-27T23:44:58-08:00" }}

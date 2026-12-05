@@ -1,7 +1,6 @@
 ---
 title: strings.TrimPrefix
 description: Returns the given string, removing the prefix from the beginning of the string.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -9,6 +8,12 @@ params:
     returnType: string
     signatures: [strings.TrimPrefix PREFIX STRING]
 ---
+
+## Usage
+
+The `strings.TrimPrefix` function returns the given string, removing the prefix from the beginning of the string. If `STRING` does not begin with `PREFIX`, the function returns `STRING` unchanged.
+
+## Examples
 
 ```go-html-template
 {{ strings.TrimPrefix "a" "aabbaa" }} → abbaa

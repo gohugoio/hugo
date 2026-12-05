@@ -1,7 +1,6 @@
 ---
 title: ResourceType
 description: Returns the main type of the given resource's media type.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -9,7 +8,7 @@ params:
     signatures: [RESOURCE.ResourceType]
 ---
 
-{{% include "/_common/methods/resource/global-page-remote-resources.md" %}}
+{{% include "/_common/resource-types-note.md" %}}
 
 Common resource types include `audio`, `image`, `text`, and `video`.
 
@@ -41,3 +40,5 @@ With the structure above, we can range through page resources of type `page` to 
   {{ .Content }}
 {{ end }}
 ```
+
+{{% include "/_common/page-resource-front-matter.md" %}}

@@ -1,15 +1,11 @@
 ---
 title: Shortcode templates
 description: Create custom shortcodes to simplify and standardize content creation.
-categories: []
 keywords: []
 weight: 120
 ---
 
-{{< newtemplatesystem >}}
-
-> [!NOTE]
-> Before creating custom shortcodes, please review the [shortcodes][] page in the [content management][] section. Understanding the usage details will help you design and create better templates.
+Before creating custom shortcodes, review the [shortcodes][] page in the [content management][] section. Understanding the usage details will help you design and create better templates.
 
 ## Introduction
 
@@ -29,7 +25,7 @@ Create _shortcode_ templates within the `layouts/_shortcodes` directory, either 
 
 ```tree
 layouts/
-└── _shortcodes/
+└── s/
     ├── diagrams/
     │   ├── kroki.html
     │   └── plotly.html
@@ -43,29 +39,19 @@ layouts/
     └── row.html
 ```
 
-When calling a shortcode in a subdirectory, specify its path relative to the `_shortcode` directory, excluding the file extension.
+When calling a shortcode in a subdirectory, specify its path relative to the `_shortcodes` directory, excluding the file extension.
 
 ```md
 {{</* media/audio path=/audio/podcast/episode-42.mp3 */>}}
 ```
 
-## Lookup order
+## Template selection
 
-Hugo selects _shortcode_ templates based on the shortcode name, the current output format, and the current language. The examples below are sorted by specificity in descending order. The least specific path is at the bottom of the list.
+Hugo selects _shortcode_ templates using the [template lookup order][], based on the shortcode name, the location of the template, the current page kind, the current output format, and the current language.
 
-Shortcode name|Output format|Language|Template path
-:--|:--|:--|:--
-foo|html|en|`layouts/_shortcodes/foo.en.html`
-foo|html|en|`layouts/_shortcodes/foo.html.html`
-foo|html|en|`layouts/_shortcodes/foo.html`
-foo|html|en|`layouts/_shortcodes/foo.html.en.html`
+When rendering a page in an output format other than `html`, such as `rss`, Hugo uses a shortcode template for that output format if one exists, such as `layouts/_shortcodes/example.rss.xml`. Otherwise, Hugo uses the `html` template, such as `layouts/_shortcodes/example.html`.
 
-Shortcode name|Output format|Language|Template path
-:--|:--|:--|:--
-foo|rss|en|`layouts/_shortcodes/foo.en.rss.xml`
-foo|rss|en|`layouts/_shortcodes/foo.rss.xml`
-foo|rss|en|`layouts/_shortcodes/foo.en.xml`
-foo|rss|en|`layouts/_shortcodes/foo.xml`
+To render a shortcode template with a plain text media type, such as `layouts/_shortcodes/example.txt`, in HTML output, call it using [Markdown notation][], such as `{{%/* example */%}}`. Hugo does not use these templates for shortcodes called using standard notation.
 
 ## Methods
 
@@ -109,7 +95,7 @@ Create a shortcode to capture an image as a page resource, resize it to the give
 
 ```go-html-template {file="layouts/_shortcodes/image.html"}
 {{- with .Page.Resources.Get (.Get "path") }}
-  {{- with .Process (printf "resize %dx wepb" ($.Get "width")) -}}
+  {{- with .Process (printf "resize %dx webp" ($.Get "width")) -}}
     <img src="{{ .RelPermalink }}" width="{{ .Width }}" height="{{ .Height }}" alt="{{ $.Get "alt" }}">
   {{- end }}
 {{- end -}}
@@ -140,7 +126,7 @@ The previous example, while functional, silently fails if the image is missing, 
 {{- with .Get "path" }}
   {{- with $r := $.Page.Resources.Get ($.Get "path") }}
     {{- with $.Get "width" }}
-      {{- with $r.Process (printf "resize %dx wepb" ($.Get "width" )) }}
+      {{- with $r.Process (printf "resize %dx webp" ($.Get "width" )) }}
         {{- $alt := or ($.Get "alt") "" -}}
         <img src="{{ .RelPermalink }}" width="{{ .Width }}" height="{{ .Height }}" alt="{{ $alt }}">
       {{- end }}
@@ -185,7 +171,7 @@ Using the `Get` method with zero-indexed keys, we'll initialize variables with d
 {{ $alt := .Get 2 }}
 ```
 
-> [!NOTE]
+> [!TIP]
 > Positional arguments work well for frequently used shortcodes with one or two arguments. Since you'll use them often, the argument order will be easy to remember. For less frequently used shortcodes, or those with more than two arguments, named arguments improve readability and reduce the chance of errors.
 
 ### Either named or positional
@@ -225,7 +211,7 @@ When using named arguments, the `Params` method returns a map:
 ```go-html-template {file="layouts/_shortcodes/image.html"}
 {{ index .Params 0 }} → a.jpg
 {{ index .Params 1 }} → 300
-{{ index .Params 1 }} → A white kitten
+{{ index .Params 2 }} → A white kitten
 ```
 
 Combine the `Params` method with the [`collections.IsSet`][] function to determine if a parameter is set, even if its value is falsy.
@@ -338,13 +324,13 @@ You can use the `HasShortcode` method in your _base_ template to conditionally l
 ```go-html-template {file="layouts/baseof.html"}
 <head>
   {{ if .HasShortcode "audio" }}
-    <link rel="stylesheet" src="/css/audio.css">
+    <link rel="stylesheet" href="/css/audio.css">
   {{ end }}
 </head>
 ```
 
 [GitHub]: https://github.com/gohugoio/hugo/tree/master/tpl/tplimpl/embedded/templates/_shortcodes
-[Markdown notation]: /content-management/shortcodes/#markdown-notation
+[Markdown notation]: /content-management/shortcodes/#notation
 [`Get`]: /methods/shortcode/get/
 [`HasShortcode`]: /methods/page/hasshortcode/
 [`Inner`]: /methods/shortcode/inner/
@@ -363,5 +349,6 @@ You can use the `HasShortcode` method in your _base_ template to conditionally l
 [named or positional]: /content-management/shortcodes/#arguments
 [notation]: /content-management/shortcodes/#notation
 [shortcodes]: /content-management/shortcodes/
-[standard notation]: /content-management/shortcodes/#standard-notation
+[standard notation]: /content-management/shortcodes/#notation
+[template lookup order]: /templates/lookup-order/
 [whitespace]: /templates/introduction/#whitespace

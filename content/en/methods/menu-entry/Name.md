@@ -1,7 +1,6 @@
 ---
 title: Name
 description: Returns the name property of the given menu entry.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -15,7 +14,7 @@ If you define the menu entry in [front matter][] or in your [project configurati
 
 ```go-html-template
 <ul>
-  {{ range .Site.Menus.main }}
+  {{ range site.Menus.main }}
     <li><a href="{{ .URL }}">{{ .Name }}</a></li>
   {{ end }}
 </ul>

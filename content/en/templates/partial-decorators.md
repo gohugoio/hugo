@@ -1,7 +1,6 @@
 ---
 title: Partial decorators
 description: Use partial decorators to create reusable wrapper components that enclose and compose template content.
-categories: []
 keywords: [decorator]
 weight: 170
 ---
@@ -25,7 +24,7 @@ To use a partial decorator, use a block-style call in your templates. The [`with
 {{ end }}
 ```
 
-Inside the _partial_ template, place the `templates.Inner` function call where the wrapped content should appear.
+Inside the _partial_ template, place the [`templates.Inner`][] function call where the wrapped content should appear.
 
 ```go-html-template {file="layouts/_partials/components/wrapper.html" copy=true}
 <div class="wrapper-styling">
@@ -35,7 +34,9 @@ Inside the _partial_ template, place the `templates.Inner` function call where t
 
 The `with` statement creates a new [scope](g). Variables defined outside of the `with` block are not available inside it. To use external data within the wrapped content, you must ensure it is part of the [context](g) passed in the _partial_ template call.
 
-A key feature of the `templates.Inner` function is its ability to accept a context argument. By passing a context to the function, you define what the dot (`.`) represents inside the wrapped block. This ensures that the injected content has access to the correct data even when nested inside multiple layers of wrappers.
+The `templates.Inner` function requires a context argument, which determines the value of the dot (`.`) inside the wrapped block. To use the context passed to the _partial_ template, pass the dot, as in `{{ templates.Inner . }}`. Passing the context this way gives the wrapped content access to the correct data, even when it is nested inside multiple layers of wrappers.
+
+A partial decorator can call the `templates.Inner` function more than once, such as within a `range` statement, to render the wrapped content for each item in a collection. See [repeated execution](#repeated-execution) for an example.
 
 ## Benefits of composition
 
@@ -47,7 +48,9 @@ Using partial decorators to build wrapper components provides several advantages
 
 This approach separates container logic from content logic. The wrapper handles structural requirements like specific class hierarchies or CSS grid containers. The calling template retains control over the inner markup and how data is displayed.
 
-## Example
+## Examples
+
+### Nested wrappers
 
 The following templates illustrate how to nest three wrapper components including a section, a column, and a card while passing context through each layer.
 
@@ -122,4 +125,43 @@ The card component defines the visual boundary for the content:
 </div>
 ```
 
+### Repeated execution
+
+A partial decorator can execute the wrapped content zero or more times. Call the `templates.Inner` function within a `range` statement to repeat the same block for each item in a collection, passing the current item as the context. The calling template defines the markup for a single item, and the partial decorator controls the iteration and the surrounding structure.
+
+The _home_ template passes a page collection to a grid component, and defines the markup for a single card:
+
+```go-html-template {file="layouts/home.html" copy=true}
+{{ $ctx := dict
+  "label" "Recent Posts"
+  "pageCollection" ((site.GetPage "/posts").RegularPages)
+}}
+
+{{ with partial "components/grid.html" $ctx }}
+  {{ with partial "components/card.html" (dict "page" . "url" .RelPermalink "title" .LinkTitle) }}
+    <p>
+      {{ .page.Content | plainify | strings.Truncate 240 }}
+    </p>
+  {{ end }}
+{{ end }}
+```
+
+The grid component iterates over the page collection, executing the wrapped content once for each page:
+
+```go-html-template {file="layouts/_partials/components/grid.html" copy=true}
+<section class="content-section">
+  {{ with .label }}
+    <h2 class="section-label">{{ . }}</h2>
+  {{ end }}
+  <div class="grid-wrapper">
+    {{ range .pageCollection }}
+      {{ templates.Inner . }}
+    {{ end }}
+  </div>
+</section>
+```
+
+Within the wrapped block, the dot (`.`) is the current page in each iteration. The card component is the same as in the [previous example](#nested-wrappers).
+
+[`templates.Inner`]: /functions/templates/inner/
 [`with`]: /functions/go-template/with/

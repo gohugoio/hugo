@@ -1,7 +1,6 @@
 ---
 title: Deploy to Cloudflare
 description: Deploy your project to Cloudflare.
-categories: []
 keywords: []
 ---
 
@@ -11,7 +10,7 @@ Use these instructions to enable continuous deployment from a GitHub repository.
 
 ## Prerequisites
 
-Please complete the following tasks before continuing:
+Complete the following tasks before continuing:
 
 1. [Create](https://dash.cloudflare.com/sign-up) a Cloudflare account.
 1. [Log in](https://dash.cloudflare.com/login) to your Cloudflare account.
@@ -58,10 +57,10 @@ Step 2
   set -euo pipefail
 
   # Define tool versions
-  DART_SASS_VERSION=1.105.0
-  GO_VERSION=1.27.1
-  HUGO_VERSION=0.167.0
-  NODE_VERSION=24.21.0
+  DART_SASS_VERSION=1.108.2
+  GO_VERSION=1.27.4
+  HUGO_VERSION=0.171.0
+  NODE_VERSION=24.22.3
 
   # Set the build time zone
   TZ=Europe/Oslo
@@ -228,7 +227,7 @@ Second, you must enable the build cache in your project dashboard.
 
 1. Navigate to Workers & Pages Overview on the [dashboard][].
 1. Find your Workers project.
-1. Go to **Settings**&nbsp;>&nbsp;**Build**&nbsp;>&nbsp;**Build cache**.
+1. Go to **Settings** > **Build** > **Build cache**.
 1. Press the **Enable** button.
 
 ## Scheduled builds
@@ -236,10 +235,10 @@ Second, you must enable the build cache in your project dashboard.
 If your site uses [`resources.GetRemote`][] to fetch external data at build time, that data is embedded in the static HTML when the site is built. Without a scheduled build, the data only refreshes when someone commits code to the repository. To keep content current, you can trigger a rebuild on a schedule by creating a Cloudflare deploy hook and calling it from a GitHub Actions workflow.
 
 Step 1
-: In the Cloudflare [dashboard][], go to **Workers & Pages**. Select your project, then navigate to **Settings**&nbsp;>&nbsp;**Builds**&nbsp;>&nbsp;**Deploy Hooks**. Press **Create deploy hook**, provide a name (e.g., `github-cron`), and copy the generated URL.
+: In the Cloudflare [dashboard][], go to **Workers & Pages**. Select your project, then navigate to **Settings** > **Builds** > **Deploy Hooks**. Press **Create deploy hook**, provide a name (e.g., `github-cron`), and copy the generated URL.
 
 Step 2
-: In your GitHub repository, go to **Settings**&nbsp;>&nbsp;**Secrets and variables**&nbsp;>&nbsp;**Actions**. Press **New repository secret**, name it `CLOUDFLARE_DEPLOY_HOOK`, paste the deploy hook URL as the value, and save.
+: In your GitHub repository, go to **Settings** > **Secrets and variables** > **Actions**. Press **New repository secret**, name it `CLOUDFLARE_DEPLOY_HOOK`, paste the deploy hook URL as the value, and save.
 
 Step 3
 : Create a GitHub Actions workflow file in your repository.

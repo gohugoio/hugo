@@ -1,7 +1,6 @@
 ---
 title: Sitemap
 description: Returns the sitemap settings for the given page as defined in front matter, falling back to the sitemap settings as defined in your project configuration.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -38,7 +37,7 @@ Use these methods on the `Sitemap` object.
 
 ## Example
 
-With this project configuration:
+This example uses this project configuration:
 
 {{< code-toggle file=hugo >}}
 [sitemap]

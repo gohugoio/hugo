@@ -2,7 +2,6 @@
 title: Configure build
 linkTitle: Build
 description: Configure global build options.
-categories: []
 keywords: []
 ---
 
@@ -23,14 +22,20 @@ This is the default configuration:
 : (`bool`) Whether to disable writing a `jsconfig.json` in your `assets` directory with mapping of imports from running [`js.Build`][]. This file is intended to help with intellisense/navigation inside code editors such as [VS Code][]. Note that if you do not use `js.Build`, no file will be written.
 
 `useResourceCacheWhen`
-: (`string`) When to use the resource file cache, one of `never`, `fallback`, or `always`. Applicable when transpiling Sass to CSS. Default is `fallback`.
+: (`string`) When to read the results of the [`css.PostCSS`][] and [`css.Sass`][] functions from the [`assets`][] file cache instead of running PostCSS or Dart Sass, one of `never`, `fallback`, or `always`. Default is `fallback`.
+
+  - `never`: Always runs PostCSS or Dart Sass.
+  - `fallback`: Reads from the file cache only if Hugo cannot find the PostCSS or Dart Sass executable.
+  - `always`: Always reads from the file cache without running PostCSS or Dart Sass. The build fails if the file cache does not contain the result.
+
+  When Hugo runs PostCSS or Dart Sass, it writes the result to the file cache regardless of this setting.
 
 ## Build stats
 
 {{< code-toggle config=build.buildStats />}}
 
 `enable`
-: (`bool`) Whether to create a `hugo_stats.json` file in the root of your project. This file contains arrays of the `class` attributes, `id` attributes, and tags of every HTML element within your published site. Use this file as data source when [removing unused CSS][] from your site. This process is also known as pruning, purging, or tree shaking. Default is `false`.
+: (`bool`) Whether to create a `hugo_stats.json` file in the root of your project. This file contains arrays of the `class` attributes, `id` attributes, and tags of every element in the rendered HTML files. Use this file as data source when [removing unused CSS][] from your site. This process is also known as pruning, purging, or tree shaking. Default is `false`.
 
 `disableIDs`
 : (`bool`) Whether to exclude `id` attributes. Default is `false`.
@@ -41,10 +46,9 @@ This is the default configuration:
 `disableClasses`
 : (`bool`) Whether to exclude `class` attributes. Default is `false`.
 
-> [!NOTE]
-> Given that CSS purging is typically limited to production builds, place the `buildStats` object below [`config/production`][].
->
-> Built for speed, there may be "false positive" detections, such as HTML elements that are not HTML elements, while parsing the published site. These "false positives" are infrequent and inconsequential.
+Given that CSS purging is typically limited to production builds, place the `buildStats` object below [`config/production`][].
+
+Built for speed, there may be "false positive" detections, such as HTML elements that are not HTML elements, while parsing the rendered HTML files. These "false positives" are infrequent and inconsequential.
 
 Due to the nature of partial server builds, new HTML entities are added while the server is running, but old values will not be removed until you restart the server or run `hugo build`.
 
@@ -97,7 +101,7 @@ This is the default configuration:
 
 `enable`
 : {{< new-in 0.167.0 />}}
-: (`bool`) Whether to clean the `public` directory before rendering the site. Hugo removes every file and directory in the `public` directory that does not have a corresponding static file, whether from the project's `static` directory, a module mount, or a theme. This removes stale files, such as old rendered pages and deleted static assets, as well as files you added to the `public` directory yourself, such as a `CNAME` or `_redirects` file. Use the [`keepDirs`](#keepdirs) and [`keepFiles`](#keepfiles) settings to preserve specific directories and files. This cleanup runs even if the project has no static files. Default is `false`. Override this setting for a single build with the `--cleanDestinationDir` command line flag.
+: (`bool`) Whether to clean the `public` directory before building the project. Hugo removes every file and directory in the `public` directory that does not have a corresponding file in the `static` directory of the [unified file system](g). This removes stale files, such as old rendered pages and deleted static assets, as well as files you added to the `public` directory yourself, such as a `CNAME` or `_redirects` file. Use the [`keepDirs`](#keepdirs) and [`keepFiles`](#keepfiles) settings to preserve specific directories and files. This cleanup runs even if the project has no static files. Default is `false`. Override this setting for a single build with the `--cleanDestinationDir` command line flag.
 
 `keepDirs`
 : {{< new-in 0.167.0 />}}
@@ -109,6 +113,9 @@ This is the default configuration:
 
 [VS Code]: https://code.visualstudio.com/
 [`config/production`]: /configuration/introduction/#configuration-directory
+[`assets`]: /configuration/caches/#assets
+[`css.PostCSS`]: /functions/css/postcss/
+[`css.Sass`]: /functions/css/sass/
 [`css.TailwindCSS`]: /functions/css/tailwindcss/
 [`js.Build`]: /functions/js/build/
 [removing unused CSS]: /functions/templates/defer/#remove-unused-css

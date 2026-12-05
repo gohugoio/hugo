@@ -1,7 +1,6 @@
 ---
 title: Abs
 description: Returns the absolute value of the given time.Duration value.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -10,6 +9,6 @@ params:
 ---
 
 ```go-html-template
-{{ $d = time.ParseDuration "-3h" }}
+{{ $d := time.ParseDuration "-3h" }}
 {{ $d.Abs }} → 3h0m0s
 ```

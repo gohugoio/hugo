@@ -1,101 +1,132 @@
 ---
 title: Deploy with Hugo
-description: Deploy your site with the Hugo CLI.
-categories: []
+description: Deploy your site to a cloud storage bucket with Hugo.
 keywords: []
 ---
 
-Use the `hugo deploy` command to deploy your site to Amazon S3, Azure Blob Storage, or Google Cloud Storage.
+Use these instructions to deploy your site to an Amazon S3 bucket, an Azure Blob Storage container, or a Google Cloud Storage bucket with the `hugo deploy` command.
+
+## Deployment constraints
+
+{{% include "/_common/deployment-constraints.md" %}}
+
+The `hugo deploy` command meets both requirements.
+
+## Prerequisites
+
+Complete the following tasks before continuing:
+
+1. Create a Hugo project and test it with the `hugo server` command.
+1. Set the [`baseURL`][] in your project configuration to the URL of your production site.
+1. Install the deploy edition of Hugo. See the [installation][] section for details.
+1. Create a bucket or container. To serve your site directly from it, configure it to host a static website. See the documentation for [Amazon S3][], [Azure Blob Storage][], or [Google Cloud Storage][].
+1. Install the command-line tool for your cloud provider, then use it to log in. Hugo uses the credentials that the tool stores on your local machine.
+
+   - Amazon S3: Install version 2.32.0 or later of the [AWS CLI][], then run the [`aws login`][] command. Your IAM user, role, or group must have the [SignInLocalDevelopmentAccess][] managed policy attached.
+   - Azure Blob Storage: Install the [Azure CLI][], then run the [`az login`][] command. Your account must have the [Storage Blob Data Contributor][] role on the storage account.
+   - Google Cloud Storage: Install the [Google Cloud CLI][], then run the [`gcloud auth application-default login`][] command.
 
 > [!NOTE]
-> This feature requires the deploy or extended/deploy edition. See the [installation][] section for details.
+> To deploy from a CI/CD pipeline or another environment where you cannot log in, provide your credentials with environment variables instead:
+>
+> - Amazon S3: [AWS environment variables][]
+> - Azure Blob Storage: [Azure credential chains][]
+> - Google Cloud Storage: [Application Default Credentials][]
 
-## Assumptions
+## Procedure
 
-1. You have completed the [Quick Start][] or have a Hugo website you are ready to deploy and share with the world.
-1. You have an account with the service provider ([AWS][], [Azure][], or [Google Cloud][]) that you want to deploy to.
-1. You have authenticated.
-    - AWS: [Install the CLI](https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-install.html) and run [`aws configure`][].
-    - Azure: [Install the CLI](https://docs.microsoft.com/en-us/cli/azure/install-azure-cli) and run [`az login`][].
-    - Google Cloud: [Install the CLI](https://cloud.google.com/sdk) and run [`gcloud auth login`][].
+Step 1
+: Create a deployment target in your project configuration, adjusting the values as needed.
 
-    Each service supports various authentication methods, including environment variables. See [details][].
+  {{< code-toggle file=hugo copy=true >}}
+  [deployment]
+    [[deployment.targets]]
+      name = 'production'
+      url = 's3://my-bucket?region=us-west-1'
+  {{< /code-toggle >}}
 
-1. You have created a bucket to deploy to. If you want your site to be
-  public, be sure to configure the bucket to be publicly readable as a static website.
-    - AWS: [create a bucket](https://docs.aws.amazon.com/AmazonS3/latest/userguide/creating-bucket.html) and [host a static website](https://docs.aws.amazon.com/AmazonS3/latest/userguide/WebsiteHosting.html)
-    - Azure: [create a storage container][] and [host a static website](https://learn.microsoft.com/en-us/azure/storage/blobs/storage-blob-static-website)
-    - Google Cloud: [create a bucket](https://cloud.google.com/storage/docs/creating-buckets) and [host a static website](https://cloud.google.com/storage/docs/hosting-static-website)
+  Set `name` to any name you choose. Set `url` to the [destination URL][] of your bucket or container. The format of the URL depends on your cloud provider:
 
-## Configuration
+  - Amazon S3: `s3://my-bucket?region=us-west-1`
+  - Azure Blob Storage: `azblob://my-container?storage_account=my-account`
+  - Google Cloud Storage: `gs://my-bucket`
 
-Create a deployment target in your [project configuration][]. The only required parameters are [`name`][] and [`url`][]:
+Step 2
+: Build your site from the root of your project.
 
-{{< code-toggle file=hugo >}}
-[deployment]
-  [[deployment.targets]]
-    name = 'production'
-    url = 's3://my_bucket?region=us-west-1'
-{{< /code-toggle >}}
+  ```sh
+  hugo build --cleanDestinationDir --gc --minify
+  ```
 
-## Deploy
+Step 3
+: Deploy your site.
 
-To deploy to a target:
+  ```sh
+  hugo deploy
+  ```
 
-```sh
-hugo deploy [--target=<target name>]
-```
+  To preview changes without modifying anything in your bucket or container, add the `--dryRun` flag to the `hugo deploy` command.
 
-This command syncs the contents of your local `public` directory with the destination bucket. If no target is specified, Hugo deploys to the first configured target.
+  > [!NOTE]
+  > The `hugo deploy` command does not upload `.DS_Store` files or files within hidden directories such as `.git`. It does upload files within the [`.well-known`][] directory.
 
-For more command-line options, see `hugo help deploy` or the [CLI documentation][].
+## Command-line flags
 
-### File list creation
+The `hugo build` command uses these flags:
 
-`hugo deploy` creates local and remote file lists by traversing the local `public` directory and the remote bucket. Inclusion and exclusion are determined by the deployment target's [configuration][]:
+`--cleanDestinationDir`
+: Removes orphaned files from the `public` directory. See [configure build][].
 
-- `include`: All files are skipped by default except those that match the pattern.
-- `exclude`: Files matching the pattern are skipped.
+`--gc`
+: Removes unused files from the file cache. See [configure file caches][].
 
-> [!NOTE]
-> During local file list creation, Hugo skips `.DS_Store` files and hidden directories (those starting with a period, like `.git`), except for the [`.well-known`][] directory, which is traversed if present.
+`--minify`
+: Minifies the output. See [configure minify][].
 
-### File list comparison
+The `hugo deploy` command compares files by size and MD5 checksum, and deletes files in your bucket or container that do not exist in the local `public` directory. Use these flags as needed:
 
-Hugo compares the local and remote file lists to identify necessary changes. It first compares file names. If both exist, it compares sizes and MD5 checksums. Any difference triggers a re-upload, and remote files not present locally are deleted.
+`--confirm`
+: Lists the changes and prompts for confirmation before applying them.
 
-> [!NOTE]
-> Excluded remote files (due to `include`/`exclude` configuration) won't be deleted.
+`--dryRun`
+: Lists the changes without applying them.
 
-The `--force` flag forces all files to be re-uploaded, even if Hugo detects no local/remote differences.
+`--force`
+: Uploads every file, even if it has not changed.
 
-The `--confirm` or `--dryRun` flags cause Hugo to display the detected differences and then pause or stop.
+`--maxDeletes`
+: Sets the maximum number of files to delete, or `-1` to disable the limit. Default is `256`. If a deployment would delete more files than this limit, Hugo uploads files as usual but skips every deletion and logs a warning.
 
-### Synchronization
+`--target`
+: Specifies the name of the deployment target. Defaults to the first target in your project configuration.
 
-Hugo applies the changes to the remote bucket: uploading missing or changed files and deleting remote files not present locally. Uploaded file headers are configured remotely based on the matchers configuration.
+## Related resources
 
-> [!NOTE]
-> To prevent accidental data loss, Hugo will not delete more than 256 remote files by default. Use the `--maxDeletes` flag to override this limit.
+For more information on deploying your site with Hugo, consult the documentation:
 
-## Advanced configuration
+- [Configure deployment][], including file inclusion and exclusion, HTTP headers, upload order, and CDN cache invalidation
+- [`hugo deploy`][] command reference
 
-See [configure deployment][].
-
-[AWS]: https://aws.amazon.com
-[Azure]: https://azure.microsoft.com
-[CLI documentation]: /commands/hugo_deploy/
-[Google Cloud]: https://cloud.google.com/
-[Quick Start]: /getting-started/quick-start/
-[`.well-known`]: https://en.wikipedia.org/wiki/Well-known_URI
-[`aws configure`]: https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-configure.html
-[`az login`]: https://docs.microsoft.com/en-us/cli/azure/authenticate-azure-cli
-[`gcloud auth login`]: https://cloud.google.com/sdk/gcloud/reference/auth/login
-[`name`]: /configuration/deployment/#name
-[`url`]: /configuration/deployment/#url
-[configuration]: /configuration/deployment/#targets-1
-[configure deployment]: /configuration/deployment/
-[create a storage container]: https://docs.microsoft.com/en-us/azure/storage/blobs/storage-quickstart-blobs-portal
-[details]: https://gocloud.dev/howto/blob/#services
+[Amazon S3]: https://docs.aws.amazon.com/AmazonS3/latest/userguide/WebsiteHosting.html
+[Application Default Credentials]: https://cloud.google.com/docs/authentication/application-default-credentials
+[AWS CLI]: https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html
+[AWS environment variables]: https://docs.aws.amazon.com/sdkref/latest/guide/environment-variables.html
+[Azure Blob Storage]: https://learn.microsoft.com/en-us/azure/storage/blobs/storage-blob-static-website
+[Azure CLI]: https://learn.microsoft.com/en-us/cli/azure/install-azure-cli
+[Azure credential chains]: https://learn.microsoft.com/en-us/azure/developer/go/sdk/authentication/credential-chains
+[Configure deployment]: /configuration/deployment/
+[Google Cloud CLI]: https://cloud.google.com/sdk/docs/install
+[Google Cloud Storage]: https://cloud.google.com/storage/docs/hosting-static-website
+[SignInLocalDevelopmentAccess]: https://docs.aws.amazon.com/aws-managed-policy/latest/reference/SignInLocalDevelopmentAccess.html
+[Storage Blob Data Contributor]: https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/storage#storage-blob-data-contributor
+[`.well-known`]: https://www.rfc-editor.org/info/rfc8615/
+[`aws login`]: https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sign-in.html
+[`az login`]: https://learn.microsoft.com/en-us/cli/azure/authenticate-azure-cli
+[`baseURL`]: /configuration/all/#baseurl
+[`gcloud auth application-default login`]: https://cloud.google.com/sdk/gcloud/reference/auth/application-default/login
+[`hugo deploy`]: /commands/hugo_deploy/
+[configure build]: /configuration/build/
+[configure file caches]: /configuration/caches/
+[configure minify]: /configuration/minify/
+[destination URL]: /configuration/deployment/#destination-urls
 [installation]: /installation/
-[project configuration]: /configuration/deployment/
