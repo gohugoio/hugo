@@ -2,16 +2,12 @@
 title: Configure cascade
 linkTitle: Cascade
 description: Configure cascade.
-categories: []
 keywords: []
 ---
 
 {{% glossary-term "cascade" %}}
 
-Use the `cascade` configuration to pass values down to pages. Hugo supports two forms: a map form for a single cascade, and an array form for applying different values to different subsets of pages. Both forms support the [`target`](#target) key.
-
-> [!NOTE]
-> You can also configure cascading behavior within a page's front matter. See [details][].
+Use the `cascade` configuration to pass values down to pages. Hugo supports two forms: a map form for a single cascade, and an array form for applying different values to different subsets of pages. Both forms support the [`target`](#target) key. You can also configure cascading behavior within a page's front matter. See [details][].
 
 ## Map form
 
@@ -43,7 +39,7 @@ path = '{/tutorials,/tutorials/**}'
 
 In both the map form and the array form, the optional `target` key accepts a [page matcher](g) to limit cascaded values to a subset of pages. If you omit `target`, values cascade to all pages.
 
-{{% include "/_common/configuration/page-matcher.md" %}}
+{{% include "/_common/page-matcher.md" %}}
 
 For example, this configuration cascades the `color` page parameter to the `articles` section and its descendants, but only for the English (`en`) and German (`de`) language sites:
 

@@ -1,7 +1,6 @@
 ---
 title: Aliases
 description: Returns the aliases defined in front matter as server-relative URLs, resolved according to the current content dimension.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -17,7 +16,7 @@ The `Aliases` method is useful for generating a `_redirects` file, which contain
 
 By default, Hugo handles aliases by creating individual HTML files for each alias path. These files contain a `meta http-equiv="refresh"` tag to redirect the visitor via the browser.
 
-While functional, generating a single `_redirects` file allows your hosting provider to handle redirects at the server level. This is more efficient than client-side redirection and improves performance by eliminating the need to load a middle-man HTML page.
+Client-side redirection works with any hosting provider, but generating a single `_redirects` file allows your hosting provider to handle redirects at the server level instead. Server-side redirection is more efficient because the browser does not need to load an intermediate HTML page before navigating to the new URL.
 
 > [!TIP]
 > You can use the same general approach to generate an `.htaccess` file.
@@ -46,9 +45,9 @@ Page-relative paths can also include directory traversal:
 
 | Path type | File path | Alias | Server-relative path |
 | :--- | :--- | :--- | :--- |
-| page-relative | `content/examples/a.en.md` | `a-old` | `/en/examples/a-old/` |
-| page-relative | `content/examples/a.en.md` | `../a-old` | `/en/a-old/` |
-| site-relative | `content/examples/a.en.md` | `/a-old` | `/en/a-old/` |
+| page-relative | `content/examples/a.en.md` | `a-old` | `/en/examples/a-old` |
+| page-relative | `content/examples/a.en.md` | `../a-old` | `/en/a-old` |
+| site-relative | `content/examples/a.en.md` | `/a-old` | `/en/a-old` |
 
 ### Project configuration
 
@@ -101,20 +100,34 @@ Next, create a home page template specifically for the `redirects` output format
 
 To ensure the resulting `_redirects` file is valid, the template uses the [`strings.FindRE`][] function to check for whitespace such as tabs or newlines within the alias string. If whitespace is detected, Hugo will throw an error and fail the build to prevent generating an invalid file.
 
+The template also fails the build if two or more pages define the same alias, or if an alias matches the URL of an existing page. When `disableAliases` is `true`, the `--printPathWarnings` flag cannot detect these collisions. If an alias matches the URL of an existing page, some hosting providers serve the page, while others follow the redirect.
+
 ```go-html-template {file="layouts/home.redirects" copy=true}
 {{- if site.IsDefault -}}
+  {{- $seen := newScratch -}}
   {{- range hugo.Sites -}}
     {{- range $p := .Pages -}}
-      {{- range .Aliases -}}
-        {{- if findRE `\s` . -}}
+      {{- $seen.Set (strings.TrimSuffix "/" $p.RelPermalink) $p.String -}}
+    {{- end -}}
+  {{- end -}}
+  {{- range hugo.Sites -}}
+    {{- range $p := .Pages -}}
+      {{- range $alias := .Aliases -}}
+        {{- if findRE `\s` $alias -}}
           {{- errorf "One of the front matter aliases in %q contains whitespace" $p.String -}}
         {{- end -}}
-        {{- printf "%s %s 301\n" . $p.RelPermalink -}}
+        {{- with $seen.Get (strings.TrimSuffix "/" $alias) -}}
+          {{- errorf "The front matter alias %q in %q conflicts with %q" $alias $p.String . -}}
+        {{- end -}}
+        {{- $seen.Set (strings.TrimSuffix "/" $alias) $p.String -}}
+        {{- printf "%s %s 301\n" $alias $p.RelPermalink -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
 ```
+
+To track the URLs, the template uses the [`collections.NewScratch`][] function instead of the [`collections.Merge`][] function. Adding a key to a `Scratch` object does not copy the map, while merging copies the map for every alias, slowing the build of projects with many aliases.
 
 ### Generated output
 
@@ -132,6 +145,8 @@ The resulting `_redirects` file looks like this:
 ```
 
 [`aliases`]: /content-management/front-matter/#aliases
+[`collections.Merge`]: /functions/collections/merge/
+[`collections.NewScratch`]: /functions/collections/newscratch/
 [`strings.FindRE`]: /functions/strings/findre/
 [media type]: /configuration/media-types/
 [output format]: /configuration/output-formats/

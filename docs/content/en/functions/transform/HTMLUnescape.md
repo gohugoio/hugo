@@ -1,7 +1,6 @@
 ---
 title: transform.HTMLUnescape
 description: Returns the given string, replacing each HTML entity with its corresponding character.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -10,19 +9,15 @@ params:
     signatures: [transform.HTMLUnescape INPUT]
 ---
 
-The `transform.HTMLUnescape` function replaces [HTML entities][] with their corresponding characters.
+## Usage
+
+The `transform.HTMLUnescape` function returns the given string, replacing each [HTML entity][] with its corresponding character.
+
+## Examples
 
 ```go-html-template
-{{ htmlUnescape "Lilo &amp; Stitch" }} → Lilo & Stitch
-{{ htmlUnescape "7 &gt; 6" }} → 7 > 6
+{{ transform.HTMLUnescape "Lilo &amp; Stitch" }} → Lilo & Stitch
+{{ transform.HTMLUnescape "7 &gt; 6" }} → 7 > 6
 ```
 
-In most contexts Go's [`html/template`][] package will escape special characters. To bypass this behavior, pass the unescaped string through the [`safe.HTML`][] function.
-
-```go-html-template
-{{ htmlUnescape "Lilo &amp; Stitch" | safeHTML }}
-```
-
-[HTML entities]: https://developer.mozilla.org/en-US/docs/Glossary/Entity
-[`html/template`]: https://pkg.go.dev/html/template
-[`safe.HTML`]: /functions/safe/html/
+[HTML entity]: https://developer.mozilla.org/en-US/docs/Glossary/Entity

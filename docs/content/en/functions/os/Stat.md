@@ -1,7 +1,6 @@
 ---
 title: os.Stat
-description: Returns a FileInfo structure describing a file or directory.
-categories: []
+description: Returns a FileInfo object describing a file or directory.
 keywords: []
 params:
   functions_and_methods:
@@ -10,7 +9,13 @@ params:
     signatures: [os.Stat PATH]
 ---
 
-The `os.Stat` function attempts to resolve the path relative to the root of your project directory, then relative to the root of each [module](g). If a matching file or directory is not found, it will attempt to resolve the path relative to the `content` directory of the [unified file system](g). A leading path separator (`/`) is optional.
+## Usage
+
+The `os.Stat` function returns a `FileInfo` object describing the file or directory at the given `PATH`. The function resolves the path relative to the root of your [project](g) directory, then relative to the root of each [module](g). If it does not find a matching file or directory, it resolves the path relative to the `content` directory of the [unified file system](g). A leading path separator (`/`) is optional.
+
+The `FileInfo` object has methods such as `IsDir`, `ModTime`, `Name`, and `Size`, as described in the [Go documentation][]. If the file or directory does not exist, the function returns `nil`.
+
+## Examples
 
 ```go-html-template
 {{ $f := os.Stat "README.md" }}
@@ -23,6 +28,12 @@ The `os.Stat` function attempts to resolve the path relative to the root of your
 {{ $d.IsDir }}    → true (bool)
 ```
 
-Details of the `FileInfo` structure are available in the [Go documentation][].
+Checking whether a file exists before accessing its methods:
+
+```go-html-template
+{{ with os.Stat "README.md" }}
+  {{ .Size }} → 241
+{{ end }}
+```
 
 [Go documentation]: https://pkg.go.dev/io/fs#FileInfo

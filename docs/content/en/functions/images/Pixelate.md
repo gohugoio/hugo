@@ -1,7 +1,6 @@
 ---
 title: images.Pixelate
 description: Returns an image filter that applies a pixelation effect to an image.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -12,20 +11,24 @@ params:
 
 ## Usage
 
-Create the filter:
+The `images.Pixelate` function returns an image filter that applies a pixelation effect to an image.
+
+## Arguments
+
+`SIZE`
+: (`int`) The width and height of each block, in pixels. A value of `1` or less has no effect.
+
+## Examples
 
 ```go-html-template
 {{ $filter := images.Pixelate 4 }}
 ```
 
-{{% include "/_common/functions/images/apply-image-filter.md" %}}
-
-## Example
+{{% include "/_common/image-filter-apply.md" %}}
 
 {{< img
   src="images/examples/zion-national-park.jpg"
   alt="Zion National Park"
-  filter="Pixelate"
-  filterArgs="4"
+  filter=`images.Pixelate 4`
   example=true
 >}}

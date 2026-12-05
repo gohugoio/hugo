@@ -1,7 +1,6 @@
 ---
 title: Deploy to Vercel
 description: Deploy your project to Vercel.
-categories: []
 keywords: []
 ---
 
@@ -11,7 +10,7 @@ Use these instructions to enable continuous deployment from a GitHub repository.
 
 ## Prerequisites
 
-Please complete the following tasks before continuing:
+Complete the following tasks before continuing:
 
 1. [Create](https://vercel.com/signup) a Vercel account.
 1. [Log in](https://vercel.com/login) to your Vercel account.
@@ -51,10 +50,10 @@ Step 2
   set -euo pipefail
 
   # Define tool versions
-  DART_SASS_VERSION=1.105.0
-  GO_VERSION=1.27.1
-  HUGO_VERSION=0.167.0
-  NODE_VERSION=24.21.0
+  DART_SASS_VERSION=1.108.2
+  GO_VERSION=1.27.4
+  HUGO_VERSION=0.171.0
+  NODE_VERSION=24.22.3
 
   # Set the build time zone
   TZ=Europe/Oslo
@@ -225,7 +224,7 @@ For more information on hosting and managing your site with Vercel, consult the 
 - [General documentation][]
 - [Custom domain setup][]
 
-[Custom domain setup]: https://vercel.com/docs/domains/overview
+[Custom domain setup]: https://vercel.com/docs/domains/working-with-domains/add-a-domain
 [General documentation]: https://vercel.com/docs
 [`cacheDir`]: /configuration/all/#cachedir
 [configure file caches]: /configuration/caches/

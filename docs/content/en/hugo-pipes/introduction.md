@@ -2,7 +2,6 @@
 title: Hugo Pipes
 linkTitle: Introduction
 description: Hugo Pipes is Hugo's asset processing set of functions.
-categories: []
 keywords: []
 weight: 10
 ---
@@ -44,7 +43,7 @@ Asset files must reside in the `assets` directory of the [unified file system](g
 
 ## Asset publishing
 
-Hugo publishes assets to the `public` directory when you invoke `.Permalink`, `.RelPermalink`, or `.Publish`. You can use `.Content` to inline the asset.
+Hugo publishes assets to the `public` directory when you invoke `.Permalink`, `.RelPermalink`, or `.Publish`, or pass the asset to the [`resources.Publish`][] function. You can use `.Content` to inline the asset.
 
 ## Go Pipes
 
@@ -65,14 +64,20 @@ An example of a pipe chain is:
 {{ $mainJs := resources.Get "js/main.js" | js.Build "main.js" | minify | fingerprint }}
 ```
 
-The pipe chain is only invoked the first time it is encountered in a site build, and results are otherwise loaded from cache. As such, Hugo Pipes can be used in templates which are executed thousands or millions of times without negatively impacting the build performance.
+The pipe chain is only invoked the first time it is encountered in a build, and results are otherwise loaded from an in-memory [cache](g). As such, Hugo Pipes can be used in templates which are executed thousands or millions of times without negatively impacting the build performance.
+
+The [`css.PostCSS`][] and [`css.Sass`][] functions also write their results to disk in the [`assets`][] file cache, as described on their reference pages.
 
 [Go Pipes]: /templates/introduction/#pipes
+[`assets`]: /configuration/caches/#assets
+[`css.PostCSS`]: /functions/css/postcss/
+[`css.Sass`]: /functions/css/sass/
 [`resources.ByType`]: /functions/resources/bytype/
 [`resources.Copy`]: /functions/resources/copy/
 [`resources.GetMatch`]: /functions/resources/getmatch/
 [`resources.GetRemote`]: /functions/resources/getremote/
 [`resources.Get`]: /functions/resources/get/
 [`resources.Match`]: /functions/resources/match/
+[`resources.Publish`]: /functions/resources/publish/
 [mounted]: /configuration/module/#mounts
 [page resources]: /content-management/page-resources/

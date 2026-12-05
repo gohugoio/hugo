@@ -1,7 +1,6 @@
 ---
 title: Deploy to Netlify
 description: Deploy your project to Netlify.
-categories: []
 keywords: []
 ---
 
@@ -11,7 +10,7 @@ Use these instructions to enable continuous deployment from a GitHub repository.
 
 ## Prerequisites
 
-Please complete the following tasks before continuing:
+Complete the following tasks before continuing:
 
 1. [Create](https://app.netlify.com/signup) a Netlify account.
 1. [Log in](https://app.netlify.com/login) to your Netlify account.
@@ -29,9 +28,9 @@ Step 1
 
   ```toml {file="netlify.toml" copy=true}
   [build.environment]
-  GO_VERSION = "1.27.1"
-  HUGO_VERSION = "0.167.0"
-  NODE_VERSION = "24.21.0"
+  GO_VERSION = "1.27.4"
+  HUGO_VERSION = "0.171.0"
+  NODE_VERSION = "24.22.3"
   TZ = "Europe/Oslo"
 
   [build]
@@ -46,10 +45,10 @@ Step 1
 
   ```toml {file="netlify.toml" copy=true}
   [build.environment]
-  DART_SASS_VERSION = "1.105.0"
-  GO_VERSION = "1.27.1"
-  HUGO_VERSION = "0.167.0"
-  NODE_VERSION = "24.21.0"
+  DART_SASS_VERSION = "1.108.2"
+  GO_VERSION = "1.27.4"
+  HUGO_VERSION = "0.171.0"
+  NODE_VERSION = "24.22.3"
   TZ = "Europe/Oslo"
 
   [build]

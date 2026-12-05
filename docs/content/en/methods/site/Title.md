@@ -1,7 +1,6 @@
 ---
 title: Title
 description: Returns the title as defined in your project configuration.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -18,5 +17,5 @@ title = 'My Documentation Site'
 Template:
 
 ```go-html-template
-{{ .Site.Title }} → My Documentation Site
+{{ site.Title }} → My Documentation Site
 ```

@@ -1,7 +1,6 @@
 ---
 title: Data sources
 description: Use local and remote data sources to augment or create content.
-categories: []
 keywords: []
 ---
 
@@ -13,12 +12,12 @@ A data source might be a file in the `data` directory, a [global resource](g), a
 
 The `data` directory in the root of your project may contain one or more data files, in either a flat or nested tree. Hugo merges the data files to create a single data structure, accessible with the `Data` method on a `Site` object.
 
-Hugo also merges the `data` directories of themes and modules into this single data structure, where the `data` directory in the root of your project takes precedence.
+Hugo also merges the `data` directories of [modules](g), including [themes](g), into this single data structure, where the `data` directory in the root of your project takes precedence.
 
 > [!NOTE]
 > Hugo reads the combined data structure into memory and keeps it there for the entire build. For data that is infrequently accessed, use global or page resources instead.
 
-Theme and module authors may wish to namespace their data files to prevent collisions. For example:
+Module authors may wish to namespace their data files to prevent collisions. For example:
 
 ```tree
 project/
@@ -30,7 +29,7 @@ project/
 > [!NOTE]
 > Do not place CSV files in the `data` directory. Access CSV files as page, global, or remote resources.
 
-See the documentation for the [`Data`][] method on a `Site` object for details and examples.
+See the documentation for the [`hugo.Data`][] function for details and examples.
 
 ## Global resources
 
@@ -106,7 +105,7 @@ Felix|cat|Malicious|7
 
 Use [content adapters][] to create new content.
 
-[`Data`]: /methods/site/data/
+[`hugo.Data`]: /functions/hugo/data/
 [content adapters]: /content-management/content-adapters/
 [global-resource]: /functions/transform/unmarshal/#global-resource
 [page-resource]: /functions/transform/unmarshal/#page-resource

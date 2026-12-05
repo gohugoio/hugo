@@ -1,7 +1,6 @@
 ---
 title: File
 description: Returns file information for the given page, or nil if the page is not backed by a file.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -11,7 +10,7 @@ params:
 
 By default, not all pages are backed by a file, including top-level [section pages](g), [taxonomy pages](g), and [term pages](g). By definition, you cannot retrieve file information when the file does not exist.
 
-To back one of the pages above with a file, create an&nbsp;`_index.md`&nbsp;file in the corresponding directory. For example:
+To back one of the pages above with a file, create an `_index.md` file in the corresponding directory. For example:
 
 ```tree
 content/
@@ -21,7 +20,7 @@ content/
     └── book-2.md
 ```
 
-> [!NOTE]
+> [!TIP]
 > Code defensively by verifying file existence as shown in the examples below.
 
 ## Methods

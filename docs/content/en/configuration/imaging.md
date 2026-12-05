@@ -2,7 +2,6 @@
 title: Configure imaging
 linkTitle: Imaging
 description: Configure imaging.
-categories: []
 keywords: []
 ---
 
@@ -23,6 +22,10 @@ These settings apply to all image formats.
 `compression`
 : {{< deprecated-in 0.163.0 />}}
 : Use the format-specific `compression` setting instead, applicable to [AVIF](#avif) and [WebP](#webp) images.
+
+`firstFrameOnly`
+: {{< new-in 0.168.0 />}}
+: (`bool`) Whether to decode and process only the first frame of animated images, producing static images. Enable this setting to reduce memory usage and processing time when you do not need to preserve animations. If the target format does not support animation, such as JPEG, Hugo processes only the first frame regardless of this setting. If processing every frame of an animated image would exceed the available memory, Hugo throws an error recommending this setting. Default is `false`.
 
 `hint`
 : {{< deprecated-in 0.163.0 />}}
@@ -53,9 +56,6 @@ These settings apply to all image formats.
 These settings apply when encoding AVIF images.
 
 > [!NOTE]
-> When exporting HDR AVIF images from Lightroom, in the Export dialog under File Settings, uncheck Maximize Compatibility to improve Hugo's AVIF decoding speed.
-
-> [!NOTE]
 > Encoding animated images to AVIF produces a single-frame (static) image. Converting an animated AVIF to another format such as GIF works as expected.
 
 {{< code-toggle config=imaging.avif />}}
@@ -82,6 +82,9 @@ These settings apply when encoding AVIF images.
 `quality`
 : {{< new-in 0.163.0 />}}
 : (`int`) The visual fidelity when using `lossy` compression. Expressed as a whole number from `1` to `100`, inclusive. Lower numbers prioritize smaller file size, while higher numbers prioritize visual clarity. Default is `60`. Quality values are encoder-specific and not directly comparable across formats; a value of `60` for AVIF is perceptually similar to `75` for JPEG.
+
+> [!TIP]
+> When exporting HDR AVIF images from Lightroom, in the Export dialog under File Settings, uncheck Maximize Compatibility to improve Hugo's AVIF decoding speed.
 
 ## JPEG
 
@@ -140,7 +143,7 @@ Use the [`Meta`](#meta-method) method instead.
 The following parameters allow you to control how Hugo extracts and filters metadata when using the [`Meta`][] method, helping you balance data granularity with build performance.
 
 `fields`
-: (`[]string`) A [glob slice](g) matching the fields to include when extracting metadata. If empty, a default set excluding technical metadata is used. Set&nbsp;to&nbsp;`['**']`&nbsp;to include all fields.
+: (`[]string`) A [glob slice](g) matching the fields to include when extracting metadata. If empty, a default set excluding technical metadata is used. Set to `['**']` to include all fields.
 
   > [!NOTE]
   > By default, to improve performance and decrease cache size, Hugo excludes the following fields: `ColorSpace`, `Contrast`, `Exif`, `ExposureBias`, `ExposureMode`, `ExposureProgram`, `Flash`, `GPS`, `JPEG`, `Metering`, `Resolution`, `Saturation`, `Sensing`, `Sharp`, and `WhiteBalance`.

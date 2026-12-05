@@ -1,7 +1,6 @@
 ---
 title: images.Invert
 description: Returns an image filter that negates the colors of an image.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -12,20 +11,19 @@ params:
 
 ## Usage
 
-Create the filter:
+The `images.Invert` function returns an image filter that negates the colors of an image.
+
+## Examples
 
 ```go-html-template
 {{ $filter := images.Invert }}
 ```
 
-{{% include "/_common/functions/images/apply-image-filter.md" %}}
-
-## Example
+{{% include "/_common/image-filter-apply.md" %}}
 
 {{< img
   src="images/examples/zion-national-park.jpg"
   alt="Zion National Park"
-  filter="Invert"
-  filterArgs=""
+  filter=`images.Invert`
   example=true
 >}}

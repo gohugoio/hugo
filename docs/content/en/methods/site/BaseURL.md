@@ -1,7 +1,6 @@
 ---
 title: BaseURL
 description: Returns the base URL as defined in your project configuration.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -18,10 +17,10 @@ baseURL = 'https://example.org/docs/'
 Template:
 
 ```go-html-template
-{{ .Site.BaseURL }} → https://example.org/docs/
+{{ site.BaseURL }} → https://example.org/docs/
 ```
 
-> [!NOTE]
+> [!TIP]
 > There is almost never a good reason to use this method in your templates. Its usage tends to be fragile due to misconfiguration.
 >
 > Use the [`absURL`][], [`absLangURL`][], [`relURL`][], or [`relLangURL`][] functions instead.

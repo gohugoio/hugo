@@ -1,7 +1,6 @@
 ---
 title: math.Abs
 description: Returns the absolute value of the given number.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -10,6 +9,13 @@ params:
     signatures: [math.Abs VALUE]
 ---
 
+## Usage
+
+The `math.Abs` function returns the absolute value of the given number.
+
+## Examples
+
 ```go-html-template
 {{ math.Abs -2.1 }} → 2.1
+{{ math.Abs 2.1 }} → 2.1
 ```

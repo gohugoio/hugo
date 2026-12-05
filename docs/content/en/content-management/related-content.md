@@ -1,7 +1,6 @@
 ---
 title: Related content
 description: List related content in "See Also" sections.
-categories: []
 keywords: []
 ---
 
@@ -48,9 +47,6 @@ A fictional example using all of the above options:
 }}
 ```
 
-> [!NOTE]
-> We improved and simplified this feature in Hugo 0.111.0. Before this we had 3 different methods: `Related`, `RelatedTo` and `RelatedIndices`. Now we have only one method: `Related`. The old methods are still available but deprecated. Also see [this blog article][] for a great explanation of more advanced usage of this feature.
-
 ## Index content headings
 
 Hugo can index the headings in your content and use this to find related content. You can enable this by adding a index of type `fragments` to your `related` configuration:
@@ -71,7 +67,7 @@ weight      = 80
 - If `applyFilter` is enabled, the `.HeadingsFiltered` on each page in the result will reflect the filtered headings. This is useful if you want to show the headings in the related content listing:
 
 ```go-html-template
-{{ $related := .Site.RegularPages.Related . | first 5 }}
+{{ $related := site.RegularPages.Related . | first 5 }}
 {{ with $related }}
   <h2>See Also</h2>
   <ul>
@@ -100,4 +96,3 @@ See [configure related content][].
 
 [`keyVals`]: /functions/collections/keyvals/
 [configure related content]: /configuration/related-content/
-[this blog article]: https://regisphilibert.com/blog/2018/04/hugo-optmized-relashionships-with-related-content/

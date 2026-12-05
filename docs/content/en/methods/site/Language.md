@@ -1,7 +1,6 @@
 ---
 title: Language
 description: Returns the Language object for the given site.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -32,7 +31,39 @@ weight = 2
 : (`string`) Returns the [`direction`][] from the language definition.
 
   ```go-html-template
-  {{ .Site.Language.Direction }} → ltr
+  {{ site.Language.Direction }} → ltr
+  ```
+
+`FormatAccounting`
+: {{< new-in 0.168.0 />}}
+: (`string`) Formats a number as currency in accounting notation for this language. See [`lang.FormatAccounting`][].
+
+  ```go-html-template
+  {{ site.Language.FormatAccounting 2 "EUR" -12.3 }} → -12,30 €
+  ```
+
+`FormatCurrency`
+: {{< new-in 0.168.0 />}}
+: (`string`) Formats a number as currency for this language. See [`lang.FormatCurrency`][].
+
+  ```go-html-template
+  {{ site.Language.FormatCurrency 2 "EUR" 12.3 }} → 12,30 €
+  ```
+
+`FormatNumber`
+: {{< new-in 0.168.0 />}}
+: (`string`) Formats a number for this language. See [`lang.FormatNumber`][].
+
+  ```go-html-template
+  {{ site.Language.FormatNumber 2 1234.5 }} → 1.234,50
+  ```
+
+`FormatPercent`
+: {{< new-in 0.168.0 />}}
+: (`string`) Formats a number as a percentage for this language. See [`lang.FormatPercent`][].
+
+  ```go-html-template
+  {{ site.Language.FormatPercent 1 12.3 }} → 12,3 %
   ```
 
 `FormatAccounting`
@@ -72,7 +103,7 @@ weight = 2
 : (`bool`) Reports whether this is the [default language](g).
 
   ```go-html-template
-  {{ .Site.Language.IsDefault }} → true
+  {{ site.Language.IsDefault }} → true
   ```
 
 `Label`
@@ -80,7 +111,7 @@ weight = 2
 : (`string`) Returns the [`label`][] from the language definition.
 
   ```go-html-template
-  {{ .Site.Language.Label }} → Deutsch
+  {{ site.Language.Label }} → Deutsch
   ```
 
 `Lang`
@@ -104,7 +135,7 @@ weight = 2
 : (`string`) Returns the [`locale`][] from the language definition, falling back to [`Name`](#name).
 
   ```go-html-template
-  {{ .Site.Language.Locale }} → de-DE
+  {{ site.Language.Locale }} → de-DE
   ```
 
 `Name`
@@ -112,7 +143,23 @@ weight = 2
 : (`string`) Returns the language tag as defined by [RFC 5646][]. This is the lowercased key from the language definition.
 
   ```go-html-template
-  {{ .Site.Language.Name }} → de
+  {{ site.Language.Name }} → de
+  ```
+
+`Translate`
+: {{< new-in 0.168.0 />}}
+: (`string`) Translates a string using the translation table for this language. See [`lang.Translate`][].
+
+  ```go-html-template
+  {{ site.Language.Translate "hello" }} → Hallo
+  ```
+
+  Use this to translate a string into each configured language:
+
+  ```go-html-template
+  {{ range site.Languages }}
+    {{ .Translate "hello" }}
+  {{ end }}
   ```
 
 `Translate`
@@ -140,8 +187,8 @@ Some of the methods above are commonly used in a _base_ template as attributes f
 
 ```go-html-template
 <html
-  lang="{{ .Site.Language.Locale }}"
-  dir="{{ or .Site.Language.Direction `ltr` }}"
+  lang="{{ site.Language.Locale }}"
+  dir="{{ or site.Language.Direction `ltr` }}"
 >
 ```
 

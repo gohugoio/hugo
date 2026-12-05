@@ -1,7 +1,6 @@
 ---
 title: Page
 description: Returns the Page object associated with the given menu entry.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -34,7 +33,7 @@ If the entry is not associated with a page, we use its `url` and `name` properti
 
 ```go-html-template
 <ul>
-  {{ range .Site.Menus.main }}
+  {{ range site.Menus.main }}
     {{ with .Page }}
       <li><a href="{{ .RelPermalink }}">{{ .Title }}</a></li>
     {{ else }}

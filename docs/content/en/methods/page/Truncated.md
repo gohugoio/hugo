@@ -1,7 +1,6 @@
 ---
 title: Truncated
 description: Reports whether the content length exceeds the summary length.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -23,7 +22,9 @@ The `Truncated` method returns `true` if the content length exceeds the summary 
 {{ end }}
 ```
 
-> [!NOTE]
-> The `Truncated` method returns `false` if you define the summary in front matter.
+{{% include "/_common/summary-truncated-note.md" %}}
 
+To render the content in a named scope, call [`Markup.Render.Summary.Truncated`][] on a `Page` object.
+
+[`Markup.Render.Summary.Truncated`]: /methods/page/markup/#truncated
 [summary]: /content-management/summaries/

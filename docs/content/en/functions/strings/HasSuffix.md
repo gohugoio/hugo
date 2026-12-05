@@ -1,7 +1,6 @@
 ---
 title: strings.HasSuffix
 description: Reports whether the given string ends with the given suffix.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -10,6 +9,12 @@ params:
     signatures: [strings.HasSuffix STRING SUFFIX]
 ---
 
+## Usage
+
+The `strings.HasSuffix` function reports whether the given string ends with the given suffix.
+
+## Examples
+
 ```go-html-template
-{{ hasSuffix "Hugo" "go" }} → true
+{{ strings.HasSuffix "Hugo" "go" }} → true
 ```

@@ -2,7 +2,6 @@
 title: Content summaries
 linkTitle: Summaries
 description: Create and render content summaries.
-categories: []
 keywords: []
 ---
 
@@ -103,6 +102,8 @@ For example, with a `summaryLength` of 7, the automatic summary will be:
 <p>This is the second paragraph.</p>
 ```
 
+If the summary would end inside a container element such as a `blockquote` or list item, Hugo extends the summary to the end of that element.
+
 ## Comparison
 
 Each summary type has different characteristics:
@@ -110,7 +111,7 @@ Each summary type has different characteristics:
 Type|Precedence|Renders markdown|Renders shortcodes|Wraps single lines with `<p>`
 :--|:-:|:-:|:-:|:-:
 Manual|1|:heavy_check_mark:|:heavy_check_mark:|:heavy_check_mark:
-Front&nbsp;matter|2|:heavy_check_mark:|:x:|:x:
+Front matter|2|:heavy_check_mark:|:x:|:x:
 Automatic|3|:heavy_check_mark:|:heavy_check_mark:|:heavy_check_mark:
 
 ## Rendering

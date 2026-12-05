@@ -1,7 +1,6 @@
 ---
 title: Seconds
 description: Returns the time.Duration value as a floating point number of seconds.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -10,6 +9,6 @@ params:
 ---
 
 ```go-html-template
-{{ $d = time.ParseDuration "3.5h2.5m1.5s" }}
+{{ $d := time.ParseDuration "3.5h2.5m1.5s" }}
 {{ $d.Seconds }} → 12751.5
 ```

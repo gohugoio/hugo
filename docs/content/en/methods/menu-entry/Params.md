@@ -1,11 +1,10 @@
 ---
 title: Params
 description: Returns the params property of the given menu entry.
-categories: []
 keywords: []
 params:
   functions_and_methods:
-    returnType: maps.Params
+    returnType: hmaps.Params
     signatures: [MENUENTRY.Params]
 ---
 
@@ -34,7 +33,7 @@ With this template:
 
 ```go-html-template
 <ul>
-  {{ range .Site.Menus.main }}
+  {{ range site.Menus.main }}
     <li>
       <a href="{{ .URL }}" {{ with .Params.rel }}rel="{{ . }}"{{ end }}>
         {{ .Name }}

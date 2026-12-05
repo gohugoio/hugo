@@ -1,7 +1,6 @@
 ---
 title: strings.ReplaceRE
 description: Returns the given string, replacing all occurrences of a regular expression with a replacement pattern.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -10,28 +9,29 @@ params:
     signatures: ['strings.ReplaceRE PATTERN REPLACEMENT STRING [LIMIT]']
 ---
 
-{{% include "/_common/functions/regular-expressions.md" %}}
+## Usage
+
+The `strings.ReplaceRE` function returns the given string, replacing all occurrences of a regular expression with a replacement pattern. To limit the number of replacements, pass the optional `LIMIT` argument. Within `REPLACEMENT`, use `$1`, `$2`, and so on to insert the content of each capturing group within the regular expression.
+
+{{% include "/_common/regular-expressions.md" %}}
+
+## Examples
 
 ```go-html-template
 {{ $s := "a-b--c---d" }}
-{{ replaceRE `(-{2,})` "-" $s }} → a-b-c-d
+{{ strings.ReplaceRE `(-{2,})` "-" $s }} → a-b-c-d
 ```
 
-Limit the number of replacements using the LIMIT argument:
+Limiting the number of replacements:
 
 ```go-html-template
 {{ $s := "a-b--c---d" }}
-{{ replaceRE `(-{2,})` "-" $s 1 }} → a-b-c---d
+{{ strings.ReplaceRE `(-{2,})` "-" $s 1 }} → a-b-c---d
 ```
 
-Use `$1`, `$2`, etc. within the replacement string to insert the content of each capturing group within the regular expression:
+Inserting the content of a capturing group:
 
 ```go-html-template
 {{ $s := "http://gohugo.io/docs" }}
-{{ replaceRE "^https?://([^/]+).*" "$1" $s }} → gohugo.io
+{{ strings.ReplaceRE "^https?://([^/]+).*" "$1" $s }} → gohugo.io
 ```
-
-> [!NOTE]
-> You can write and test your regular expression using [regex101.com][]. Be sure to select the Go flavor before you begin.
-
-[regex101.com]: https://regex101.com/

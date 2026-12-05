@@ -1,7 +1,6 @@
 ---
 title: GroupByLastmod
 description: Returns the given page collection grouped by last modification date in descending order.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -15,7 +14,7 @@ When grouping by last modification date, the value is determined by your [projec
 
 The [layout string](#layout-string) has the same format as the layout string for the [`time.Format`][] function. The resulting group key is [localized](g) for language and region.
 
-{{% include "/_common/methods/pages/group-sort-order.md" %}}
+{{% include "/_common/pages-group-sort-order.md" %}}
 
 To group content by year and month:
 

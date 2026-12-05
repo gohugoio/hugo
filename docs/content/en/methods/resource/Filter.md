@@ -1,7 +1,6 @@
 ---
 title: Filter
 description: Returns a new image resource with one or more image filters applied.
-categories: []
 keywords: [filter]
 params:
   alt_title: RESOURCE.Filter
@@ -10,12 +9,11 @@ params:
     signatures: [RESOURCE.Filter FILTER...]
 ---
 
-{{% include "/_common/methods/resource/global-page-remote-resources.md" %}}
+{{% include "/_common/resource-types-note.md" %}}
 
 The `Filter` method returns a new resource from a [processable image](g) after applying one or more [image filters](#image-filters).
 
-> [!NOTE]
-> Use the [`reflect.IsImageResourceProcessable`][] function to verify that an image can be processed.
+{{% include "/_common/image-processable-tip.md" %}}
 
 ## Usage
 
@@ -60,8 +58,7 @@ You can also apply image filters using the [`images.Filter`][] function.
 {{< img
   src="images/examples/zion-national-park.jpg"
   alt="Zion National Park"
-  filter="Grayscale"
-  filterArgs=""
+  filter=`images.Grayscale`
   example=true
 >}}
 
@@ -72,4 +69,3 @@ Use any of these filters with the `Filter` method.
 {{% render-list-of-pages-in-section path=/functions/images filter=functions_images_no_filters filterType=exclude %}}
 
 [`images.Filter`]: /functions/images/filter/
-[`reflect.IsImageResourceProcessable`]: /functions/reflect/isimageresourceprocessable/

@@ -1,41 +1,51 @@
 ---
 title: Ref shortcode
 linkTitle: Ref
-description: Insert a permalink to the given page reference using the ref shortcode.
-categories: []
+description: Insert the absolute URL of the page with the given logical path using the ref shortcode.
 keywords: []
 ---
 
-> [!NOTE]
-> To override Hugo's embedded `ref` shortcode, copy the [source code][] to a file with the same name in the `layouts/_shortcodes` directory.
-
-> [!NOTE]
-> When working with Markdown this shortcode is obsolete. Instead, to properly resolve Markdown link destinations, use the [embedded link render hook][] or create your own.
->
-> In its default configuration, Hugo automatically uses the embedded link render hook for multilingual single-host projects, specifically when the [duplication of shared page resources][] feature is disabled. This is the default behavior for such projects. If custom link render hooks are defined by your project, modules, or themes, these will be used instead.
->
-> You can also configure Hugo to `always` use the embedded link render hook, use it only as a `fallback`, or `never` use it. See [details][].
-
 ## Usage
 
-The `ref` shortcode accepts either a single positional argument (the path) or one or more named arguments, as listed below.
+The `ref` shortcode inserts the absolute URL of the page with the given [logical path](g). By default, the URL is for the target page in the current language. To insert the URL for a different language or output format, use named arguments.
+
+> [!NOTE]
+> With Markdown, this shortcode is obsolete. To resolve Markdown link destinations, use the [embedded link render hook][] or create your own.
+>
+> By default, Hugo uses the embedded link render hook unless your project or its modules define custom link render hooks. To change this behavior, set [`renderHooks.link.useEmbedded`][] to `always` or `never`.
+
+To insert a relative URL, use the [`relref`][] shortcode instead.
+
+Use the `ref` shortcode to provide the destination of a Markdown link or image. Always call the shortcode with [Markdown notation][], as shown in the examples below. With Markdown notation, Hugo inserts the URL before rendering the Markdown, so link and image [render hooks][] receive the URL as the destination. With standard notation, render hooks receive a placeholder instead of the URL.
+
+{{% include "/_common/ref-and-relref-error-handling.md" %}}
+
+> [!TIP]
+> To override Hugo's embedded `ref` shortcode, copy the [source code][] to a file with the same name in the `layouts/_shortcodes` directory.
 
 ## Arguments
 
-{{% include "_common/ref-and-relref-options.md" %}}
+The `ref` shortcode accepts either a single positional argument, the logical path of the target page, or named arguments. Do not mix positional and named arguments.
+
+{{% include "/_common/ref-and-relref-options.md" %}}
 
 ## Examples
 
-The `ref` shortcode typically provides the destination for a Markdown link.
+These examples use a page in the English site of a multilingual project:
 
-> [!NOTE]
-> Always use [Markdown notation][] notation when calling this shortcode.
-
-The following examples show the rendered output for a page on the English version of the site:
-
-```md
+```md {file="content/example.md"}
 [Link A]({{%/* ref "/books/book-1" */%}})
+```
 
+Hugo renders this to:
+
+```html
+<p><a href="https://example.org/en/books/book-1/">Link A</a></p>
+```
+
+With named arguments:
+
+```md {file="content/example.md"}
 [Link B]({{%/* ref path="/books/book-1" */%}})
 
 [Link C]({{%/* ref path="/books/book-1" lang="de" */%}})
@@ -43,24 +53,17 @@ The following examples show the rendered output for a page on the English versio
 [Link D]({{%/* ref path="/books/book-1" lang="de" outputFormat="json" */%}})
 ```
 
-Rendered:
+Hugo renders this to:
 
 ```html
-<a href="https://example.org/en/books/book-1/">Link A</a>
-
-<a href="https://example.org/en/books/book-1/">Link B</a>
-
-<a href="https://example.org/de/books/book-1/">Link C</a>
-
-<a href="https://example.org/de/books/book-1/index.json">Link D</a>
+<p><a href="https://example.org/en/books/book-1/">Link B</a></p>
+<p><a href="https://example.org/de/books/book-1/">Link C</a></p>
+<p><a href="https://example.org/de/books/book-1/index.json">Link D</a></p>
 ```
 
-## Error handling
-
-{{% include "_common/ref-and-relref-error-handling.md" %}}
-
+[`renderHooks.link.useEmbedded`]: /configuration/markup/#renderhookslinkuseembedded
+[`relref`]: /shortcodes/relref/
 [Markdown notation]: /content-management/shortcodes/#notation
-[details]: /configuration/markup/#renderhookslinkuseembedded
-[duplication of shared page resources]: /configuration/markup/#duplicateresourcefiles
-[embedded link render hook]: /render-hooks/links/#embedded
+[embedded link render hook]: /render-hooks/links/#embedded-render-hook
+[render hooks]: /render-hooks/
 [source code]: <{{% eturl ref %}}>

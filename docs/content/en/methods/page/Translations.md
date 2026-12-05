@@ -1,7 +1,6 @@
 ---
 title: Translations
 description: Returns all translations of the given page, excluding the current language, sorted by language weight then language name.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -68,7 +67,7 @@ And this template:
 {{ end }}
 ```
 
-Hugo will render this list on the `book-1` page of the English site:
+Hugo renders this list on the `book-1` page of the English site:
 
 ```html
 <ul>
@@ -77,7 +76,7 @@ Hugo will render this list on the `book-1` page of the English site:
 </ul>
 ```
 
-Hugo will render this list on the `book-2` page of the English site:
+Hugo renders this list on the `book-2` page of the English site:
 
 ```html
 <ul>

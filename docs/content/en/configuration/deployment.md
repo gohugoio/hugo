@@ -2,7 +2,6 @@
 title: Configure deployment
 linkTitle: Deployment
 description: Configure deployments to Amazon S3, Azure Blob Storage, or Google Cloud Storage.
-categories: []
 keywords: []
 ---
 
@@ -98,7 +97,7 @@ the specified pattern.
 Service|URL example
 :--|:--
 Amazon Simple Storage Service (S3)|`s3://my-bucket?region=us-west-1`
-Azure Blob Storage|`azblob://my-container`
+Azure Blob Storage|`azblob://my-container?storage_account=my-account`
 Google Cloud Storage (GCS)|`gs://my-bucket`
 
 With Google Cloud Storage you can target a subdirectory:

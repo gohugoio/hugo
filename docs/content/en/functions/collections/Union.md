@@ -1,7 +1,6 @@
 ---
 title: collections.Union
 description: Returns a slice containing the unique elements from two given slices.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -10,29 +9,28 @@ params:
     signatures: [collections.Union SLICE1 SLICE2]
 ---
 
-## Basic usage
+## Usage
 
-Use the `union` function to combine two slices, removing duplicate elements:
+The `collections.Union` function returns a slice containing the unique elements from two given slices. The returned slice contains the elements of the first slice, followed by the elements of the second slice that do not appear in the first slice. If either argument is `nil`, the function returns the unique elements of the other argument.
 
-```go-html-template
-{{ union (slice 1 2 3) (slice 3 4 5) }} → [1 2 3 4 5]
-{{ union (slice 1 2 3) nil }}           → [1 2 3]
-{{ union nil (slice 1 2 3) }}           → [1 2 3]
-{{ union nil nil }}                     → []
-```
+Use this function with the [`collections.Where`][] function to combine filters with a logical `OR`. To combine filters with a logical `AND`, use the [`collections.Intersect`][] function.
 
-## OR filter in where query
-
-This is also useful as `OR` filters when combined with where:
+## Examples
 
 ```go-html-template
-{{ $pages := where .Site.RegularPages "Type" "not in" (slice "page" "about") }}
-{{ $pages = $pages | union (where .Site.RegularPages "Params.pinned" true) }}
-{{ $pages = $pages | intersect (where .Site.RegularPages "Params.images" "!=" nil) }}
+{{ collections.Union (slice 1 2 3) (slice 3 4 5) }} → [1 2 3 4 5]
+{{ collections.Union (slice 1 2 3) nil }}           → [1 2 3]
+{{ collections.Union nil (slice 1 2 3) }}           → [1 2 3]
+{{ collections.Union nil nil }}                     → []
 ```
 
-The above fetches regular pages not of `page` or `about` type unless they are pinned. And finally, we exclude all pages with no `images` set in Page parameters.
+Returning regular pages that have a content type other than `page` or `about`, or that are pinned, and that have an `images` parameter:
 
-See [intersect][] for `AND`.
+```go-html-template
+{{ $pages := where site.RegularPages "Type" "not in" (slice "page" "about") }}
+{{ $pages = $pages | collections.Union (where site.RegularPages "Params.pinned" true) }}
+{{ $pages = $pages | intersect (where site.RegularPages "Params.images" "!=" nil) }}
+```
 
-[intersect]: /functions/collections/intersect/
+[`collections.Intersect`]: /functions/collections/intersect/
+[`collections.Where`]: /functions/collections/where/

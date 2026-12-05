@@ -1,7 +1,6 @@
 ---
 title: strings.ToUpper
 description: Returns the given string, converting all characters to uppercase.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -10,6 +9,12 @@ params:
     signatures: [strings.ToUpper STRING]
 ---
 
+## Usage
+
+The `strings.ToUpper` function returns the given string, converting all characters to uppercase.
+
+## Examples
+
 ```go-html-template
-{{ upper "BatMan" }} → BATMAN
+{{ strings.ToUpper "BatMan" }} → BATMAN
 ```

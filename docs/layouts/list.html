@@ -13,7 +13,7 @@
 
 <article class="">
 	{{ partial "layouts/docsheader.html" . }}
-	<div class="mt-6 sm:mt-8 grid grid-cols-2 xl:grid-cols-3 gap-4 min-h-40">
+	<div class="mt-6 sm:mt-8 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 min-h-40">
 		{{ range $pages }}
 			{{ if eq . $ }}
 				{{ continue }}
@@ -52,7 +52,7 @@
 						{{ $simpleCobraCommandShort := .RawContent | strings.ReplaceRE `(?s)^##\s.+?\n\n(.+?)\n\n.*` "$1" }}
 						{{ printf "%s." $simpleCobraCommandShort }}
 					{{ else }}
-						{{ (or .Params.description .Summary) | plainify | safeHTML }}
+						{{ (or .Description .Summary) | plainify | safeHTML }}
 					{{ end }}
 				</p>
 				{{ if and hugo.IsDevelopment site.Params.debug.display_page_metadata }}

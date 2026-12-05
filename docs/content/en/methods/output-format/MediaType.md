@@ -1,7 +1,6 @@
 ---
 title: MediaType
 description: Returns the media type of the given output format.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -9,12 +8,12 @@ params:
     signatures: [OUTPUTFORMAT.MediaType]
 ---
 
-{{% include "/_common/methods/output-formats/to-use-this-method.md" %}}
+{{% include "/_common/output-format-method-note.md" %}}
 
 ## Example
 
 ```go-html-template
-{{ with .Site.Home.OutputFormats.Get "rss" }}
+{{ with site.Home.OutputFormats.Get "rss" }}
   {{ with .MediaType }}
     {{ .Type }} → application/rss+xml
     {{ .MainType }} → application
@@ -29,4 +28,4 @@ params:
 
 Use these methods on the `MediaType` object.
 
-{{% include "/_common/methods/media-type/core-methods.md" %}}
+{{% include "/_common/media-type-methods.md" %}}

@@ -1,7 +1,6 @@
 ---
 title: Glossary
-description: Terms commonly used throughout the documentation.
-categories: []
+description: Look up terms used throughout the documentation.
 keywords: []
 build:
   render: always

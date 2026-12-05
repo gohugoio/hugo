@@ -1,7 +1,6 @@
 ---
 title: PrevInSection
 description: Returns the previous regular page in a section, relative to the given page.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -9,4 +8,4 @@ params:
     signatures: [PAGE.PrevInSection]
 ---
 
-{{% include "/_common/methods/page/nextinsection-and-previnsection.md" %}}
+{{% include "/_common/page-nextinsection-previnsection.md" %}}

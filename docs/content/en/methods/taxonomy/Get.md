@@ -1,7 +1,6 @@
 ---
 title: Get
 description: Returns a slice of weighted pages to which the given term has been assigned.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -11,7 +10,7 @@ params:
 
 The `Get` method on a `Taxonomy` object returns a slice of [weighted pages](g) to which the given [term](g) has been assigned.
 
-{{% include "/_common/methods/taxonomy/get-a-taxonomy-object.md" %}}
+{{% include "/_common/taxonomy-get-object.md" %}}
 
 ## Get the weighted pages
 
@@ -46,8 +45,6 @@ To inspect the data structure:
 ```
 
 ## Example
-
-With this template:
 
 ```go-html-template
 {{ $weightedPages := $taxonomyObject.Get "suspense" }}

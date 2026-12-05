@@ -2,59 +2,14 @@
 title: Vimeo shortcode
 linkTitle: Vimeo
 description: Embed a Vimeo video in your content using the vimeo shortcode.
-categories: []
 keywords: []
 ---
 
-> [!NOTE]
-> To override Hugo's embedded `vimeo` shortcode, copy the [source code][] to a file with the same name in the `layouts/_shortcodes` directory.
+## Usage
 
-## Example
+The `vimeo` shortcode embeds the Vimeo video with the given ID. The ID is the last segment of the video's URL. For example, the ID of the video at `https://vimeo.com/19899678` is `19899678`.
 
-To display a Vimeo video with this URL:
-
-```text
-https://vimeo.com/19899678
-```
-
-Include this in your Markdown:
-
-```md
-{{</* vimeo 19899678 */>}}
-```
-
-Hugo renders this to:
-
-{{< vimeo 19899678 >}}
-
-## Arguments
-
-`id`
-: (string) The video `id`. Optional if the `id` is the first and only positional argument.
-
-`allowFullScreen`
-: {{< new-in 0.146.0 />}}
-: (`bool`) Whether the `iframe` element can activate full screen mode. Default is `true`.
-
-`class`
-: (`string`) The `class` attribute of the wrapping `div` element. Adding one or more CSS classes disables inline styling.
-
-`loading`
-: {{< new-in 0.146.0 />}}
-: (`string`) The loading attribute of the `iframe` element, either `eager` or `lazy`. Default is `eager`.
-
-`title`
-: (`string`) The `title` attribute of the `iframe` element.
-
-Here's an example using some of the available arguments:
-
-```md
-{{</* vimeo id=19899678 allowFullScreen=false loading=lazy */>}}
-```
-
-## Privacy
-
-Adjust the relevant privacy settings in your project configuration.
+Adjust the privacy settings for this shortcode in your project configuration. These are the default settings:
 
 {{< code-toggle config=privacy.vimeo />}}
 
@@ -65,9 +20,53 @@ Adjust the relevant privacy settings in your project configuration.
 : (`bool`) Whether to block the Vimeo player from tracking session data and analytics. Default is `false`.
 
 `simple`
-: (`bool`) Whether to enable simple mode. If `true`, the video thumbnail is fetched from Vimeo and overlaid with a play button. Clicking the thumbnail opens the video in a new Vimeo tab. Default is `false`.
+: (`bool`) Whether to enable simple mode. If `true`, Hugo fetches the video thumbnail from Vimeo and overlays it with a play button. Clicking the thumbnail opens the video on Vimeo in a new browser tab. Default is `false`.
 
-The source code for the simple version of the shortcode is available [in this file][].
+> [!TIP]
+> To override Hugo's embedded `vimeo` shortcode, copy the [source code][] to a file with the same name in the `layouts/_shortcodes` directory. To override simple mode, also copy the [simple mode source code][].
 
-[in this file]: <{{% eturl vimeo_simple %}}>
+## Arguments
+
+The `vimeo` shortcode accepts either a single positional argument, the video ID, or named arguments. Do not mix positional and named arguments.
+
+`allowFullScreen`
+: {{< new-in 0.146.0 />}}
+: (`bool`) Whether the `iframe` element can activate full screen mode. Default is `true`.
+
+`class`
+: (`string`) The `class` attribute of the wrapping `div` element. When specified, removes the `style` attributes from the `iframe` element and its wrapping `div` element.
+
+`id`
+: (`string`) The ID of the Vimeo video. Required when using named arguments.
+
+`loading`
+: {{< new-in 0.146.0 />}}
+: (`string`) The `loading` attribute of the `iframe` element, either `eager` or `lazy`.
+
+`title`
+: (`string`) The `title` attribute of the `iframe` element.
+
+## Examples
+
+With a positional argument:
+
+```md {file="content/example.md"}
+{{</* vimeo 19899678 */>}}
+```
+
+Your browser displays this:
+
+{{< vimeo 19899678 >}}
+
+With named arguments:
+
+```md {file="content/example.md"}
+{{</* vimeo id=19899678 loading=lazy title="A Vimeo video" */>}}
+```
+
+Your browser displays this:
+
+{{< vimeo id=19899678 loading=lazy title="A Vimeo video" >}}
+
+[simple mode source code]: <{{% eturl vimeo_simple %}}>
 [source code]: <{{% eturl vimeo %}}>

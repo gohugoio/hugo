@@ -1,7 +1,6 @@
 ---
 title: Quick start
 description: Create your first Hugo project.
-categories: []
 keywords: []
 params:
   minVersion: v0.158.0
@@ -30,8 +29,8 @@ Use these commands to create a new Hugo project.
 
 ### Commands
 
-> [!NOTE]
-> **If you are a Windows user:**
+> [!WARNING]
+> If you are a Windows user:
 >
 > - Do not use the Command Prompt
 > - Do not use Windows PowerShell
@@ -144,8 +143,7 @@ View your project at the URL displayed in your terminal. Keep the development se
 
 When satisfied with your new content, set the front matter `draft` parameter to `false`.
 
-> [!NOTE]
-> Hugo's rendering engine conforms to the CommonMark [specification][] for Markdown. The CommonMark organization provides a useful [live testing tool][] powered by the reference implementation.
+Hugo's rendering engine conforms to the CommonMark [specification][] for Markdown. The CommonMark organization provides a useful [live testing tool][] powered by the reference implementation.
 
 ## Configure the project
 
@@ -170,7 +168,7 @@ Start Hugo's development server to see your changes, remembering to include draf
 hugo server -D
 ```
 
-> [!NOTE]
+> [!TIP]
 > Now that you have the Ananke theme installed, check out their [documentation][] and [demonstration site][] to learn how to configure and customize it.
 
 ## Publish the project
@@ -189,10 +187,6 @@ To learn how to _deploy_ your project, see the [host and deploy][] section.
 
 Hugo's [forum][] is an active community of users and developers who answer questions, share knowledge, and provide examples. A quick search of over 20,000 topics will often answer your question. Please be sure to read about [requesting help][] before asking your first question.
 
-## Other resources
-
-For other resources to help you learn Hugo, including books and video tutorials, see the [external learning resources][] page.
-
 [Ananke]: https://github.com/theNewDynamic/gohugo-theme-ananke
 [Git submodule]: https://git-scm.com/book/en/v2/Git-Tools-Submodules
 [Install Git]: https://git-scm.com/book/en/v2/Getting-Started-Installing-Git
@@ -203,7 +197,6 @@ For other resources to help you learn Hugo, including books and video tutorials,
 [demonstration site]: https://ananke-theme.netlify.app/
 [documentation]: https://ananke-documentation.netlify.app/
 [draft, future, and expired content]: /getting-started/usage/#draft-future-and-expired-content
-[external learning resources]: /getting-started/external-learning-resources/
 [forum]: https://discourse.gohugo.io/
 [front matter]: /content-management/front-matter/
 [host and deploy]: /host-and-deploy/

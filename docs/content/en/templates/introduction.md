@@ -2,23 +2,19 @@
 title: Introduction to templating
 linkTitle: Introduction
 description: An introduction to Hugo's templating syntax.
-categories: []
 keywords: []
 weight: 10
 ---
-
-{{< newtemplatesystem >}}
 
 {{% glossary-term template %}}
 
 Templates use [variables](#variables), [functions][], and [methods][] to transform your content, resources, and data into a published page.
 
-> [!NOTE]
-> Hugo uses Go's [`text/template`][] and [`html/template`][] packages.
->
-> The `text/template` package implements data-driven templates for generating textual output, while the `html/template` package implements data-driven templates for generating HTML output safe against code injection.
->
-> By default, Hugo uses the `html/template` package when rendering HTML files.
+Hugo uses Go's [`text/template`][] and [`html/template`][] packages.
+
+The `text/template` package implements data-driven templates for generating textual output, while the `html/template` package implements data-driven templates for generating HTML output safe against code injection.
+
+By default, Hugo uses the `html/template` package when rendering HTML files.
 
 For example, this HTML template initializes the `$v1` and `$v2` variables, then displays them and their product within an HTML paragraph.
 
@@ -101,16 +97,22 @@ A template action may contain literal values ([boolean](g), [string](g), [intege
 {{ end }}
 ```
 
-In the example above:
+The example above contains these elements:
 
 - `$convertToLower` is a variable
 - `true` is a literal boolean value
 - `if` is the beginning of a control structure
 - `strings.ToLower` is a function that converts all characters to lowercase
-- `Title` is a method on a the `Page` object
+- `Title` is a method on the `Page` object
 - `end` is the end of a control structure
 
-Hugo renders the above to:
+When Hugo executes an action, it either prints a value to the output or prints nothing:
+
+- An action that evaluates to a value prints the value. For example, `{{ "hello" }}` prints `hello`, and `{{ strings.ToLower .Title }}` in the example above prints the page title in lowercase.
+- An action that assigns a variable, such as `{{ $convertToLower := true }}`, prints nothing.
+- An action that begins or ends a control structure, such as `{{ if $convertToLower }}` or `{{ end }}`, prints nothing.
+
+Hugo renders the example above to:
 
 ```html {trim=false}
 
@@ -120,7 +122,7 @@ Hugo renders the above to:
 
 ### Whitespace
 
-Notice the blank lines and indentation in the previous example? Although irrelevant in production when you typically minify the output, you can remove the adjacent whitespace by using template action delimiters with hyphens:
+The rendered output in the previous example contains blank lines and indentation, which come from the whitespace around the template actions. To remove this whitespace, use template action delimiters with hyphens:
 
 ```go-html-template {file="layouts/page.html"}
 {{- $convertToLower := true -}}
@@ -137,6 +139,12 @@ Hugo renders this to:
 
 Whitespace includes spaces, horizontal tabs, carriage returns, and newlines.
 
+Whitespace in HTML output is usually harmless, but it can change the result in these cases:
+
+- Between inline elements such as `a` and `span`, whitespace renders as a visible space.
+- Within a `pre` element, the browser preserves whitespace.
+- In a _shortcode_ template called with [Markdown notation][], Hugo renders the output as Markdown. A line indented by four or more spaces can become a code block, and a blank line ends an HTML block.
+
 ### Quote characters
 
 Hugo templates use different quote characters to define how text and characters are processed.
@@ -144,19 +152,19 @@ Hugo templates use different quote characters to define how text and characters 
 Use double quotes for [interpreted string literals](g). These interpret backslashes as special instructions:
 
 ```go-html-template
-{{ print "Hello world\u0021" }} → Hello world!
+{{ "Hello world\u0021" }} → Hello world!
 ```
 
 Use backticks for [raw string literals](g). These ignore backslashes and treat every character literally:
 
 ```go-html-template
-{{ print `Hello world\u0021` }} → Hello world\u0021
+{{ `Hello world\u0021` }} → Hello world\u0021
 ```
 
 Use single quotes for [rune literals](g). Unlike strings, these represent a single character as its numerical Unicode value:
 
 ```go-html-template
-{{ print '!' }} → 33
+{{ '!' }} → 33
 ```
 
 In practical terms, you will rarely, if ever, use rune literals in your template code. They are most commonly used in low-level programming; in a Hugo template, you will almost always want a string instead.
@@ -226,7 +234,7 @@ Other than using the `nil` keyword in comparisons, you may not use it as an argu
   <p>42 is greater than nil</p>
 {{ end }}
 
-{{ $pages := where .Site.RegularPages "Params.color" "ne" nil }}
+{{ $pages := where site.RegularPages "Params.color" "ne" nil }}
 ```
 
 These, on the other hand, are invalid:
@@ -241,7 +249,7 @@ The actions above throw an error.
 
 ## Variables
 
-A variable is a user-defined [identifier](g) prepended with a dollar sign (`$`), representing a value of any data type, initialized or assigned within a template action. For example, `$foo` and `$bar` are variables.
+A variable is a user-defined [identifier](g) prepended with a dollar sign (`$`), representing a value of any [data type][], initialized or assigned within a template action. For example, `$foo` and `$bar` are variables.
 
 Variables may contain [scalars](g), [slices](g), [maps](g), or [objects](g).
 
@@ -267,8 +275,7 @@ With variables that represent a slice or map, use the [`index`][] function to re
 {{ index $map "c" }} → baz
 ```
 
-> [!NOTE]
-> Slices and arrays are zero-based; element 0 is the first element.
+Slices and arrays are zero-based; element 0 is the first element.
 
 With variables that represent a map or object, [chain](g) identifiers to return the desired value or to access the desired method.
 
@@ -276,11 +283,11 @@ With variables that represent a map or object, [chain](g) identifiers to return 
 {{ $map := dict "a" "foo" "b" "bar" "c" "baz" }}
 {{ $map.c }} → baz
 
-{{ $homePage := .Site.Home }}
+{{ $homePage := site.Home }}
 {{ $homePage.Title }} → My Homepage
 ```
 
-> [!NOTE]
+> [!TIP]
 > As seen above, object and method names are capitalized. Although not required, to avoid confusion we recommend beginning variable and map key names with a lowercase letter or underscore.
 
 ## Functions
@@ -318,25 +325,28 @@ The most commonly accessed objects are the [`Page`][] and [`Site`][] objects. Th
 
 Object|Method|Description
 :--|:--|:--
-`Page`|[`Date`](methods/page/date/)|Returns the date of the given page.
-`Page`|[`Params`](methods/page/params/)|Returns a map of custom parameters as defined in the front matter of the given page.
-`Page`|[`Title`](methods/page/title/)|Returns the title of the given page.
-`Site`|[`Data`](methods/site/data/)|Returns a data structure composed from the files in the `data` directory.
-`Site`|[`Params`](methods/site/params/)|Returns a map of custom parameters as defined in your project configuration.
-`Site`|[`Title`](methods/site/title/)|Returns the title as defined in the your project configuration.
+`Page`|[`Date`][]|Returns the date of the given page.
+`Page`|[`Params`][params_page]|Returns a map of custom parameters as defined in the front matter of the given page.
+`Page`|[`Title`][]|Returns the title of the given page.
+`Site`|[`Params`][params_site]|Returns a map of custom parameters as defined in your project configuration.
+`Site`|[`Title`][title_site]|Returns the title as defined in your project configuration.
 
 Chain the method to its object with a dot (`.`) as shown below, remembering that the leading dot represents the [current context](#current-context).
 
 ```go-html-template {file="layouts/page.html"}
-{{ .Site.Title }} → My Site Title
 {{ .Page.Title }} → My Page Title
 ```
 
 The context passed into most templates is a `Page` object, so this is equivalent to the previous example:
 
 ```go-html-template {file="layouts/page.html"}
-{{ .Site.Title }} → My Site Title
 {{ .Title }} → My Page Title
+```
+
+To access the `Site` object from any context, use the global [`site`][site_function] function, then chain the method to the returned object:
+
+```go-html-template {file="layouts/page.html"}
+{{ site.Title }} → My Site Title
 ```
 
 Some methods take an argument. Separate the argument from the method with a space. For example:
@@ -348,7 +358,7 @@ Some methods take an argument. Separate the argument from the method with a spac
 
 ## Comments
 
-> [!NOTE]
+> [!WARNING]
 > Do not attempt to use HTML comment delimiters to comment out template code.
 >
 > Hugo strips HTML comments when rendering a page, but first evaluates any template code within the HTML comment delimiters. Depending on the template code within the HTML comment delimiters, this could cause unexpected results or fail the build.
@@ -375,16 +385,16 @@ adjacent whitespace removed.
 
 You may not nest one comment inside of another.
 
-To render an HTML comment, pass a string through the [`safe.HTML`][] function. For example:
+To print an HTML comment, pass a string through the [`safe.HTML`][] function. For example:
 
 ```go-html-template
 {{ "<!-- I am an HTML comment. -->" | safeHTML }}
-{{ printf "<!-- This is the %s site. -->" .Site.Title | safeHTML }}
+{{ printf "<!-- This is the %s site. -->" site.Title | safeHTML }}
 ```
 
 ## Include
 
-Use the [`template`][] function to include one or more of Hugo's [embedded templates][]:
+Use the [`partial`][] function to include one or more of Hugo's [embedded templates][]:
 
 ```go-html-template
 {{ partial "google_analytics.html" . }}
@@ -403,12 +413,11 @@ Use the [`partial`][] or [`partialCached`][] function to include one or more [pa
 
 Create your _partial_ templates in the `layouts/_partials` directory.
 
-> [!NOTE]
-> In the examples above, note that we are passing the current context (the dot) to each of the templates.
+In the examples above, note that we are passing the current context (the dot) to each of the templates.
 
 ## Examples
 
-This limited set of contrived examples demonstrates some of concepts described above. Please see the [functions][], [methods][], and [templates][] documentation for specific examples.
+This limited set of contrived examples demonstrates some of the concepts described above.
 
 ### Conditional blocks
 
@@ -521,11 +530,11 @@ baseURL = 'https://example.org/'
 Access the custom site parameters by chaining the identifiers:
 
 ```go-html-template
-{{ .Site.Params.subtitle }} → The Best Widgets on Earth
-{{ .Site.Params.author.name }} → John Smith
+{{ site.Params.subtitle }} → The Best Widgets on Earth
+{{ site.Params.author.name }} → John Smith
 
-{{ $layout := .Site.Params.layouts.rfc_1123 }}
-{{ .Site.Lastmod.Format $layout }} → Tue, 17 Oct 2023 13:21:02 PDT
+{{ $layout := site.Params.layouts.rfc_1123 }}
+{{ site.Lastmod.Format $layout }} → Tue, 17 Oct 2023 13:21:02 PDT
 ```
 
 ### Access page parameters
@@ -545,7 +554,7 @@ key-with-hyphens = 'must use index function'
   name = 'John Smith'
 {{< /code-toggle >}}
 
-The `title` and `date` fields are standard [front matter fields][], while the other fields are user-defined.
+The `title` and `date` fields are reserved [front matter fields][], while the fields under the `params` key are custom fields.
 
 Access the custom fields by [chaining](g) the [identifiers](g) when needed:
 
@@ -561,6 +570,7 @@ In the template example above, each of the keys is a valid identifier. For examp
 {{ index .Params "key-with-hyphens" }} → must use index function
 ```
 
+[`Date`]: /methods/page/date/
 [`Page`]: /methods/page/
 [`Site`]: /methods/site/
 [`Title`]: /methods/page/title/
@@ -578,9 +588,10 @@ In the template example above, each of the keys is a valid identifier. For examp
 [`strings.Replace`]: /functions/strings/replace/
 [`strings.ToLower`]: /functions/strings/tolower/
 [`strings.ToUpper`]: /functions/strings/toupper/
-[`template`]: /functions/go-template/template/
 [`text/template`]: https://pkg.go.dev/text/template
 [`with`]: /functions/go-template/with/
+[Markdown notation]: /content-management/shortcodes/#notation
+[data type]: /quick-reference/data-types/
 [embedded templates]: /templates/embedded/
 [front matter fields]: /content-management/front-matter/#fields
 [front matter]: /content-management/front-matter/
@@ -590,4 +601,5 @@ In the template example above, each of the keys is a valid identifier. For examp
 [params_page]: /methods/page/params/
 [params_site]: /methods/site/params/
 [partial templates]: /templates/types/#partial
-[templates]: /templates/
+[site_function]: /functions/global/site/
+[title_site]: /methods/site/title/

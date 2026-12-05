@@ -1,7 +1,6 @@
 ---
 title: ByWeight
 description: Returns the given menu with its entries sorted by weight, then by name, then by identifier.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -37,7 +36,7 @@ To sort the entries by `weight`, then by `name`, then by `identifier`:
 
 ```go-html-template
 <ul>
-  {{ range .Site.Menus.main.ByWeight }}
+  {{ range site.Menus.main.ByWeight }}
     <li><a href="{{ .URL }}">{{ .Name }}</a></li>
   {{ end }}
 </ul>
@@ -53,14 +52,13 @@ Hugo renders this to:
 </ul>
 ```
 
-> [!NOTE]
-> In the menu definition above, note that the `identifier` property is only required when two or more menu entries have the same name, or when localizing the name using translation tables.
+In the menu definition above, note that the `identifier` property is only required when two or more menu entries have the same name, or when localizing the name using translation tables.
 
 You can also sort menu entries using the [`sort`][] function. For example, to sort by `weight` in descending order:
 
 ```go-html-template
 <ul>
-  {{ range sort .Site.Menus.main "Weight" "desc" }}
+  {{ range sort site.Menus.main "Weight" "desc" }}
     <li><a href="{{ .URL }}">{{ .Name }}</a></li>
   {{ end }}
 </ul>

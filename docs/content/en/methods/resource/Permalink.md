@@ -1,7 +1,6 @@
 ---
 title: Permalink
 description: Returns the permalink of the given resource, publishing it in the process.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -9,7 +8,7 @@ params:
     signatures: [RESOURCE.Permalink]
 ---
 
-{{% include "/_common/methods/resource/global-page-remote-resources.md" %}}
+{{% include "/_common/resource-types-note.md" %}}
 
 The `Permalink` method on a `Resource` object writes the resource to the `public` directory and returns its [permalink](g).
 

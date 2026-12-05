@@ -1,7 +1,6 @@
 ---
 title: openapi3.Unmarshal
 description: Returns an OpenAPI 3 Description unmarshaled from the given resource.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -10,29 +9,42 @@ params:
     signatures: ['openapi3.Unmarshal RESOURCE [OPTIONS]']
 ---
 
+{{% include "/_common/resource-types-note.md" %}}
+
 ## Usage
 
-The resource passed to the `openapi3.Unmarshal` function must be an [OpenAPI Document][], typically in JSON or YAML format. This resource can be a [global resource](g) or a [remote resource](g).
+The `openapi3.Unmarshal` function returns an [OpenAPI Description][] unmarshaled from the given `RESOURCE`. The resource must contain an [OpenAPI Document][], typically in JSON or YAML format.
 
-This function automatically resolves and includes all external references, both local and remote, and returns a complete [OpenAPI Description][] that fully describes the surface of an API and its semantics.
+The function resolves all external references, both local and remote, and includes their content in the returned value. For a global resource, the function resolves a local reference path that begins with a slash (`/`) relative to the `assets` directory, and all other local reference paths relative to the directory of the global resource. For a page resource or a remote resource, the function resolves all local reference paths relative to the `assets` directory. To resolve remote references, the function calls the [`resources.GetRemote`][] function, passing the [`getremote`](#getremote) option if provided.
+
+The function creates the returned value with the [`getkin/kin-openapi`][] package. Many fields of the returned value are structs or pointers instead of maps, so you must use accessors or other methods to index them or to range over them. For example, the `Paths` field is a pointer, so use its `Map` method to range over the API paths.
+
+Hugo caches the result in memory, reducing the cost of calling the function more than once with the same resource and options during a build.
+
+## Options
 
 The `openapi3.Unmarshal` function accepts an options map.
 
 `getremote`
 : {{< new-in 0.153.0 />}}
-: (`map`) This is a map of the options for the [`resources.GetRemote`][] function, useful when an OpenAPI Document includes remote external references.
+: (`map`) The options to pass to the `resources.GetRemote` function when retrieving remote external references. Set this option when the remote server requires the same request options as the initial request, such as an `Authorization` header.
 
 ## Examples
 
-The following examples demonstrate how to unmarshal remote and global resources, and how to inspect the result.
-
-### Remote resource
-
-To work with a remote resource:
+Unmarshaling a global resource:
 
 ```go-html-template {copy=true}
 {{ $api := "" }}
-{{ $url := "https://petstore.swagger.io/v2/swagger.json" }}
+{{ with resources.Get "api/petstore.json" }}
+  {{ $api = openapi3.Unmarshal . }}
+{{ end }}
+```
+
+Unmarshaling a remote resource, passing the same request options to resolve remote external references:
+
+```go-html-template {copy=true}
+{{ $api := "" }}
+{{ $url := "https://example.org/api/petstore.json" }}
 {{ $opts := dict
   "headers" (dict "Authorization" "Bearer abcd")
 }}
@@ -47,41 +59,13 @@ To work with a remote resource:
 {{ end }}
 ```
 
-In the example above, the same HTTP Authorization header is used for both the initial remote request made by the `resources.GetRemote` function and for subsequent requests by the `openapi.Unmarshal` function as it retrieves remote external references.
-
-### Global resource
-
-To work with a global resource:
-
-```go-html-template {copy=true}
-{{ $api := "" }}
-{{ $opts := dict
-  "method" "post"
-  "key" now.UnixNano
-}}
-{{ with resources.Get "api/petstore.json" }}
-  {{ $api = openapi3.Unmarshal . (dict "getremote" $opts) }}
-{{ end }}
-```
-
-For global resources, local external reference paths starting with `/` are resolved relative to the `assets` directory. All other local paths are resolved relative to the entry point. In the example above, local paths are resolved relative to `assets/api/petstore.json`.
-
-### Inspection
-
-> [!NOTE]
-> The unmarshaled data structure is created with [`kin-openapi`][]. Many fields are structs or pointers (not maps), and therefore require accessors or other methods for indexing and iteration.
->
-> For example, `Paths` is a pointer rather than a map; to iterate over the API paths, you must use the `.Paths.Map` accessor as shown in the example below.
->
-> See the [`kin-openapi` godoc for OpenAPI 3][] for full type definitions.
-
-To inspect the unmarshaled data structure:
+Inspecting the data structure:
 
 ```go-html-template {copy=true}
 <pre>{{ debug.Dump $api }}</pre>
 ```
 
-To list the GET and POST operations for each of the API paths:
+Listing the GET and POST operations for each API path:
 
 ```go-html-template {copy=true}
 {{ range $path, $details := $api.Paths.Map }}
@@ -99,7 +83,7 @@ To list the GET and POST operations for each of the API paths:
 {{ end }}
 ```
 
-Hugo renders this to:
+The rendered output:
 
 ```html
 <p>/pets</p>
@@ -118,6 +102,5 @@ Hugo renders this to:
 
 [OpenAPI Description]: https://swagger.io/specification/#openapi-description
 [OpenAPI Document]: https://swagger.io/specification/#openapi-document
-[`kin-openapi` godoc for OpenAPI 3]: https://pkg.go.dev/github.com/getkin/kin-openapi/openapi3
-[`kin-openapi`]: https://github.com/getkin/kin-openapi
-[`resources.GetRemote`]: /functions/resources/getremote/#options
+[`getkin/kin-openapi`]: https://pkg.go.dev/github.com/getkin/kin-openapi/openapi3
+[`resources.GetRemote`]: /functions/resources/getremote/

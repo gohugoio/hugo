@@ -2,12 +2,10 @@
 title: Configure menus
 linkTitle: Menus
 description: Centrally define menu entries for one or more menus.
-categories: []
 keywords: []
 ---
 
-> [!NOTE]
-> To understand Hugo's menu system, please refer to the [menus][] page.
+To understand Hugo's menu system, see the [menus][] page.
 
 There are three ways to define menu entries:
 
@@ -41,7 +39,7 @@ weight = 30
 This creates a menu structure that you can access with [`Menus`][] method on a `Site` object:
 
 ```go-html-template
-{{ range .Site.Menus.main }}
+{{ range site.Menus.main }}
   ...
 {{ end }}
 ```
@@ -65,7 +63,7 @@ weight = 20
 Access this menu structure in the same way:
 
 ```go-html-template
-{{ range .Site.Menus.footer }}
+{{ range site.Menus.footer }}
   ...
 {{ end }}
 ```
@@ -79,7 +77,7 @@ These are the available menu entry properties:
 {{% include "/_common/menu-entry-properties.md" %}}
 
 `pageRef`
-: (`string`) The [logical path](g) of the target page. For example:
+: (`string`) The [logical path](g) of the target page. The [path resolution][] rules for the `Site.GetPage` method apply. For example:
 
   page kind|pageRef
   :--|:--
@@ -135,3 +133,4 @@ rel = 'external'
 [front matter]: /content-management/menus/#define-in-front-matter
 [menu templates]: /templates/menu/
 [menus]: /content-management/menus/
+[path resolution]: /content-management/organization/#path-resolution

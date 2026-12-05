@@ -1,7 +1,6 @@
 ---
 title: Syntax highlighting
 description: Add syntax highlighting to code examples.
-categories: []
 keywords: [highlight]
 ---
 
@@ -62,7 +61,7 @@ func main() {
 
 ## Options
 
-{{% include "_common/syntax-highlighting-options.md" %}}
+{{% include "/_common/syntax-highlighting-options.md" %}}
 
 ## Escaping
 

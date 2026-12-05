@@ -1,7 +1,6 @@
 ---
 title: Name
 description: Returns the identifier of the given output format.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -9,10 +8,10 @@ params:
     signatures: [OUTPUTFORMAT.Name]
 ---
 
-{{% include "/_common/methods/output-formats/to-use-this-method.md" %}}
+{{% include "/_common/output-format-method-note.md" %}}
 
 ```go-html-template
-{{ with .Site.Home.OutputFormats.Get "rss" }}
+{{ with site.Home.OutputFormats.Get "rss" }}
   {{ .Name }} → rss
 {{ end }}
 ```

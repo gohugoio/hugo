@@ -1,7 +1,6 @@
 ---
 title: RenderShortcodes
 description: Returns the content of the given page with all shortcodes rendered, preserving the surrounding markup.
-categories: []
 keywords: []
 params:
   functions_and_methods:
@@ -21,7 +20,7 @@ For example:
     {{ errorf "The %q shortcode was unable to find %q. See %s" $.Name . $.Position }}
   {{ end }}
 {{ else }}
-  {{ errorf "The %q shortcode requires a positional parameter indicating the logical path of the file to include. See %s" .Name .Position }}
+  {{ errorf "The %q shortcode requires a positional parameter indicating the logical path of the page to include. See %s" .Name .Position }}
 {{ end }}
 ```
 
@@ -34,6 +33,8 @@ Then call the shortcode in your Markdown:
 ```
 
 Each of the included Markdown files can contain calls to other shortcodes.
+
+To render the shortcodes in a named scope, call [`Markup.RenderShortcodes`][] on a `Page` object.
 
 ## Shortcode notation
 
@@ -85,3 +86,5 @@ WARN .RenderShortcodes detected inside HTML block in "/content/mypost.md"; this 
 ```
 
 The above warning can be turned off is this is what you really want.
+
+[`Markup.RenderShortcodes`]: /methods/page/markup/#rendershortcodes
