@@ -39,6 +39,7 @@ func TestOrderedIntSet(t *testing.T) {
 	c.Assert(m.Next(7), qt.Equals, 7)
 	c.Assert(m.Next(8), qt.Equals, -1)
 	c.Assert(m.String(), qt.Equals, "[2 1 3 7 4]")
+	c.Assert(m.KeysSorted(), qt.DeepEquals, []int{1, 2, 3, 4, 7})
 
 	var nilset *OrderedIntSet
 	c.Assert(nilset.Len(), qt.Equals, 0)
