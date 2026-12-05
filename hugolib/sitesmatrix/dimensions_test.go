@@ -87,3 +87,32 @@ func BenchmarkCompare(b *testing.B) {
 		}
 	})
 }
+
+func BenchmarkCompareDistance(b *testing.B) {
+	b.Run("Equal", func(b *testing.B) {
+		v1 := Vector{1, 2, 3}
+		v2 := Vector{1, 2, 3}
+		v3 := Vector{1, 2, 3}
+		for b.Loop() {
+			v1.CompareDistance(v2, v3)
+		}
+	})
+
+	b.Run("First different", func(b *testing.B) {
+		v1 := Vector{1, 2, 3}
+		v2 := Vector{2, 2, 3}
+		v3 := Vector{1, 2, 3}
+		for b.Loop() {
+			v1.CompareDistance(v2, v3)
+		}
+	})
+
+	b.Run("Last different", func(b *testing.B) {
+		v1 := Vector{1, 2, 3}
+		v2 := Vector{1, 2, 3}
+		v3 := Vector{1, 2, 4}
+		for b.Loop() {
+			v1.CompareDistance(v2, v3)
+		}
+	})
+}
