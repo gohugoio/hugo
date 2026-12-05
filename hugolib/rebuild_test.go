@@ -2525,3 +2525,29 @@ Page: {{ .Title }}|
 	b.EditFileReplaceAll("content/docs/_index.md", `title: "Docs"`, `title: "Docs Edited"`).Build()
 	b.AssertFileContent("public/docs/index.html", "List: Docs Edited|")
 }
+
+// See issue 15713.
+func TestRebuildAfterFailedBuildOfAddedPage(t *testing.T) {
+	files := `
+-- hugo.toml --
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "robotsTXT", "404"]
+disableLiveReload = true
+-- content/p1.md --
+---
+title: "P1"
+---
+-- layouts/all.html --
+{{ .Title }}|
+`
+	b := TestRunning(t, files)
+
+	_, err := b.AddFiles("content/p3.md", "---\ntitle: \"P3\n---\n").BuildE()
+	b.Assert(err, qt.IsNotNil)
+
+	_, err = b.EditFileReplaceAll("content/p1.md", `"P1"`, `"P1 Edited"`).BuildE()
+	b.Assert(err, qt.ErrorMatches, `(?s).*p3.md.*`)
+
+	b.EditFileReplaceAll("content/p3.md", `"P3`, `"P3"`).Build()
+	b.AssertFileContent("public/p1/index.html", "P1 Edited|")
+	b.AssertFileContent("public/p3/index.html", "P3|")
+}
