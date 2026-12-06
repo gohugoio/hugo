@@ -40,12 +40,13 @@ import (
 )
 
 type siteSearchState struct {
-	mu          sync.Mutex
-	store       *search.Store
-	clientOnce  sync.Once
-	clientRes   resource.Resource
-	clientErr   error
-	initialized bool
+	mu               sync.Mutex
+	store            *search.Store
+	clientOnce       sync.Once
+	clientRes        resource.Resource
+	clientErr        error
+	initialized      bool
+	lastIndexedCount int // Number of pages indexed in the most recent indexSearch call (used in tests).
 }
 
 // searchDimensionPrefixes computes the publish file path prefix and URL link
@@ -146,7 +147,7 @@ func (s *Site) indexSearch(ctx *siteRenderContext) error {
 		st.store = search.NewStore(cfg, s.Lang())
 	}
 	store := st.store
-	incremental := st.initialized && ctx.cfg.PartialReRender
+	incremental := st.initialized && s.h.BuildState.IsRebuild()
 	st.mu.Unlock()
 
 	env := s.Conf.Environment()
@@ -170,7 +171,7 @@ func (s *Site) indexSearch(ctx *siteRenderContext) error {
 				return radix.WalkContinue, nil
 			}
 			activeKeys[p.Path()] = struct{}{}
-			if !incremental || ctx.cfg.shouldRender(ctx.infol, p) || !store.HasPage(p.Path()) {
+			if !incremental || !p.pageOutput.searchIndexed || store.NeedsUpdate(p.Path(), p.RelPermalink(), buildPageCrumbs(p)) {
 				pagesToIndex = append(pagesToIndex, p)
 			}
 			return radix.WalkContinue, nil
@@ -179,6 +180,21 @@ func (s *Site) indexSearch(ctx *siteRenderContext) error {
 
 	if err := w.Walk(context.Background()); err != nil {
 		return err
+	}
+
+	var removed []string
+	if incremental {
+		for _, k := range store.Keys() {
+			if _, ok := activeKeys[k]; !ok {
+				removed = append(removed, k)
+			}
+		}
+		if len(pagesToIndex) == 0 && len(removed) == 0 {
+			st.mu.Lock()
+			st.lastIndexedCount = 0
+			st.mu.Unlock()
+			return nil
+		}
 	}
 
 	// Fan out extraction + tokenization across worker goroutines.
@@ -213,15 +229,17 @@ func (s *Site) indexSearch(ctx *siteRenderContext) error {
 		if err := g.Wait(); err != nil {
 			return err
 		}
+
+		for _, p := range pagesToIndex {
+			p.pageOutput.searchIndexed = true
+		}
 	}
 
+	st.mu.Lock()
+	st.lastIndexedCount = len(pagesToIndex)
+	st.mu.Unlock()
+
 	if incremental {
-		var removed []string
-		for _, k := range store.Keys() {
-			if _, ok := activeKeys[k]; !ok {
-				removed = append(removed, k)
-			}
-		}
 		store.UpsertPages(indexed, removed)
 	} else {
 		store.ReplaceAll(indexed)

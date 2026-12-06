@@ -332,6 +332,17 @@ func (s *Store) HasPage(key string) bool {
 	return ok
 }
 
+// NeedsUpdate reports whether key is absent from the store or its URL/crumbs changed.
+func (s *Store) NeedsUpdate(key, url string, crumbs []string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, ok := s.pages[key]
+	if !ok {
+		return true
+	}
+	return p.URL != url || !slices.Equal(p.Crumbs, crumbs)
+}
+
 func (s *Store) Keys() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -348,7 +359,7 @@ func (s *Store) ReplaceAll(pages []*IndexedPage) {
 	defer s.mu.Unlock()
 	m := make(map[string]*IndexedPage, len(pages))
 	for _, p := range pages {
-		if p != nil && len(p.Records) > 0 {
+		if p != nil {
 			m[p.Key] = p
 		}
 	}
@@ -363,12 +374,7 @@ func (s *Store) UpsertPages(updated []*IndexedPage, removedKeys []string) {
 		delete(s.pages, k)
 	}
 	for _, p := range updated {
-		if p == nil {
-			continue
-		}
-		if len(p.Records) == 0 {
-			delete(s.pages, p.Key)
-		} else {
+		if p != nil {
 			s.pages[p.Key] = p
 		}
 	}
@@ -381,7 +387,9 @@ func (s *Store) BuildOutput(hashFiles bool) (IndexOutput, error) {
 	s.mu.Lock()
 	ordered := make([]*IndexedPage, 0, len(s.pages))
 	for _, p := range s.pages {
-		ordered = append(ordered, p)
+		if len(p.Records) > 0 {
+			ordered = append(ordered, p)
+		}
 	}
 	s.mu.Unlock()
 

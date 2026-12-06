@@ -44,16 +44,37 @@ var defaultFields = map[string]float64{
 
 // Config configures native search index generation.
 type Config struct {
-	Enable       bool
+	// Enable native search index generation and Site.SearchClient.
+	Enable bool
+
+	// Canonical output format to index (default "html").
 	OutputFormat string
-	Path         string
-	Positions    bool
-	Fragments    bool
-	Facets       []string
-	Fields       map[string]float64
-	Match        []page.PageMatcher
-	Exclude      []page.PageMatcher
-	ChunkSize    int
+
+	// Directory path under each site's dimension root where index files are published (default "_search").
+	Path string
+
+	// Store word positions in postings to support exact phrase search and proximity ranking (default true).
+	Positions bool
+
+	// Split rendered HTML content into sub-page records on anchored headings (<h1..h6 id>) and <dt id> (default false).
+	Fragments bool
+
+	// Taxonomy or page param names to expose as filterable facets.
+	Facets []string
+
+	// Map of page field names (title, linktitle, summary, description, keywords, content, headings, or custom params)
+	// to ranking weights. Fields with weight <= 0 are omitted.
+	Fields map[string]float64
+
+	// Page matchers selecting which pages to include. If empty, defaults to page, section, and home kinds.
+	Includes []page.PageMatcher
+
+	// Page matchers excluding matching pages from the index.
+	Excludes []page.PageMatcher
+
+	// Target raw JSON size in bytes per inverted-index chunk (default 80 KiB).
+	// Smaller sites whose full index fits within ChunkSize are inlined into meta.json.
+	ChunkSize int
 }
 
 // DefaultConfig returns the default search configuration (disabled).
@@ -71,8 +92,8 @@ func DefaultConfig() Config {
 func (c Config) Clone() Config {
 	c.Facets = slices.Clone(c.Facets)
 	c.Fields = maps.Clone(c.Fields)
-	c.Match = slices.Clone(c.Match)
-	c.Exclude = slices.Clone(c.Exclude)
+	c.Includes = slices.Clone(c.Includes)
+	c.Excludes = slices.Clone(c.Excludes)
 	return c
 }
 
@@ -88,11 +109,11 @@ func DecodeConfig(in any) (Config, error) {
 		return cfg, nil
 	}
 
-	rawMatch, hasMatch := m["match"]
-	rawExclude, hasExclude := m["exclude"]
+	rawIncludes, hasIncludes := m["includes"]
+	rawExcludes, hasExcludes := m["excludes"]
 	rawFields, hasFields := m["fields"]
-	delete(m, "match")
-	delete(m, "exclude")
+	delete(m, "includes")
+	delete(m, "excludes")
 	delete(m, "fields")
 
 	if err := mapstructure.WeakDecode(m, &cfg); err != nil {
@@ -113,19 +134,19 @@ func DecodeConfig(in any) (Config, error) {
 		}
 	}
 
-	if hasMatch {
-		ms, err := decodeMatchers(rawMatch)
+	if hasIncludes {
+		ms, err := decodeMatchers(rawIncludes)
 		if err != nil {
-			return cfg, fmt.Errorf("search.match: %w", err)
+			return cfg, fmt.Errorf("search.includes: %w", err)
 		}
-		cfg.Match = ms
+		cfg.Includes = ms
 	}
-	if hasExclude {
-		ms, err := decodeMatchers(rawExclude)
+	if hasExcludes {
+		ms, err := decodeMatchers(rawExcludes)
 		if err != nil {
-			return cfg, fmt.Errorf("search.exclude: %w", err)
+			return cfg, fmt.Errorf("search.excludes: %w", err)
 		}
-		cfg.Exclude = ms
+		cfg.Excludes = ms
 	}
 
 	cfg.OutputFormat = strings.ToLower(strings.TrimSpace(cfg.OutputFormat))
@@ -171,14 +192,14 @@ func decodeMatchers(in any) ([]page.PageMatcher, error) {
 
 // InitConfig compiles PageMatcher globs and sites matrices.
 func (c *Config) InitConfig(_ loggers.Logger, _ sitesmatrix.VectorStore, configuredDimensions *sitesmatrix.ConfiguredDimensions) error {
-	for i := range c.Match {
-		if err := c.Match[i].Compile(nil, configuredDimensions); err != nil {
-			return fmt.Errorf("failed to compile search.match[%d]: %w", i, err)
+	for i := range c.Includes {
+		if err := c.Includes[i].Compile(nil, configuredDimensions); err != nil {
+			return fmt.Errorf("failed to compile search.includes[%d]: %w", i, err)
 		}
 	}
-	for i := range c.Exclude {
-		if err := c.Exclude[i].Compile(nil, configuredDimensions); err != nil {
-			return fmt.Errorf("failed to compile search.exclude[%d]: %w", i, err)
+	for i := range c.Excludes {
+		if err := c.Excludes[i].Compile(nil, configuredDimensions); err != nil {
+			return fmt.Errorf("failed to compile search.excludes[%d]: %w", i, err)
 		}
 	}
 	return nil
@@ -186,7 +207,7 @@ func (c *Config) InitConfig(_ loggers.Logger, _ sitesmatrix.VectorStore, configu
 
 // MatchesPage reports whether a page should be included in the search index.
 func (c Config) MatchesPage(kind, path, env string, siteVector sitesmatrix.Vector) bool {
-	if len(c.Match) == 0 {
+	if len(c.Includes) == 0 {
 		switch kind {
 		case kinds.KindPage, kinds.KindSection, kinds.KindHome:
 		default:
@@ -194,7 +215,7 @@ func (c Config) MatchesPage(kind, path, env string, siteVector sitesmatrix.Vecto
 		}
 	} else {
 		matched := false
-		for _, m := range c.Match {
+		for _, m := range c.Includes {
 			if m.Match(kind, path, env, siteVector) {
 				matched = true
 				break
@@ -205,7 +226,7 @@ func (c Config) MatchesPage(kind, path, env string, siteVector sitesmatrix.Vecto
 		}
 	}
 
-	for _, m := range c.Exclude {
+	for _, m := range c.Excludes {
 		if m.Match(kind, path, env, siteVector) {
 			return false
 		}

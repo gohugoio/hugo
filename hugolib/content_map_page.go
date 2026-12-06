@@ -1084,8 +1084,11 @@ func (h *HugoSites) resolveAndResetDependententPageOutputs(ctx context.Context, 
 	)
 
 	resetPo := func(po *pageOutput, rebuildContent bool, r identity.FinderResult) {
-		if rebuildContent && po.pco != nil {
-			po.pco.Reset() // Will invalidate content cache.
+		if rebuildContent {
+			if po.pco != nil {
+				po.pco.Reset() // Will invalidate content cache.
+			}
+			po.searchIndexed = false
 		}
 
 		po.renderState = 0

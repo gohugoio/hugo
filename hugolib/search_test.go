@@ -105,7 +105,7 @@ unsafe = true
 enable = true
 fragments = true
 facets = ["tags"]
-[[search.exclude]]
+[[search.excludes]]
 path = "/secret/**"
 -- content/methods/_index.md --
 ---
@@ -298,6 +298,11 @@ Original zebra word.
 title: "Beta"
 ---
 Second page flamingo.
+-- content/p3.md --
+---
+title: "Gamma"
+---
+Third page penguin.
 -- layouts/home.html --
 {{ with site.SearchClient }}{{ $c := . | fingerprint }}CLIENT:{{ $c.RelPermalink }}{{ end }}
 -- layouts/page.html --
@@ -308,22 +313,31 @@ Second page flamingo.
 	b := TestRunning(t, files)
 
 	clientBefore := b.FileContent("public/index.html")
-	b.AssertFileContent("public/_search/meta.json", "zebra", "flamingo")
+	b.AssertFileContent("public/_search/meta.json", "zebra", "flamingo", "penguin")
+	b.Assert(b.H.Sites[0].searchState.lastIndexedCount, qt.Equals, 4) // home + p1 + p2 + p3
 
-	// Edit p1 and verify search index updates while client.js fingerprint is unchanged.
+	// Edit p1 and verify only p1 is incrementally re-indexed while client.js fingerprint is unchanged.
 	b.EditFileReplaceAll("content/p1.md", "zebra", "giraffe").Build()
 
+	b.Assert(b.H.Sites[0].searchState.lastIndexedCount, qt.Equals, 1)
 	b.Assert(b.FileContent("public/index.html"), qt.Equals, clientBefore)
 	metaAfterEdit := b.FileContent("public/_search/meta.json")
 	b.Assert(metaAfterEdit, qt.Contains, "giraff")
 	b.Assert(metaAfterEdit, qt.Not(qt.Contains), "zebra")
 	b.Assert(metaAfterEdit, qt.Contains, "flamingo")
+	b.Assert(metaAfterEdit, qt.Contains, "penguin")
 
-	// Remove p2 and verify it disappears from meta.json.
+	// Layout-only edit should skip re-indexing completely.
+	b.EditFileReplaceAll("layouts/page.html", "{{ .Content }}", "<main>{{ .Content }}</main>").Build()
+	b.Assert(b.H.Sites[0].searchState.lastIndexedCount, qt.Equals, 0)
+
+	// Remove p2 and verify it disappears from meta.json while untouched pages stay indexed.
 	b.RemoveFiles("content/p2.md").Build()
+	b.Assert(b.H.Sites[0].searchState.lastIndexedCount < 3, qt.IsTrue)
 	metaAfterDelete := b.FileContent("public/_search/meta.json")
 	b.Assert(metaAfterDelete, qt.Not(qt.Contains), "flamingo")
 	b.Assert(metaAfterDelete, qt.Contains, "giraff")
+	b.Assert(metaAfterDelete, qt.Contains, "penguin")
 }
 
 func TestSearchConfigMergeShallow(t *testing.T) {
