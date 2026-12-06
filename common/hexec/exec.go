@@ -364,7 +364,7 @@ func nodeScriptReadPath(scriptPath string) string {
 func resolveNodeBin(path string) string {
 	// 1. If the file is a symlink, resolve it (macOS/Linux npm creates symlinks in node_modules/.bin).
 	if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
-		if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		if resolved, err := evalPath(path); err == nil {
 			if hasJSExtension(resolved) || isNodeScript(resolved) {
 				return resolved
 			}

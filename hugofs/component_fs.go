@@ -101,7 +101,7 @@ func (f *componentFsDir) ReadDirWithContext(ctx context.Context, count int) ([]i
 				}
 				return nil, ctx, err
 			}
-			if info.Mode()&os.ModeSymlink == 0 {
+			if !isSymlink(info) {
 				keep = true
 			}
 		}

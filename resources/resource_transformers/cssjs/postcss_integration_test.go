@@ -535,9 +535,7 @@ func TestTransformPostCSSSymlinkOutsideAllowRead(t *testing.T) {
 	if !htesting.IsCI() {
 		t.Skip("Skip long running test when running locally")
 	}
-	if runtime.GOOS == "windows" {
-		t.Skip("symlinks")
-	}
+	htesting.SkipIfNoSymlinks(t)
 
 	c := qt.New(t)
 	tempDir, clean, err := htesting.CreateTempDir(hugofs.Os, "hugo-integration-test")

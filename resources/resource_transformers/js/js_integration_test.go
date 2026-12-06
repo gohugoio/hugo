@@ -16,7 +16,6 @@ package js_test
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -490,7 +489,7 @@ RESULT:<pre>{{ $js.Content }}</pre>
 		).BuildE()
 	}
 
-	const outsideErr = `.*"[^"]*secret.txt" resolves to "[^"]*secret.txt" outside the project.*allowRead.*`
+	const outsideErr = `.*"[^"]*" resolves to "[^"]*secret.txt" outside the project.*allowRead.*`
 
 	c.Run("Relative import", func(c *qt.C) {
 		_, err := build(c, filepath.Join(base, "relative"), "../secret.txt", "")
@@ -498,9 +497,7 @@ RESULT:<pre>{{ $js.Content }}</pre>
 	})
 
 	c.Run("Symlink in theme", func(c *qt.C) {
-		if runtime.GOOS == "windows" {
-			c.Skip("symlinks")
-		}
+		htesting.SkipIfNoSymlinks(c)
 		workingDir := filepath.Join(base, "symlink")
 		linkDir := filepath.Join(workingDir, "themes", "mytheme", "assets", "link")
 		c.Assert(os.MkdirAll(linkDir, 0o755), qt.IsNil)

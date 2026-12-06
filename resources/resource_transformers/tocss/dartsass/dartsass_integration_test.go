@@ -789,7 +789,7 @@ RESULT:<pre>{{ $css.Content }}</pre>
 
 	build := func(c *qt.C, name, imp, security string) (*hugolib.IntegrationTestBuilder, error) {
 		workingDir := filepath.Join(base, name)
-		if runtime.GOOS != "windows" {
+		if htesting.SupportsSymlinks() {
 			linkDir := filepath.Join(workingDir, "themes", "mytheme", "assets", "css")
 			c.Assert(os.MkdirAll(linkDir, 0o755), qt.IsNil)
 			c.Assert(os.Symlink(secret, filepath.Join(linkDir, "link.scss")), qt.IsNil)
@@ -814,10 +814,22 @@ RESULT:<pre>{{ $css.Content }}</pre>
 	})
 
 	c.Run("Symlink in theme", func(c *qt.C) {
-		if runtime.GOOS == "windows" {
-			c.Skip("symlinks")
-		}
+		htesting.SkipIfNoSymlinks(c)
 		_, err := build(c, "symlink", "link", "")
+		c.Assert(err, qt.ErrorMatches, outsideErr)
+	})
+
+	c.Run("Junction in theme", func(c *qt.C) {
+		if runtime.GOOS != "windows" {
+			c.Skip("Windows junctions")
+		}
+		outsideDir := filepath.Join(base, "outside")
+		c.Assert(os.MkdirAll(outsideDir, 0o755), qt.IsNil)
+		c.Assert(os.WriteFile(filepath.Join(outsideDir, "secret.scss"), []byte(`.pwn { content: "PWN-SECRET"; }`), 0o644), qt.IsNil)
+		linkDir := filepath.Join(base, "junction", "themes", "mytheme", "assets", "css")
+		c.Assert(os.MkdirAll(linkDir, 0o755), qt.IsNil)
+		c.Assert(htesting.CreateJunction(outsideDir, filepath.Join(linkDir, "junc")), qt.IsNil)
+		_, err := build(c, "junction", "junc/secret", "")
 		c.Assert(err, qt.ErrorMatches, outsideErr)
 	})
 

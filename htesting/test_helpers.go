@@ -14,13 +14,16 @@
 package htesting
 
 import (
+	"fmt"
 	"math/rand"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -165,6 +168,45 @@ func GoMinorVersion() int {
 // IsWindows reports whether this runs on Windows.
 func IsWindows() bool {
 	return runtime.GOOS == "windows"
+}
+
+var supportsSymlinks = sync.OnceValue(func() bool {
+	if runtime.GOOS != "windows" {
+		return true
+	}
+	dir, err := os.MkdirTemp("", "hugo-symlink-check-*")
+	if err != nil {
+		return false
+	}
+	defer os.RemoveAll(dir)
+	return os.Symlink("target", filepath.Join(dir, "link")) == nil
+})
+
+// SupportsSymlinks reports whether os.Symlink is supported in the current environment.
+func SupportsSymlinks() bool {
+	return supportsSymlinks()
+}
+
+// SkipIfNoSymlinks skips the test if the current environment cannot create symlinks.
+// On GitHub Actions CI it fails instead so symlink tests are never silently skipped.
+func SkipIfNoSymlinks(t testing.TB) {
+	t.Helper()
+	if !SupportsSymlinks() {
+		if IsGitHubAction() {
+			t.Fatal("symlinks are not supported in CI")
+		}
+		t.Skip("symlinks not supported in this environment")
+	}
+}
+
+// CreateJunction creates a Windows directory junction at link pointing to target.
+// Unlike symlinks, junctions do not require elevated privileges on Windows.
+func CreateJunction(target, link string) error {
+	out, err := exec.Command("cmd", "/c", "mklink", "/J", link, target).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("mklink /J %q %q: %w: %s", link, target, err, out)
+	}
+	return nil
 }
 
 // Is32Bit reports whether int is 32 bits wide, e.g. GOARCH=386.

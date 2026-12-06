@@ -57,7 +57,7 @@ func (e *Exec) CheckReadPath(filename string) error {
 		if slices.Contains(roots, "*") {
 			return true, nil
 		}
-		target, err := filepath.EvalSymlinks(filename)
+		target, err := evalPath(filename)
 		if err != nil {
 			if os.IsNotExist(err) {
 				// Don't cache this; the file may be created later.
@@ -80,7 +80,7 @@ func (e *Exec) CheckReadPath(filename string) error {
 func evalSymlinks(paths []string) []string {
 	var real []string
 	for _, p := range paths {
-		if p, err := filepath.EvalSymlinks(p); err == nil {
+		if p, err := evalPath(p); err == nil {
 			real = append(real, p)
 		}
 	}
@@ -95,10 +95,10 @@ func walkSymlinks(root string, allowed []string, kind string) error {
 			}
 			return err
 		}
-		if d.Type()&os.ModeSymlink == 0 {
+		if !isDirEntryLink(d) {
 			return nil
 		}
-		target, err := filepath.EvalSymlinks(p)
+		target, err := evalPath(p)
 		if err != nil {
 			// Dangling; nothing to read through.
 			return nil

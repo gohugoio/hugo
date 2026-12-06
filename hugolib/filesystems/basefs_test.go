@@ -19,12 +19,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/gohugoio/hugo/config"
 	"github.com/gohugoio/hugo/config/testconfig"
+	"github.com/gohugoio/hugo/htesting"
 	"github.com/gohugoio/hugo/hugolib"
 
 	"github.com/spf13/afero"
@@ -267,9 +267,7 @@ func toSlashes(in []string) []string {
 }
 
 func TestNoSymlinks(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("skip on Windows")
-	}
+	htesting.SkipIfNoSymlinks(t)
 	files := `
 -- hugo.toml --
 theme = "t1"
@@ -306,9 +304,7 @@ F1 text
 }
 
 func TestResourcesCacheNoThemeSymlinks(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("skip on Windows")
-	}
+	htesting.SkipIfNoSymlinks(t)
 	files := `
 -- hugo.toml --
 theme = "t1"

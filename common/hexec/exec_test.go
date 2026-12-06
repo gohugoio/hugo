@@ -25,6 +25,7 @@ import (
 	"github.com/gohugoio/hugo/common/herrors"
 	"github.com/gohugoio/hugo/common/loggers"
 	"github.com/gohugoio/hugo/config/security"
+	"github.com/gohugoio/hugo/htesting"
 )
 
 func TestNotFoundErrorIsExecNotFoundError(t *testing.T) {
@@ -216,9 +217,7 @@ func TestResolveNodeBin(t *testing.T) {
 	os.MkdirAll(binDir, 0o755)
 
 	c.Run("Symlink to JS file", func(c *qt.C) {
-		if runtime.GOOS == "windows" {
-			c.Skip("Symlinks may require elevated privileges on Windows")
-		}
+		htesting.SkipIfNoSymlinks(c)
 		link := filepath.Join(binDir, "postcss-link")
 		os.Remove(link)
 		c.Assert(os.Symlink(postcssJS, link), qt.IsNil)
@@ -230,9 +229,7 @@ func TestResolveNodeBin(t *testing.T) {
 	})
 
 	c.Run("Symlink to scoped package", func(c *qt.C) {
-		if runtime.GOOS == "windows" {
-			c.Skip("Symlinks may require elevated privileges on Windows")
-		}
+		htesting.SkipIfNoSymlinks(c)
 		link := filepath.Join(binDir, "babel-link")
 		os.Remove(link)
 		c.Assert(os.Symlink(babelJS, link), qt.IsNil)
@@ -487,9 +484,7 @@ func mkdirAndWrite(t *testing.T, path, content string) {
 }
 
 func TestCheckNodeSymlinks(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symlinks")
-	}
+	htesting.SkipIfNoSymlinks(t)
 	c := qt.New(t)
 
 	base := t.TempDir()
@@ -550,9 +545,7 @@ func TestTopLevelDirs(t *testing.T) {
 }
 
 func TestCheckReadPath(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symlinks")
-	}
+	htesting.SkipIfNoSymlinks(t)
 	c := qt.New(t)
 
 	base := t.TempDir()
