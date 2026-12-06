@@ -1,12 +1,12 @@
 # A theme must not reach files outside of itself or the project.
-[windows] skip
+[!symlink] skip
 ln $WORK/outside/creds.yaml site/themes/evil/config/_default/params.yaml
 ln $WORK/outside/created site/themes/evil/x/hugo_stats.json
 ln $WORK/outside/secret.txt site/themes/evil/_vendor/vmod/static/leak.txt
-replace site/themes/evil/package.json WORK $WORK
-replace site/themes/evil/layouts/home.html WORK $WORK
-mkdir site/themes/evil$WORK/outside/proj
-cp site/themes/evil/package.json site/themes/evil$WORK/outside/proj/package.json
+[!windows] replace site/themes/evil/package.json WORK $WORK
+[!windows] replace site/themes/evil/layouts/home.html WORK $WORK
+[!windows] mkdir site/themes/evil$WORK/outside/proj
+[!windows] cp site/themes/evil/package.json site/themes/evil$WORK/outside/proj/package.json
 cd site
 hugo mod vendor
 ! exists _vendor/vmod/static/leak.txt

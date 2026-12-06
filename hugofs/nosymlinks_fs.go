@@ -35,6 +35,9 @@ func NewSymlinkChecker(fs afero.Fs) *SymlinkChecker {
 
 // isSymlink reports whether name is a symlink. A missing name is not a symlink.
 func (c *SymlinkChecker) isSymlink(name string) (bool, error) {
+	if name != "" {
+		name = filepath.Clean(name)
+	}
 	return c.cache.GetOrCreate(name, func() (bool, error) {
 		fi, err := LstatIfPossible(c.fs, name)
 		if err != nil {
@@ -43,7 +46,7 @@ func (c *SymlinkChecker) isSymlink(name string) (bool, error) {
 			}
 			return false, err
 		}
-		return fi.Mode()&os.ModeSymlink != 0, nil
+		return isSymlink(fi), nil
 	})
 }
 
@@ -111,11 +114,14 @@ func (fs *DropSymlinksFs) Open(name string) (afero.File, error) {
 }
 
 func (fs *DropSymlinksFs) Stat(name string) (os.FileInfo, error) {
+	if name != "" {
+		name = filepath.Clean(name)
+	}
 	fi, err := LstatIfPossible(fs.Fs, name)
 	if err != nil {
 		return nil, err
 	}
-	if fi.Mode()&os.ModeSymlink != 0 {
+	if isSymlink(fi) {
 		return nil, os.ErrNotExist
 	}
 	symlinkParent, err := fs.symlinks.hasSymlinkParent(fs.base, filepath.Dir(name))

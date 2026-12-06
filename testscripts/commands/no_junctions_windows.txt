@@ -1,0 +1,122 @@
+# Windows directory junctions must be blocked just like symlinks.
+[!windows] skip
+
+mkjunction ./rootdir ./site/themes/mytheme/assets/juncdir
+mkjunction ./rootdir ./site/themes/mytheme/static/juncdir
+mkjunction ./secretcontent ./site/content/juncdir
+mkjunction ./rootdir ./site/assets/myassets/juncdir
+mkjunction ./rootdir ./site/projectmountroot
+mkjunction ./rootdir ./site/projectmountparent
+mkjunction ./rootdir ./site/themes/mytheme/thememountroot
+mkjunction ./rootdir ./site/themes/mytheme/thememountparent
+mkjunction ./secret ./modsite/themes/evil/link
+mkjunction ./evilvendor ./vendorsite/themes/evil/_vendor
+
+cd site
+hugo
+
+grep 'OK' public/index.html
+! grep 'FAIL' public/index.html
+! grep 'SECRET' public/index.html
+
+tree public
+stdout modassetok
+! stdout juncdir
+stdout modstatictok
+stdout projectmountroot
+stdout projectmountparent
+stdout pageok
+! stdout secretpage
+! stdout thememount
+
+cd $WORK/modsite
+! hugo
+stderr 'symlinks are not allowed'
+! exists public/index.html
+
+cd $WORK/vendorsite
+! hugo
+stderr 'symlinks are not allowed'
+! exists public/index.html
+
+-- site/hugo.toml --
+disableKinds = ["taxonomy", "term", "rss"]
+[[module.imports]]
+path = 'mytheme'
+[[module.mounts]]
+source = 'assets'
+target = 'assets'
+[[module.mounts]]
+source = 'projectmountroot'
+target = 'assets/projectmountroot'
+[[module.mounts]]
+source = 'projectmountparent/subdir'
+target = 'assets/projectmountparent'
+-- site/themes/mytheme/hugo.toml --
+[[module.mounts]]
+source = 'assets'
+target = 'assets'
+[[module.mounts]]
+source = 'static'
+target = 'static'
+[[module.mounts]]
+source = 'thememountroot'
+target = 'assets/thememountroot'
+[[module.mounts]]
+source = 'thememountparent/subdir'
+target = 'assets/thememountparent'
+-- site/layouts/all.html --
+{{ with resources.Get "modassetok.txt" }}OK {{ .Publish }}{{ else }}FAIL{{ end }}
+{{ with resources.Get "juncdir/rootdirfile1.txt" }}FAIL {{ .Publish }}{{ else }}OK{{ end }}
+{{ with resources.GetMatch "juncdir/**" }}FAIL {{ .Publish }}{{ else }}OK{{ end }}
+{{ with resources.GetMatch "myassets/juncdir/**" }}FAIL {{ .Publish }}{{ else }}OK{{ end }}
+{{ with resources.Get "myassets/juncdir/rootdirfile1.txt" }}FAIL {{ .Publish }}{{ else }}OK{{ end }}
+{{ with resources.Get "projectmountroot/rootdirfile1.txt" }}OK {{ .Publish }}{{ else }}FAIL{{ end }}
+{{ with resources.Get "projectmountparent/rootdirfile3.txt" }}OK {{ .Publish }}{{ else }}FAIL{{ end }}
+{{ with resources.Get "thememountroot/rootdirfile1.txt" }}FAIL {{ .Publish }}{{ else }}OK{{ end }}
+{{ with resources.Get "thememountparent/rootdirfile3.txt" }}FAIL {{ .Publish }}{{ else }}OK{{ end }}
+{{ with resources.GetMatch "thememount*/**" }}FAIL {{ .Publish }}{{ else }}OK{{ end }}
+Page: {{ .RelPermalink }}|{{ .Content }}|
+
+{{ with os.ReadDir "assets/myassets/juncdir" }}FAIL {{ len . }}{{ else }}OK{{ end }}
+{{ template "check-os-path" "assets/myassets/juncdir" }}
+{{ template "check-os-path" "assets/myassets/juncdir/rootdirfile1.txt" }}
+{{ template "check-os-path" "assets/myassets/juncdir/subdir/rootdirfile3.txt" }}
+
+{{ define "check-os-path" }}
+{{ with os.Stat . }}FAIL{{ else }}OK{{ end }}
+{{ with os.ReadFile . }}FAIL{{ else }}OK{{ end }}
+{{ with os.FileExists . }}FAIL{{ else }}OK{{ end }}
+{{ end }}
+-- site/content/pageok.md --
+-- site/themes/mytheme/assets/modassetok.txt --
+Content.
+-- site/themes/mytheme/static/modstatictok.txt --
+Content.
+-- site/assets/myassets/myfile.txt --
+My file.
+-- rootdir/rootdirfile1.txt --
+SECRET1
+-- rootdir/subdir/rootdirfile3.txt --
+SECRET3
+-- secretcontent/secretpage.md --
+SECRET_PAGE
+-- secret/layouts/home.html --
+FROMSECRET
+-- modsite/hugo.toml --
+theme = "evil"
+disableKinds = ["taxonomy","term","rss","sitemap","robotsTXT","page","section"]
+-- modsite/themes/evil/hugo.toml --
+[[module.imports]]
+path = "evil/link"
+-- evilvendor/modules.txt --
+# github.com/foo/bar v0.0.0
+-- evilvendor/github.com/foo/bar/hugo.toml --
+-- evilvendor/github.com/foo/bar/layouts/home.html --
+FROMSECRET
+-- vendorsite/hugo.toml --
+theme = "evil"
+disableKinds = ["taxonomy","term","rss","sitemap","robotsTXT","page","section"]
+-- vendorsite/themes/evil/hugo.toml --
+[[module.imports]]
+path = "github.com/foo/bar"
