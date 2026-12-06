@@ -63,6 +63,8 @@ type indexedRecord struct {
 	title       string
 	snippet     string
 	wordCount   int
+	titleLen    int
+	level       int // 0 = page-level, 1 = depth 1 heading, 2 = depth 2, 3+ = deeper
 	terms       map[string]termOccurrence
 }
 
@@ -133,10 +135,10 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 		Facets: in.Facets,
 	}
 
-	addFieldTokens := func(rec *indexedRecord, fieldName, text string, pos *int) {
+	addFieldTokens := func(rec *indexedRecord, fieldName, text string, pos *int) int {
 		fieldIdx, ok := schema.Index[fieldName]
 		if !ok || text == "" {
-			return
+			return 0
 		}
 		bit := 1 << fieldIdx
 		toks := analyzer.Tokenize(text)
@@ -151,14 +153,25 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 			*pos++
 		}
 		rec.wordCount += len(toks)
+		return len(toks)
+	}
+
+	parentCrumbsText := ""
+	if len(in.Crumbs) > 1 {
+		parentCrumbsText = strings.Join(in.Crumbs[:len(in.Crumbs)-1], " ")
 	}
 
 	newBaseRecord := func(anchor, title, snippet string, localCrumbs []string) indexedRecord {
+		lvl := len(localCrumbs)
+		if lvl > 3 {
+			lvl = 3
+		}
 		return indexedRecord{
 			anchor:      anchor,
 			localCrumbs: localCrumbs,
 			title:       title,
 			snippet:     snippet,
+			level:       lvl,
 			terms:       make(map[string]termOccurrence),
 		}
 	}
@@ -176,9 +189,12 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 	if !cfg.Fragments || len(sections) == 0 {
 		rec := newBaseRecord("", in.Title, pageSnippet, nil)
 		pos := 0
-		addFieldTokens(&rec, "title", in.Title, &pos)
+		rec.titleLen = addFieldTokens(&rec, "title", in.Title, &pos)
 		if in.LinkTitle != "" && in.LinkTitle != in.Title {
 			addFieldTokens(&rec, "linktitle", in.LinkTitle, &pos)
+		}
+		if parentCrumbsText != "" {
+			addFieldTokens(&rec, "headings", parentCrumbsText, &pos)
 		}
 		addFieldTokens(&rec, "summary", in.Summary, &pos)
 		addFieldTokens(&rec, "description", in.Description, &pos)
@@ -225,9 +241,12 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 	}
 	introRec := newBaseRecord("", in.Title, introSnip, nil)
 	pos := 0
-	addFieldTokens(&introRec, "title", in.Title, &pos)
+	introRec.titleLen = addFieldTokens(&introRec, "title", in.Title, &pos)
 	if in.LinkTitle != "" && in.LinkTitle != in.Title {
 		addFieldTokens(&introRec, "linktitle", in.LinkTitle, &pos)
+	}
+	if parentCrumbsText != "" {
+		addFieldTokens(&introRec, "headings", parentCrumbsText, &pos)
 	}
 	if !cfg.HasContentField() {
 		addFieldTokens(&introRec, "summary", in.Summary, &pos)
@@ -257,7 +276,7 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 		}
 		rec := newBaseRecord(sec.Anchor, sec.Title, snip, sec.LocalCrumbs)
 		rpos := 0
-		addFieldTokens(&rec, "title", sec.Title, &rpos)
+		rec.titleLen = addFieldTokens(&rec, "title", sec.Title, &rpos)
 		if in.Title != "" && in.Title != sec.Title {
 			addFieldTokens(&rec, "headings", in.Title, &rpos)
 		}
@@ -413,6 +432,8 @@ type metaPayload struct {
 	Pages            [][]any                     `json:"pages"`
 	PageOffsets      []int                       `json:"pageOffsets,omitempty"`
 	Lens             []int                       `json:"lens"`
+	TitleLens        []int                       `json:"tlen,omitempty"`
+	Levels           []int                       `json:"lvls,omitempty"`
 	Records          [][]any                     `json:"records,omitempty"`
 	RecordBuckets    []string                    `json:"recordBuckets,omitempty"`
 	RecordBucketSize int                         `json:"recordBucketSize,omitempty"`
@@ -432,6 +453,9 @@ func buildIndexOutput(cfg Config, lang string, analyzer *Analyzer, schema FieldS
 		metaPages   = make([][]any, len(pages))
 		pageOffsets = make([]int, len(pages))
 		lens        []int
+		titleLens   []int
+		levels      []int
+		hasLevels   bool
 		metaRecords [][]any
 		totalWords  int
 		hasMultiRec bool
@@ -477,6 +501,11 @@ func buildIndexOutput(cfg Config, lang string, analyzer *Analyzer, schema FieldS
 				rec.snippet,
 			})
 			lens = append(lens, rec.wordCount)
+			titleLens = append(titleLens, rec.titleLen)
+			levels = append(levels, rec.level)
+			if rec.level > 0 {
+				hasLevels = true
+			}
 			totalWords += rec.wordCount
 
 			for term, occ := range rec.terms {
@@ -558,6 +587,10 @@ func buildIndexOutput(cfg Config, lang string, analyzer *Analyzer, schema FieldS
 		Weights:   schema.Weights,
 		Pages:     metaPages,
 		Lens:      lens,
+		TitleLens: titleLens,
+	}
+	if hasLevels {
+		meta.Levels = levels
 	}
 	if hasMultiRec {
 		meta.PageOffsets = pageOffsets

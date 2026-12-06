@@ -423,6 +423,10 @@ export function createSearch(opts = {}) {
 		// Per query term: recId -> { scorePart, positions (when hasPos) }
 		const termMatches = [];
 		const termPositions = new Map(); // term -> Map<recId, number[]>
+		const titleHits = new Map(); // recId -> count of matched query terms in title (bit 0)
+		const exactTitleHits = new Map(); // recId -> count of exact title term matches
+		const contentIdx = meta.fields ? meta.fields.indexOf('content') : -1;
+		const bodyWeight = contentIdx >= 0 ? weights[contentIdx] : 1.0;
 
 		for (let ti = 0; ti < uniqueTerms.length; ti++) {
 			const t = uniqueTerms[ti];
@@ -469,20 +473,24 @@ export function createSearch(opts = {}) {
 			if (!matchedWords.length) return { total: 0, results: [] };
 
 			// Aggregate per record for this query term.
-			const perRec = new Map(); // recId -> { wtf, exactTitle, positions }
+			// Only the highest-weighted field match gets the field boost; additional occurrences
+			// count at body weight so repeated body mentions don't get multiplied by title weight.
+			const perRec = new Map(); // recId -> { wtf, inTitle, exactTitle, positions }
 			for (let mi = 0; mi < matchedWords.length; mi++) {
 				const [word, flat, sim] = matchedWords[mi];
 				const isExact = word === t;
 				scanPostings(flat, hasPos, allowedPages, (recId, fieldMask, tf, positions) => {
 					const fw = maxFieldWeight(fieldMask, weights);
-					const wtf = tf * fw * sim;
-					const exactTitle = isExact && (fieldMask & 1) !== 0;
+					const wtf = (fw + Math.max(0, tf - 1) * bodyWeight) * sim;
+					const inTitle = (fieldMask & 1) !== 0;
+					const exactTitle = isExact && inTitle;
 					let cur = perRec.get(recId);
 					if (!cur) {
-						cur = { wtf, exactTitle, positions: positions ? positions.slice() : null };
+						cur = { wtf, inTitle, exactTitle, positions: positions ? positions.slice() : null };
 						perRec.set(recId, cur);
 					} else {
 						cur.wtf += wtf;
+						if (inTitle) cur.inTitle = true;
 						if (exactTitle) cur.exactTitle = true;
 						if (positions) {
 							for (let k = 0; k < positions.length; k++) cur.positions.push(positions[k]);
@@ -504,8 +512,9 @@ export function createSearch(opts = {}) {
 			for (const [recId, entry] of perRec) {
 				const dl = meta.lens[recId] || 1;
 				const bm25 = ((k1 + 1) * entry.wtf) / (k1 * (1 - b + (b * dl) / avgLen) + entry.wtf);
-				const titleBoost = entry.exactTitle ? 1.25 : 1.0;
-				scores.set(recId, idf * bm25 * titleBoost);
+				scores.set(recId, idf * bm25);
+				if (entry.inTitle) titleHits.set(recId, (titleHits.get(recId) ?? 0) + 1);
+				if (entry.exactTitle) exactTitleHits.set(recId, (exactTitleHits.get(recId) ?? 0) + 1);
 				if (posMap && entry.positions) {
 					entry.positions.sort((x, y) => x - y);
 					posMap.set(recId, entry.positions);
@@ -518,6 +527,9 @@ export function createSearch(opts = {}) {
 		termMatches.sort((a, b) => a.size - b.size);
 		const smallest = termMatches[0];
 		const scored = [];
+		const levelWeights = [1.35, 1.1, 1.0, 0.9];
+		const lvls = meta.lvls;
+		const tlens = meta.tlen;
 
 		for (const [recId, baseScore] of smallest) {
 			let score = baseScore;
@@ -553,6 +565,26 @@ export function createSearch(opts = {}) {
 						score *= 1.0 + 0.25 / Math.max(1, span);
 					}
 				}
+			}
+
+			// Hierarchy auto-weights:
+			// 1. Page-level records outrank deeply nested sub-headings.
+			if (lvls) {
+				score *= levelWeights[lvls[recId]] ?? 0.9;
+			}
+			// 2. Title tightness: matching 100% of a short title ("Shortcodes", "display")
+			//    outranks matching 1 word of a long heading ("Why are there two ways...").
+			const tHits = titleHits.get(recId) ?? 0;
+			if (tHits > 0) {
+				const tLen = tlens ? tlens[recId] || 1 : 1;
+				const coverage = Math.min(1.0, tHits / tLen);
+				const exactBoost = exactTitleHits.get(recId) ? 0.2 : 0.0;
+				score *= 1.0 + 0.5 * coverage + exactBoost;
+			}
+			// 3. Gentle page-depth tie-breaker (shallower canonical pages edge out deep paths).
+			const pageCrumbs = meta.pages[pageIdOf(recId)][1];
+			if (pageCrumbs && pageCrumbs.length > 2) {
+				score /= 1.0 + 0.04 * (pageCrumbs.length - 2);
 			}
 
 			scored.push([recId, score]);
