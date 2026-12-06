@@ -57,7 +57,6 @@ import (
 	"github.com/spf13/afero"
 
 	"github.com/fsnotify/fsnotify"
-	"golang.org/x/sync/errgroup"
 )
 
 // Build builds all sites. If filesystem events are provided,
@@ -420,8 +419,6 @@ func (h *HugoSites) render(l logg.LevelLogger, config *BuildCfg) error {
 		return err
 	}
 
-	var searchGroup errgroup.Group
-
 	i := 0
 
 	for s := range h.allSites(nil) {
@@ -472,7 +469,7 @@ func (h *HugoSites) render(l logg.LevelLogger, config *BuildCfg) error {
 							}
 						}
 						if s.conf.Search.Enable && strings.EqualFold(renderFormat.Name, s.conf.Search.OutputFormat) {
-							if err := s.indexSearch(siteRenderContext, &searchGroup); err != nil {
+							if err := s.indexSearch(siteRenderContext); err != nil {
 								return err
 							}
 						}
@@ -486,10 +483,6 @@ func (h *HugoSites) render(l logg.LevelLogger, config *BuildCfg) error {
 
 		}
 
-	}
-
-	if err := searchGroup.Wait(); err != nil {
-		return err
 	}
 
 	return nil

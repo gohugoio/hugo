@@ -136,8 +136,8 @@ func (s *Site) SearchClient() (resource.Resource, error) {
 
 // indexSearch extracts records from pages of s (while shifted to the target output
 // format and warm in dynacache) and publishes the search index files under s's
-// dimension path. Chunk assembly & disk writes are handed off to publishGroup.
-func (s *Site) indexSearch(ctx *siteRenderContext, publishGroup *errgroup.Group) error {
+// dimension path.
+func (s *Site) indexSearch(ctx *siteRenderContext) error {
 	cfg := s.conf.Search
 	st := s.searchState
 
@@ -230,39 +230,43 @@ func (s *Site) indexSearch(ctx *siteRenderContext, publishGroup *errgroup.Group)
 		st.mu.Unlock()
 	}
 
-	// Chunk assembly and publishing touch only the store, not Hugo's page tree,
-	// so they can run concurrently while HugoSites.render moves to the next site/OF.
 	hashFiles := !s.conf.Internal.Running
 	publishDir := s.searchPublishDir()
 	publishFs := s.BaseFs.PublishFs
 
-	publishGroup.Go(func() error {
-		out, err := store.BuildOutput(hashFiles)
-		if err != nil {
-			return fmt.Errorf("failed to build search index for %s: %w", s.Lang(), err)
-		}
-		toWrite, toRemove := store.DiffFiles(out)
+	out, err := store.BuildOutput(hashFiles)
+	if err != nil {
+		return fmt.Errorf("failed to build search index for %s: %w", s.Lang(), err)
+	}
+	toWrite, toRemove := store.DiffFiles(out)
+
+	if len(toWrite) > 0 {
+		var wg errgroup.Group
+		wg.SetLimit(config.GetNumWorkerMultiplier())
 		for _, f := range toWrite {
-			target := filepath.FromSlash(path.Join(publishDir, f.Name))
-			w, err := helpers.OpenFileForWriting(publishFs, target)
-			if err != nil {
-				return fmt.Errorf("failed to open search file %q: %w", target, err)
-			}
-			_, werr := w.Write(f.Data)
-			cerr := w.Close()
-			if werr != nil {
-				return werr
-			}
-			if cerr != nil {
+			wg.Go(func() error {
+				target := filepath.FromSlash(path.Join(publishDir, f.Name))
+				w, err := helpers.OpenFileForWriting(publishFs, target)
+				if err != nil {
+					return fmt.Errorf("failed to open search file %q: %w", target, err)
+				}
+				_, werr := w.Write(f.Data)
+				cerr := w.Close()
+				if werr != nil {
+					return werr
+				}
 				return cerr
-			}
+			})
 		}
-		for _, name := range toRemove {
-			target := filepath.FromSlash(path.Join(publishDir, name))
-			_ = publishFs.Remove(target)
+		if err := wg.Wait(); err != nil {
+			return err
 		}
-		return nil
-	})
+	}
+
+	for _, name := range toRemove {
+		target := filepath.FromSlash(path.Join(publishDir, name))
+		_ = publishFs.Remove(target)
+	}
 
 	return nil
 }
