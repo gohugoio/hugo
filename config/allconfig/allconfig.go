@@ -58,6 +58,7 @@ import (
 	"github.com/gohugoio/hugo/resources/kinds"
 	"github.com/gohugoio/hugo/resources/page"
 	"github.com/gohugoio/hugo/resources/page/pagemeta"
+	"github.com/gohugoio/hugo/search"
 	"github.com/spf13/afero"
 )
 
@@ -201,6 +202,9 @@ type Config struct {
 	// Related content configuration.
 	Related related.Config `mapstructure:"-"`
 
+	// Search configuration.
+	Search search.Config `mapstructure:"-"`
+
 	// Server configuration.
 	Server config.Server `mapstructure:"-"`
 
@@ -257,6 +261,7 @@ func (c Config) cloneForLang() *Config {
 	x.IgnoreLogs = copyStringSlice(x.IgnoreLogs)
 	x.IgnoreFiles = copyStringSlice(x.IgnoreFiles)
 	x.Theme = copyStringSlice(x.Theme)
+	x.Search = x.Search.Clone()
 
 	// Collapse all static dirs to one.
 	x.StaticDir = x.staticDirs()
@@ -1024,6 +1029,7 @@ func newDefaultConfig() *Config {
 	return &Config{
 		Taxonomies:           map[string]string{"tag": "tags", "category": "categories"},
 		Sitemap:              config.SitemapConfig{Priority: -1, Filename: "sitemap.xml"},
+		Search:               search.DefaultConfig(),
 		Environment:          hugo.EnvironmentProduction,
 		TitleCaseStyle:       "AP",
 		PluralizeListTitles:  true,

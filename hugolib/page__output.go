@@ -111,8 +111,9 @@ type pageOutput struct {
 
 	dependencyManagerOutput identity.Manager
 
-	renderState int  // Reset when it needs to be rendered again.
-	renderOnce  bool // To make sure we at least try to render it once.
+	renderState   int  // Reset when it needs to be rendered again.
+	renderOnce    bool // To make sure we at least try to render it once.
+	searchIndexed bool // Reset when page content is invalidated.
 }
 
 func (po *pageOutput) Aliases() []string {

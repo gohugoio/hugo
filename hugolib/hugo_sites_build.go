@@ -468,6 +468,11 @@ func (h *HugoSites) render(l logg.LevelLogger, config *BuildCfg) error {
 								return renderErr(err)
 							}
 						}
+						if s.conf.Search.Enable && strings.EqualFold(renderFormat.Name, s.conf.Search.OutputFormat) {
+							if err := s.indexSearch(siteRenderContext); err != nil {
+								return err
+							}
+						}
 						loggers.TimeTrackf(ll, start, nil, "")
 					}
 				}
