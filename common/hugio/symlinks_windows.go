@@ -13,7 +13,7 @@
 
 //go:build windows
 
-package hexec
+package hugio
 
 import (
 	"io/fs"
@@ -25,7 +25,27 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func isDirEntryLink(d fs.DirEntry) bool {
+// IsSymlink reports whether fi is a symlink or a Windows directory junction
+// (or other directory name-surrogate reparse point).
+// Since Go 1.23 (winsymlink=1), junctions report ModeIrregular without ModeDir,
+// while Win32FileAttributeData still carries FILE_ATTRIBUTE_DIRECTORY;
+// non-surrogate reparse points like OneDrive cloud files/dirs do not match this.
+func IsSymlink(fi fs.FileInfo) bool {
+	m := fi.Mode()
+	if m&os.ModeSymlink != 0 {
+		return true
+	}
+	if m&os.ModeIrregular == 0 || m.IsDir() {
+		return false
+	}
+	if data, ok := fi.Sys().(*syscall.Win32FileAttributeData); ok {
+		return data.FileAttributes&syscall.FILE_ATTRIBUTE_DIRECTORY != 0
+	}
+	return false
+}
+
+// IsDirEntrySymlink reports whether d is a symlink or a Windows directory junction.
+func IsDirEntrySymlink(d fs.DirEntry) bool {
 	t := d.Type()
 	if t&os.ModeSymlink != 0 {
 		return true
@@ -37,16 +57,13 @@ func isDirEntryLink(d fs.DirEntry) bool {
 	if err != nil {
 		return false
 	}
-	if data, ok := fi.Sys().(*syscall.Win32FileAttributeData); ok {
-		return data.FileAttributes&syscall.FILE_ATTRIBUTE_DIRECTORY != 0
-	}
-	return false
+	return IsSymlink(fi)
 }
 
-// evalPath resolves symlinks and Windows directory junctions to the canonical
+// EvalSymlinks resolves symlinks and Windows directory junctions to the canonical
 // final path. Unlike filepath.EvalSymlinks, GetFinalPathNameByHandle follows
 // junctions (IO_REPARSE_TAG_MOUNT_POINT) as well as symlinks.
-func evalPath(path string) (string, error) {
+func EvalSymlinks(path string) (string, error) {
 	p := path
 	if len(p) >= 248 && !strings.HasPrefix(p, `\\?\`) {
 		if abs, err := filepath.Abs(p); err == nil && len(abs) >= 2 && abs[1] == ':' {
@@ -55,7 +72,7 @@ func evalPath(path string) (string, error) {
 	}
 	pathp, err := windows.UTF16PtrFromString(p)
 	if err != nil {
-		return "", &os.PathError{Op: "evalPath", Path: path, Err: err}
+		return "", &os.PathError{Op: "EvalSymlinks", Path: path, Err: err}
 	}
 	h, err := windows.CreateFile(
 		pathp,
@@ -67,7 +84,7 @@ func evalPath(path string) (string, error) {
 		0,
 	)
 	if err != nil {
-		return "", &os.PathError{Op: "evalPath", Path: path, Err: err}
+		return "", &os.PathError{Op: "EvalSymlinks", Path: path, Err: err}
 	}
 	defer windows.CloseHandle(h)
 
@@ -75,7 +92,7 @@ func evalPath(path string) (string, error) {
 	for {
 		n, err := windows.GetFinalPathNameByHandle(h, &buf[0], uint32(len(buf)), 0)
 		if err != nil {
-			return "", &os.PathError{Op: "evalPath", Path: path, Err: err}
+			return "", &os.PathError{Op: "EvalSymlinks", Path: path, Err: err}
 		}
 		if n < uint32(len(buf)) {
 			s := windows.UTF16ToString(buf[:n])

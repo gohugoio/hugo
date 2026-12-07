@@ -13,7 +13,7 @@
 
 //go:build !windows
 
-package hexec
+package hugio
 
 import (
 	"io/fs"
@@ -21,10 +21,17 @@ import (
 	"path/filepath"
 )
 
-func isDirEntryLink(d fs.DirEntry) bool {
+// IsSymlink reports whether fi is a symlink.
+func IsSymlink(fi fs.FileInfo) bool {
+	return fi.Mode()&os.ModeSymlink != 0
+}
+
+// IsDirEntrySymlink reports whether d is a symlink.
+func IsDirEntrySymlink(d fs.DirEntry) bool {
 	return d.Type()&os.ModeSymlink != 0
 }
 
-func evalPath(path string) (string, error) {
+// EvalSymlinks resolves symlinks to the canonical path.
+func EvalSymlinks(path string) (string, error) {
 	return filepath.EvalSymlinks(path)
 }

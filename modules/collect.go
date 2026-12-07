@@ -31,6 +31,7 @@ import (
 	"github.com/gobwas/glob"
 	"github.com/gohugoio/hugo/common/herrors"
 	"github.com/gohugoio/hugo/common/hmaps"
+	"github.com/gohugoio/hugo/common/hugio"
 	"github.com/gohugoio/hugo/common/loggers"
 	"github.com/gohugoio/hugo/common/paths"
 	"github.com/gohugoio/hugo/common/version"
@@ -906,7 +907,20 @@ func (c *collector) normalizeMounts(owner *moduleAdapter, mounts []Mount) ([]Mou
 					// A module imported a path inside node_modules, but it didn't exist.
 					// Make this a special case and also try relative to the project root.
 					sourceDir = filepath.Join(c.ccfg.WorkingDir, mnt.Source)
-					_, err := c.fs.Stat(sourceDir)
+					symlink, err := hugofs.NewSymlinkChecker(c.fs).IsSymlinkOrHasSymlinkParent(c.ccfg.WorkingDir, sourceDir)
+					if err != nil {
+						return nil, err
+					}
+					if symlink {
+						// Allow symlinks inside WorkingDir (e.g. pnpm, local workspaces),
+						// resolving them so downstream symlink checks see the real path.
+						resolved, ok := resolveWithinBase(c.ccfg.WorkingDir, sourceDir)
+						if !ok {
+							continue
+						}
+						sourceDir = resolved
+					}
+					_, err = c.fs.Stat(sourceDir)
 					if err != nil {
 						continue
 					}
@@ -935,6 +949,24 @@ func (c *collector) normalizeMounts(owner *moduleAdapter, mounts []Mount) ([]Mou
 	}
 
 	return out, nil
+}
+
+// resolveWithinBase resolves symlinks (and Windows junctions) in path and returns
+// the corresponding path joined to base if the resolved target stays within base.
+func resolveWithinBase(base, path string) (string, bool) {
+	resolvedBase, err := hugio.EvalSymlinks(base)
+	if err != nil {
+		return "", false
+	}
+	resolvedPath, err := hugio.EvalSymlinks(path)
+	if err != nil {
+		return "", false
+	}
+	rel, err := filepath.Rel(resolvedBase, resolvedPath)
+	if err != nil || rel == "." || !filepath.IsLocal(rel) {
+		return "", false
+	}
+	return filepath.Join(base, rel), true
 }
 
 func (c *collector) wrapModuleNotFound(err error) error {
