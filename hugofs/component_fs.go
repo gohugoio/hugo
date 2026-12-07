@@ -23,6 +23,7 @@ import (
 
 	"github.com/bep/helpers/contexthelpers"
 	"github.com/gohugoio/hugo/common/herrors"
+	"github.com/gohugoio/hugo/common/hugio"
 	"github.com/gohugoio/hugo/common/paths"
 	"github.com/gohugoio/hugo/config"
 	"github.com/gohugoio/hugo/hugofs/files"
@@ -101,7 +102,7 @@ func (f *componentFsDir) ReadDirWithContext(ctx context.Context, count int) ([]i
 				}
 				return nil, ctx, err
 			}
-			if !isSymlink(info) {
+			if !hugio.IsSymlink(info) {
 				keep = true
 			}
 		}

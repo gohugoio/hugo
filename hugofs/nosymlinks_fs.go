@@ -19,6 +19,7 @@ import (
 
 	"github.com/gohugoio/hugo/common/herrors"
 	"github.com/gohugoio/hugo/common/hmaps"
+	"github.com/gohugoio/hugo/common/hugio"
 	"github.com/spf13/afero"
 )
 
@@ -46,7 +47,7 @@ func (c *SymlinkChecker) isSymlink(name string) (bool, error) {
 			}
 			return false, err
 		}
-		return isSymlink(fi), nil
+		return hugio.IsSymlink(fi), nil
 	})
 }
 
@@ -121,7 +122,7 @@ func (fs *DropSymlinksFs) Stat(name string) (os.FileInfo, error) {
 	if err != nil {
 		return nil, err
 	}
-	if isSymlink(fi) {
+	if hugio.IsSymlink(fi) {
 		return nil, os.ErrNotExist
 	}
 	symlinkParent, err := fs.symlinks.hasSymlinkParent(fs.base, filepath.Dir(name))

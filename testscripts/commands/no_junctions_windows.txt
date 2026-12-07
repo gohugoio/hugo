@@ -9,6 +9,8 @@ mkjunction ./rootdir ./site/projectmountroot
 mkjunction ./rootdir ./site/projectmountparent
 mkjunction ./rootdir ./site/themes/mytheme/thememountroot
 mkjunction ./rootdir ./site/themes/mytheme/thememountparent
+mkjunction ./rootdir ./site/node_modules/pkg
+mkjunction ./site/node_modules/.pnpm/inpkg ./site/node_modules/inpkg
 mkjunction ./secret ./modsite/themes/evil/link
 mkjunction ./evilvendor ./vendorsite/themes/evil/_vendor
 
@@ -65,6 +67,18 @@ target = 'assets/thememountroot'
 [[module.mounts]]
 source = 'thememountparent/subdir'
 target = 'assets/thememountparent'
+[[module.mounts]]
+source = 'node_modules/pkg'
+target = 'assets/nmjunc'
+[[module.mounts]]
+source = 'node_modules/pkg/subdir'
+target = 'assets/nmjuncbelow'
+[[module.mounts]]
+source = 'node_modules/inpkg'
+target = 'assets/nminjunc'
+[[module.mounts]]
+source = 'node_modules/inpkg/subdir'
+target = 'assets/nminjuncbelow'
 -- site/layouts/all.html --
 {{ with resources.Get "modassetok.txt" }}OK {{ .Publish }}{{ else }}FAIL{{ end }}
 {{ with resources.Get "juncdir/rootdirfile1.txt" }}FAIL {{ .Publish }}{{ else }}OK{{ end }}
@@ -76,6 +90,10 @@ target = 'assets/thememountparent'
 {{ with resources.Get "thememountroot/rootdirfile1.txt" }}FAIL {{ .Publish }}{{ else }}OK{{ end }}
 {{ with resources.Get "thememountparent/rootdirfile3.txt" }}FAIL {{ .Publish }}{{ else }}OK{{ end }}
 {{ with resources.GetMatch "thememount*/**" }}FAIL {{ .Publish }}{{ else }}OK{{ end }}
+{{ with resources.Get "nmjunc/rootdirfile1.txt" }}FAIL {{ .Publish }}{{ else }}OK{{ end }}
+{{ with resources.Get "nmjuncbelow/rootdirfile3.txt" }}FAIL {{ .Publish }}{{ else }}OK{{ end }}
+{{ with resources.Get "nminjunc/subdir/ok.txt" }}OK {{ .Publish }}{{ else }}FAIL{{ end }}
+{{ with resources.Get "nminjuncbelow/ok.txt" }}OK {{ .Publish }}{{ else }}FAIL{{ end }}
 Page: {{ .RelPermalink }}|{{ .Content }}|
 
 {{ with os.ReadDir "assets/myassets/juncdir" }}FAIL {{ len . }}{{ else }}OK{{ end }}
@@ -95,6 +113,8 @@ Content.
 Content.
 -- site/assets/myassets/myfile.txt --
 My file.
+-- site/node_modules/.pnpm/inpkg/subdir/ok.txt --
+Internal pnpm package ok.
 -- rootdir/rootdirfile1.txt --
 SECRET1
 -- rootdir/subdir/rootdirfile3.txt --

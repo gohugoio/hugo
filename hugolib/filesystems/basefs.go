@@ -702,6 +702,9 @@ func (b *sourceFilesystemsBuilder) createOverlayFs(
 
 		absPathify := func(path string) (string, string) {
 			if filepath.IsAbs(path) {
+				if !md.isMainProject {
+					return b.p.Cfg.BaseConfig().WorkingDir, path
+				}
 				return "", path
 			}
 			return md.dir, hpaths.AbsPathify(md.dir, path)

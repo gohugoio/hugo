@@ -24,6 +24,7 @@ import (
 	"sync/atomic"
 
 	"github.com/gohugoio/hugo/common/herrors"
+	"github.com/gohugoio/hugo/common/hugio"
 	"github.com/gohugoio/hugo/common/paths"
 
 	"github.com/bep/overlayfs"
@@ -759,7 +760,7 @@ func (fs *RootMappingFs) statRoot(root *RootMapping, filename string) (FileMetaI
 
 	// Don't allow symlinks to escape the mount, neither as the file itself
 	// nor as any directory between it and the mount root.
-	if isSymlink(fi) {
+	if hugio.IsSymlink(fi) {
 		return nil, os.ErrNotExist
 	}
 	symlinkParent, err := fs.symlinks.hasSymlinkParent(root.To, filepath.Dir(filename))

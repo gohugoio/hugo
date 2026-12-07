@@ -21,6 +21,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/gohugoio/hugo/common/hugio"
 )
 
 // Node's permission model checks the lexical path only and follows symlinks
@@ -57,7 +59,7 @@ func (e *Exec) CheckReadPath(filename string) error {
 		if slices.Contains(roots, "*") {
 			return true, nil
 		}
-		target, err := evalPath(filename)
+		target, err := hugio.EvalSymlinks(filename)
 		if err != nil {
 			if os.IsNotExist(err) {
 				// Don't cache this; the file may be created later.
@@ -80,7 +82,7 @@ func (e *Exec) CheckReadPath(filename string) error {
 func evalSymlinks(paths []string) []string {
 	var real []string
 	for _, p := range paths {
-		if p, err := evalPath(p); err == nil {
+		if p, err := hugio.EvalSymlinks(p); err == nil {
 			real = append(real, p)
 		}
 	}
@@ -95,10 +97,10 @@ func walkSymlinks(root string, allowed []string, kind string) error {
 			}
 			return err
 		}
-		if !isDirEntryLink(d) {
+		if !hugio.IsDirEntrySymlink(d) {
 			return nil
 		}
-		target, err := evalPath(p)
+		target, err := hugio.EvalSymlinks(p)
 		if err != nil {
 			// Dangling; nothing to read through.
 			return nil
