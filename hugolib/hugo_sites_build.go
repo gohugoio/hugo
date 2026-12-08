@@ -422,26 +422,32 @@ func (h *HugoSites) render(l logg.LevelLogger, config *BuildCfg) error {
 	i := 0
 
 	for s := range h.allSites(nil) {
+		dimensionNames := s.resolveDimensionNames()
 		if s.conf.Segments.Config.SegmentFilter.ShouldExcludeCoarse(segments.SegmentQuery{Site: s.siteVector}) {
-			l.Logf("skip site %s not matching segments set in --renderSegments", s.resolveDimensionNames())
+			l.Logf("skip site %s not matching segments set in --renderSegments", dimensionNames)
 			continue
 		}
 		siteRenderContext.languageIdx = s.siteVector.Language()
 		h.currentSite = s
 		for siteOutIdx, renderFormat := range s.renderFormats {
 			if s.conf.Segments.Config.SegmentFilter.ShouldExcludeCoarse(segments.SegmentQuery{Output: renderFormat.Name, Site: s.siteVector}) {
-				l.Logf("skip output format %q for site %s not matching segments set in --renderSegments", renderFormat.Name, s.resolveDimensionNames())
+				l.Logf("skip output format %q for site %s not matching segments set in --renderSegments", renderFormat.Name, dimensionNames)
 				continue
 			}
 
 			if err := func() error {
-				rc := tpl.RenderingContext{Site: s, SiteOutIdx: siteOutIdx}
-				h.BuildState.StartStageRender(rc)
-				defer h.BuildState.StopStageRender(rc)
-
 				siteRenderContext.outIdx = siteOutIdx
 				siteRenderContext.sitesOutIdx = i
 				i++
+
+				isSearchFormat := s.conf.Search.Enable && strings.EqualFold(renderFormat.Name, s.conf.Search.OutputFormat)
+				if config.IndexSearch && (!isSearchFormat || !s.searchState.dirty.Load()) {
+					return nil
+				}
+
+				rc := tpl.RenderingContext{Site: s, SiteOutIdx: siteOutIdx}
+				h.BuildState.StartStageRender(rc)
+				defer h.BuildState.StopStageRender(rc)
 
 				select {
 				case <-h.Done():
@@ -453,22 +459,40 @@ func (h *HugoSites) render(l logg.LevelLogger, config *BuildCfg) error {
 						}
 					}
 					if !config.SkipRender {
-						ll := l.WithField("substep", "pages").
-							WithField("site", s.language.Lang).
-							WithField("outputFormat", renderFormat.Name)
+						if !config.IndexSearch {
+							ll := l.WithField("substep", "pages").
+								WithField("site", dimensionNames).
+								WithField("outputFormat", renderFormat.Name)
 
-						start := time.Now()
+							start := time.Now()
 
-						if config.PartialReRender {
-							if err := s.renderPages(siteRenderContext); err != nil {
-								return err
+							if config.PartialReRender {
+								if err := s.renderPages(siteRenderContext); err != nil {
+									return err
+								}
+							} else {
+								if err := s.render(siteRenderContext); err != nil {
+									return renderErr(err)
+								}
 							}
-						} else {
-							if err := s.render(siteRenderContext); err != nil {
-								return renderErr(err)
+							loggers.TimeTrackf(ll, start, nil, "")
+						}
+						if isSearchFormat {
+							if !config.IndexSearch && h.BuildState.IsRebuild() && s.Conf.FastRenderMode() {
+								if !config.PartialReRender {
+									s.searchState.dirty.Store(true)
+								}
+							} else {
+								ll := l.WithField("substep", "indexSearch").
+									WithField("site", dimensionNames).
+									WithField("outputFormat", renderFormat.Name)
+								if err := s.indexSearch(ll); err != nil {
+									return err
+								}
+								s.searchState.dirty.Store(false)
 							}
 						}
-						loggers.TimeTrackf(ll, start, nil, "")
+
 					}
 				}
 				return nil

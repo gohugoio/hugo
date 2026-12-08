@@ -229,6 +229,16 @@ func (d cascadeConfigDecoder) mapToPageMatcherParamsConfig(m map[string]any) (Pa
 	return pcfg, pcfg.init()
 }
 
+// DecodePageMatcher decodes m into v.
+func DecodePageMatcher(m any, v *PageMatcher) error {
+	return (cascadeConfigDecoder{}).decodePageMatcher(m, v)
+}
+
+// Compile compiles globs and sites matrix for this PageMatcher.
+func (v *PageMatcher) Compile(defaults sitesmatrix.VectorStore, configuredDimensions *sitesmatrix.ConfiguredDimensions) error {
+	return v.compileSitesMatrix(defaults, configuredDimensions)
+}
+
 // decodePageMatcher decodes m into v.
 func (d cascadeConfigDecoder) decodePageMatcher(m any, v *PageMatcher) error {
 	if err := mapstructure.WeakDecode(m, v); err != nil {

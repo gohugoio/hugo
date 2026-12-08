@@ -167,6 +167,8 @@ type siteLanguageVersionRole struct {
 	// This will be the union of Site.Pages' outputFormats.
 	// This slice will be sorted.
 	renderFormats output.Formats
+
+	searchState *siteSearchState
 }
 
 func (s siteLanguageVersionRole) cloneForVersionAndRole(version, role int) *siteLanguageVersionRole {
@@ -175,6 +177,7 @@ func (s siteLanguageVersionRole) cloneForVersionAndRole(version, role int) *site
 	s.home = nil
 	s.lastmod = time.Time{}
 	s.init = &siteInit{}
+	s.searchState = &siteSearchState{}
 	return &s
 }
 
@@ -381,6 +384,7 @@ func NewHugoSites(cfg deps.DepsCfg) (*HugoSites, error) {
 			siteLanguageVersionRole: &siteLanguageVersionRole{
 				isDefaultLanguage: language.IsDefault(),
 				siteVector:        sitesmatrix.Vector{i, 0, 0},
+				searchState:       &siteSearchState{},
 			},
 		}
 
