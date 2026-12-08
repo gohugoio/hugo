@@ -196,7 +196,12 @@ func (n contentNodes) forEeachContentNode(f func(v sitesmatrix.Vector, n content
 
 func (n contentNodes) lookupContentNode(v sitesmatrix.Vector) contentNode {
 	for _, nn := range n {
-		if vv := nn.(contentNodeLookupContentNode).lookupContentNode(v); vv != nil {
+		l, ok := nn.(contentNodeLookupContentNode)
+		if !ok {
+			// Not assembled, e.g. after a failed build.
+			continue
+		}
+		if vv := l.lookupContentNode(v); vv != nil {
 			return vv
 		}
 	}

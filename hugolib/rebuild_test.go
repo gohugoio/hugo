@@ -2551,3 +2551,41 @@ title: "P1"
 	b.AssertFileContent("public/p1/index.html", "P1 Edited|")
 	b.AssertFileContent("public/p3/index.html", "P3|")
 }
+
+// See issue 15724.
+func TestRebuildAfterFailedBuildOfEditedSectionMultilingual(t *testing.T) {
+	files := `
+-- hugo.toml --
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "robotsTXT", "404"]
+disableLiveReload = true
+[languages.en]
+weight = 1
+[languages.de]
+weight = 2
+-- content/posts/_index.md --
+---
+title: "Posts"
+---
+-- content/posts/tea-pots/_index.md --
+---
+title: "Tea pots"
+---
+-- content/posts/tea-pots/one.md --
+---
+title: "One"
+---
+-- layouts/all.html --
+{{ .Title }}|
+`
+	b := TestRunning(t, files)
+
+	_, err := b.EditFileReplaceAll("content/posts/tea-pots/_index.md", `title: "Tea pots"`, "title: \"Tea pots\"\nparams:\n  null\n  soot: true").BuildE()
+	b.Assert(err, qt.IsNotNil)
+
+	_, err = b.EditFileReplaceAll("content/posts/tea-pots/one.md", `"One"`, `"One Edited"`).BuildE()
+	b.Assert(err, qt.ErrorMatches, `(?s).*tea-pots[/\\]_index.md.*`)
+
+	b.EditFileReplaceAll("content/posts/tea-pots/_index.md", "\nparams:\n  null\n  soot: true", "").Build()
+	b.AssertFileContent("public/posts/tea-pots/one/index.html", "One Edited|")
+	b.AssertFileContent("public/posts/tea-pots/index.html", "Tea pots|")
+}
