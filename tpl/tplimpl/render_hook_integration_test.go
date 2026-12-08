@@ -511,3 +511,69 @@ b: {{ .RenderString (resources.Get "b.txt").Content }}
 		"/content/p1.md (rendered from string)|6:3|0|",
 	)
 }
+
+// See issue 15728.
+func TestEmbeddedRenderHookURLSchemes(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = 'https://example.org/'
+disableKinds = ['home', 'section', 'taxonomy', 'term', 'rss', 'sitemap']
+-- layouts/page.html --
+{{ .Content }}
+<div id="md">{{ "[Call](tel:+15551234567)" | markdownify }}</div>
+-- content/p1.md --
+---
+title: p1
+---
+[Call](tel:+15551234567)
+[CallUpper](TEL:+15551234567)
+[Text](sms:+15551234567?body=hi&foo=bar)
+[FTP](ftp://example.org/file.txt)
+[Mail](mailto:a@example.org)
+[Web](https://example.org)
+
+[JS](javascript:alert(1))
+[JSUpper](JAVASCRIPT:alert(2))
+[JSEntity](&#106;avascript:alert(3))
+[VBS](vbscript:msgbox(1))
+[File](file:///etc/passwd)
+[DataHTML](data:text/html,<script>alert(1)</script>)
+
+![png](data:image/png;base64,iVBORw0KGgo=)
+![gif](DATA:IMAGE/GIF;base64,R0lGODlh)
+![jpeg](data:image/jpeg;base64,/9j/4AAQ)
+![webp](data:image/webp;base64,UklGRh4A)
+![svg](data:image/svg+xml;base64,PHN2Zz4=)
+![imgjs](javascript:alert(4))
+![imgfile](file:///etc/passwd)
+`
+
+	b := hugolib.Test(t, files)
+
+	b.AssertFileContent("public/p1/index.html",
+		`<a href="tel:&#43;15551234567">Call</a>`,
+		`<a href="tel:&#43;15551234567">CallUpper</a>`,
+		`<a href="sms:&#43;15551234567?body=hi&amp;foo=bar">Text</a>`,
+		`<a href="ftp://example.org/file.txt">FTP</a>`,
+		`<a href="mailto:a@example.org">Mail</a>`,
+		`<a href="https://example.org">Web</a>`,
+		`<div id="md"><a href="tel:&#43;15551234567">Call</a></div>`,
+
+		`<a href="#ZgotmplZ">JS</a>`,
+		`<a href="#ZgotmplZ">JSUpper</a>`,
+		`<a href="#ZgotmplZ">JSEntity</a>`,
+		`<a href="#ZgotmplZ">VBS</a>`,
+		`<a href="#ZgotmplZ">File</a>`,
+		`<a href="#ZgotmplZ">DataHTML</a>`,
+
+		`<img src="data:image/png;base64,iVBORw0KGgo=" alt="png">`,
+		`<img src="data:IMAGE/GIF;base64,R0lGODlh" alt="gif">`,
+		`<img src="data:image/jpeg;base64,/9j/4AAQ" alt="jpeg">`,
+		`<img src="data:image/webp;base64,UklGRh4A" alt="webp">`,
+		`<img src="#ZgotmplZ" alt="svg">`,
+		`<img src="#ZgotmplZ" alt="imgjs">`,
+		`<img src="#ZgotmplZ" alt="imgfile">`,
+	)
+}

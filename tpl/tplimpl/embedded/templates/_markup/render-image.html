@@ -11,6 +11,10 @@
 			{{- $src = printf "%s#%s" $src . -}}
 		{{- end -}}
 	{{- end -}}
+{{- else if or
+			(not (eq $u.Scheme "javascript" "vbscript" "file" "data"))
+			(and (eq $u.Scheme "data") (strings.FindRE `(?i)^image/(png|gif|jpeg|webp);` $u.Opaque 1)) -}}
+	{{- $src = $src | safeURL -}}
 {{- end -}}
 <img src="{{ $src }}" alt="{{ .PlainText }}"
 	{{- with .Title }} title="{{ . }}" {{- end -}}
