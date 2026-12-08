@@ -205,9 +205,9 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 		}
 	}
 
-	pageSnippet := makeSnippet(in.Summary, maxSnippetRunes)
+	pageSnippet := makeSnippet(in.Description, maxSnippetRunes)
 	if pageSnippet == "" {
-		pageSnippet = makeSnippet(in.Description, maxSnippetRunes)
+		pageSnippet = makeSnippet(in.Summary, maxSnippetRunes)
 	}
 
 	var sections []ExtractedSection

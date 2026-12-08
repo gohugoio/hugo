@@ -498,6 +498,45 @@ Kiwi lemon mango nectarine orange papaya quince raspberry strawberry tangerine w
 	bProd.Assert(prodMeta, qt.Contains, `"c_`)
 }
 
+func TestSearchSummaryUnescapesHTML(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+fragments = true
+-- content/with-desc.md --
+---
+title: "With Desc"
+description: "Executes the given template."
+---
+## Examples
+
+` + "```go-html-template\n{{ template \"foo\" (dict \"answer\" 42) }}\n```" + `
+-- content/no-desc.md --
+---
+title: "No Desc"
+---
+## Examples
+
+` + "```go-html-template\n{{ template \"bar\" (dict \"answer\" 42) }}\n```" + `
+-- layouts/home.html --
+{{ .Title }}
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+`
+	b := Test(t, files)
+
+	meta := b.FileContent("public/_search/meta.json")
+	b.Assert(meta, qt.Contains, `"Executes the given template."`)
+	b.Assert(meta, qt.Not(qt.Contains), `&#34;`)
+	b.Assert(meta, qt.Contains, `\"bar\"`)
+}
+
 // runPublishedSearchJS copies the published search directory to a temp dir and
 // executes assertions against the published client.js in Node (skipped if node is absent).
 func runPublishedSearchJS(t *testing.T, b *IntegrationTestBuilder, pubSearchDir, jsBody string) {

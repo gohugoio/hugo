@@ -16,6 +16,7 @@ package hugolib
 import (
 	"context"
 	"fmt"
+	"html"
 	"html/template"
 	"path"
 	"path/filepath"
@@ -325,7 +326,7 @@ func extractSearchPageInput(ctx context.Context, p *pageState, cfg search.Config
 
 	if cfg.Fields["summary"] > 0 || in.Description == "" {
 		if sum := p.Summary(ctx); sum != "" {
-			in.Summary = tpl.StripHTML(string(sum))
+			in.Summary = html.UnescapeString(tpl.StripHTML(string(sum)))
 		}
 	}
 
