@@ -17,6 +17,10 @@
 			{{- $href = printf "%s#%s" $href . -}}
 		{{- end -}}
 	{{- end -}}
+{{- else if $u.IsAbs -}}
+	{{- if not (eq $u.Scheme "javascript" "vbscript" "file" "data") -}}
+		{{- $href = $href | safeURL -}}
+	{{- end -}}
 {{- end -}}
 <a href="{{ $href }}" {{- with .Title }} title="{{ . }}" {{- end }}>{{ .Text }}</a>
 {{- /**/ -}}
