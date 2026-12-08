@@ -19,7 +19,6 @@ import (
 	"fmt"
 	"slices"
 	"sort"
-	"strings"
 	"sync"
 
 	"github.com/cespare/xxhash/v2"
@@ -65,13 +64,21 @@ type indexedRecord struct {
 	wordCount   int
 	titleLen    int
 	level       int // 0 = page-level, 1 = depth 1 heading, 2 = depth 2, 3+ = deeper
-	terms       map[string]termOccurrence
+	terms       []termEntry
 }
 
-type termOccurrence struct {
-	fieldMask int
-	tf        int
-	positions []int
+type termEntry struct {
+	term      string
+	fieldMask uint32
+	tf        uint32
+	firstPos  uint32
+	extraPos  []uint32 // Only allocated when cfg.Positions && tf >= 2.
+}
+
+var termIdxPool = sync.Pool{
+	New: func() any {
+		return make(map[string]int, 64)
+	},
 }
 
 // IndexFile is one generated JSON file ready to publish under the site's search dir.
@@ -135,36 +142,58 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 		Facets: in.Facets,
 	}
 
+	termIdx := termIdxPool.Get().(map[string]int)
+	defer func() {
+		clear(termIdx)
+		termIdxPool.Put(termIdx)
+	}()
+
 	addFieldTokens := func(rec *indexedRecord, fieldName, text string, pos *int) int {
 		fieldIdx, ok := schema.Index[fieldName]
 		if !ok || text == "" {
 			return 0
 		}
-		bit := 1 << fieldIdx
-		toks := analyzer.Tokenize(text)
-		for _, tok := range toks {
-			occ := rec.terms[tok]
-			occ.fieldMask |= bit
-			occ.tf++
-			if cfg.Positions {
-				occ.positions = append(occ.positions, *pos)
+		bit := uint32(1 << fieldIdx)
+		count := 0
+		analyzer.ForEachToken(text, func(tok string) {
+			if idx, found := termIdx[tok]; found {
+				e := &rec.terms[idx]
+				e.fieldMask |= bit
+				e.tf++
+				if cfg.Positions {
+					e.extraPos = append(e.extraPos, uint32(*pos))
+				}
+			} else {
+				termIdx[tok] = len(rec.terms)
+				rec.terms = append(rec.terms, termEntry{
+					term:      tok,
+					fieldMask: bit,
+					tf:        1,
+					firstPos:  uint32(*pos),
+				})
 			}
-			rec.terms[tok] = occ
 			*pos++
-		}
-		rec.wordCount += len(toks)
-		return len(toks)
+			count++
+		})
+		rec.wordCount += count
+		return count
 	}
 
-	parentCrumbsText := ""
+	var parentCrumbs []string
 	if len(in.Crumbs) > 1 {
-		parentCrumbsText = strings.Join(in.Crumbs[:len(in.Crumbs)-1], " ")
+		parentCrumbs = in.Crumbs[:len(in.Crumbs)-1]
 	}
 
-	newBaseRecord := func(anchor, title, snippet string, localCrumbs []string) indexedRecord {
+	newBaseRecord := func(anchor, title, snippet string, localCrumbs []string, estTerms int) indexedRecord {
+		clear(termIdx)
 		lvl := len(localCrumbs)
 		if lvl > 3 {
 			lvl = 3
+		}
+		if estTerms < 16 {
+			estTerms = 16
+		} else if estTerms > 256 {
+			estTerms = 256
 		}
 		return indexedRecord{
 			anchor:      anchor,
@@ -172,7 +201,7 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 			title:       title,
 			snippet:     snippet,
 			level:       lvl,
-			terms:       make(map[string]termOccurrence),
+			terms:       make([]termEntry, 0, estTerms),
 		}
 	}
 
@@ -187,19 +216,23 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 	}
 
 	if !cfg.Fragments || len(sections) == 0 {
-		rec := newBaseRecord("", in.Title, pageSnippet, nil)
+		est := 16
+		if len(sections) > 0 {
+			est = len(sections[0].Body)/8 + 16
+		}
+		rec := newBaseRecord("", in.Title, pageSnippet, nil, est)
 		pos := 0
 		rec.titleLen = addFieldTokens(&rec, "title", in.Title, &pos)
 		if in.LinkTitle != "" && in.LinkTitle != in.Title {
 			addFieldTokens(&rec, "linktitle", in.LinkTitle, &pos)
 		}
-		if parentCrumbsText != "" {
-			addFieldTokens(&rec, "headings", parentCrumbsText, &pos)
+		for _, c := range parentCrumbs {
+			addFieldTokens(&rec, "headings", c, &pos)
 		}
 		addFieldTokens(&rec, "summary", in.Summary, &pos)
 		addFieldTokens(&rec, "description", in.Description, &pos)
-		if len(in.Keywords) > 0 {
-			addFieldTokens(&rec, "keywords", strings.Join(in.Keywords, " "), &pos)
+		for _, kw := range in.Keywords {
+			addFieldTokens(&rec, "keywords", kw, &pos)
 		}
 		for k, v := range in.ExtraFields {
 			addFieldTokens(&rec, k, v, &pos)
@@ -220,7 +253,7 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 
 	// Fragment mode: emit page intro record + one record per anchored section.
 	var intro *ExtractedSection
-	var subSections []ExtractedSection
+	subSections := make([]ExtractedSection, 0, len(sections))
 	for i := range sections {
 		if sections[i].Anchor == "" && intro == nil {
 			intro = &sections[i]
@@ -228,6 +261,7 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 			subSections = append(subSections, sections[i])
 		}
 	}
+	ip.Records = make([]indexedRecord, 0, len(subSections)+1)
 
 	// Page-level intro record (receives page metadata + pre-heading intro body).
 	// Avoid indexing auto-generated Summary into the intro record when full content
@@ -239,21 +273,25 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 	if introSnip == "" {
 		introSnip = pageSnippet
 	}
-	introRec := newBaseRecord("", in.Title, introSnip, nil)
+	introEst := 16
+	if intro != nil {
+		introEst = len(intro.Body)/8 + 16
+	}
+	introRec := newBaseRecord("", in.Title, introSnip, nil, introEst)
 	pos := 0
 	introRec.titleLen = addFieldTokens(&introRec, "title", in.Title, &pos)
 	if in.LinkTitle != "" && in.LinkTitle != in.Title {
 		addFieldTokens(&introRec, "linktitle", in.LinkTitle, &pos)
 	}
-	if parentCrumbsText != "" {
-		addFieldTokens(&introRec, "headings", parentCrumbsText, &pos)
+	for _, c := range parentCrumbs {
+		addFieldTokens(&introRec, "headings", c, &pos)
 	}
 	if !cfg.HasContentField() {
 		addFieldTokens(&introRec, "summary", in.Summary, &pos)
 	}
 	addFieldTokens(&introRec, "description", in.Description, &pos)
-	if len(in.Keywords) > 0 {
-		addFieldTokens(&introRec, "keywords", strings.Join(in.Keywords, " "), &pos)
+	for _, kw := range in.Keywords {
+		addFieldTokens(&introRec, "keywords", kw, &pos)
 	}
 	for k, v := range in.ExtraFields {
 		addFieldTokens(&introRec, k, v, &pos)
@@ -274,14 +312,16 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 		if snip == "" {
 			snip = pageSnippet
 		}
-		rec := newBaseRecord(sec.Anchor, sec.Title, snip, sec.LocalCrumbs)
+		rec := newBaseRecord(sec.Anchor, sec.Title, snip, sec.LocalCrumbs, len(sec.Body)/8+16)
 		rpos := 0
 		rec.titleLen = addFieldTokens(&rec, "title", sec.Title, &rpos)
 		if in.Title != "" && in.Title != sec.Title {
 			addFieldTokens(&rec, "headings", in.Title, &rpos)
 		}
 		if len(sec.LocalCrumbs) > 1 {
-			addFieldTokens(&rec, "headings", strings.Join(sec.LocalCrumbs[:len(sec.LocalCrumbs)-1], " "), &rpos)
+			for _, c := range sec.LocalCrumbs[:len(sec.LocalCrumbs)-1] {
+				addFieldTokens(&rec, "headings", c, &rpos)
+			}
 		}
 		addFieldTokens(&rec, "headings", sec.Headings, &rpos)
 		addFieldTokens(&rec, "content", sec.Body, &rpos)
@@ -451,26 +491,28 @@ type metaPayload struct {
 	Inline           *chunkPayload               `json:"inline,omitempty"`
 }
 
-type posting struct {
-	recID int
-	occ   termOccurrence
-}
-
 func buildIndexOutput(cfg Config, lang string, analyzer *Analyzer, schema FieldSchema, pages []*IndexedPage, hashFiles bool) (IndexOutput, error) {
+	totalRecs := 0
+	for _, p := range pages {
+		totalRecs += len(p.Records)
+	}
+
 	var (
-		metaPages   = make([][]any, len(pages))
-		pageOffsets = make([]int, len(pages))
-		lens        []int
-		titleLens   []int
-		levels      []int
-		hasLevels   bool
-		metaRecords [][]any
-		totalWords  int
-		hasMultiRec bool
-		inverted    = make(map[string][]posting)
-		rawFacets   = make(map[string]map[string][]int) // facet -> value -> []pageID
+		metaPages     = make([][]any, len(pages))
+		pageOffsets   = make([]int, len(pages))
+		lens          = make([]int, 0, totalRecs)
+		titleLens     = make([]int, 0, totalRecs)
+		levels        = make([]int, 0, totalRecs)
+		hasLevels     bool
+		metaRecords   = make([][]any, 0, totalRecs)
+		totalWords    int
+		hasMultiRec   bool
+		termFlatSizes = make(map[string]int, totalRecs*4)
+		totalFlatInts int
+		rawFacets     = make(map[string]map[string][]int) // facet -> value -> []pageID
 	)
 
+	// Pass 1: collect metadata, facets, and exact flat posting size per term.
 	for pageID, p := range pages {
 		crumbs := p.Crumbs
 		if crumbs == nil {
@@ -496,8 +538,8 @@ func buildIndexOutput(cfg Config, lang string, analyzer *Analyzer, schema FieldS
 			}
 		}
 
-		for _, rec := range p.Records {
-			recID := len(metaRecords)
+		for i := range p.Records {
+			rec := &p.Records[i]
 			localCrumbs := rec.localCrumbs
 			if localCrumbs == nil {
 				localCrumbs = []string{}
@@ -516,8 +558,14 @@ func buildIndexOutput(cfg Config, lang string, analyzer *Analyzer, schema FieldS
 			}
 			totalWords += rec.wordCount
 
-			for term, occ := range rec.terms {
-				inverted[term] = append(inverted[term], posting{recID: recID, occ: occ})
+			for j := range rec.terms {
+				e := &rec.terms[j]
+				n := 3
+				if cfg.Positions {
+					n += int(e.tf)
+				}
+				termFlatSizes[e.term] += n
+				totalFlatInts += n
 			}
 		}
 	}
@@ -546,40 +594,53 @@ func buildIndexOutput(cfg Config, lang string, analyzer *Analyzer, schema FieldS
 		}
 	}
 
-	// Sort vocabulary and encode flat postings per word.
-	vocab := make([]string, 0, len(inverted))
-	for w := range inverted {
+	// Sort vocabulary and pre-slice one contiguous backing arena for all flat postings.
+	vocab := make([]string, 0, len(termFlatSizes))
+	for w := range termFlatSizes {
 		vocab = append(vocab, w)
 	}
 	sort.Strings(vocab)
 
+	wordIdx := make(map[string]int, len(vocab))
 	flatPostings := make([][]int, len(vocab))
+	arena := make([]int, totalFlatInts)
 	approxBytes := 0
+	off := 0
 	for i, w := range vocab {
-		ps := inverted[w]
-		var flat []int
-		if cfg.Positions {
-			flat = make([]int, 0, len(ps)*4)
-		} else {
-			flat = make([]int, 0, len(ps)*3)
-		}
-		prevRec := 0
-		for _, p := range ps {
-			recDelta := p.recID - prevRec
-			prevRec = p.recID
-			if cfg.Positions {
-				flat = append(flat, recDelta, p.occ.fieldMask, len(p.occ.positions))
-				prevPos := 0
-				for _, pos := range p.occ.positions {
-					flat = append(flat, pos-prevPos)
-					prevPos = pos
+		wordIdx[w] = i
+		sz := termFlatSizes[w]
+		flatPostings[i] = arena[off : off : off+sz]
+		off += sz
+		approxBytes += len(w) + 4 + sz*3
+	}
+
+	// Pass 2: delta-encode postings directly into the pre-sized flat slices.
+	prevRec := make([]int, len(vocab))
+	recID := 0
+	for _, p := range pages {
+		for i := range p.Records {
+			rec := &p.Records[i]
+			for j := range rec.terms {
+				e := &rec.terms[j]
+				wi := wordIdx[e.term]
+				recDelta := recID - prevRec[wi]
+				prevRec[wi] = recID
+				flat := flatPostings[wi]
+				if cfg.Positions {
+					flat = append(flat, recDelta, int(e.fieldMask), int(e.tf), int(e.firstPos))
+					prevPos := int(e.firstPos)
+					for _, pos := range e.extraPos {
+						p := int(pos)
+						flat = append(flat, p-prevPos)
+						prevPos = p
+					}
+				} else {
+					flat = append(flat, recDelta, int(e.fieldMask), int(e.tf))
 				}
-			} else {
-				flat = append(flat, recDelta, p.occ.fieldMask, p.occ.tf)
+				flatPostings[wi] = flat
 			}
+			recID++
 		}
-		flatPostings[i] = flat
-		approxBytes += len(w) + 4 + len(flat)*3
 	}
 
 	if lens == nil {

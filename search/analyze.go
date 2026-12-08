@@ -17,23 +17,26 @@ import (
 	"strings"
 	"sync"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/gohugoio/hugo/search/internal/snowball"
 	"golang.org/x/text/unicode/norm"
 )
 
 const (
-	normVersion   = "v1"
-	maxTokenRunes = 64
+	normVersion      = "v1"
+	maxTokenRunes    = 64
+	maxPoolStemCache = 4096
 )
 
 // Analyzer normalizes, tokenizes, and stems text identically to the embedded JS client.
 type Analyzer struct {
-	lang      string
-	algorithm string
-	stemFn    snowball.StemFunc
-	envPool   sync.Pool
-	stemCache sync.Map // string -> string
+	lang          string
+	algorithm     string
+	stemFn        snowball.StemFunc
+	envPool       sync.Pool
+	stemCache     sync.Map // string -> string
+	localStemPool sync.Pool
 }
 
 // NewAnalyzer creates an Analyzer for the given BCP-47 language tag.
@@ -46,6 +49,9 @@ func NewAnalyzer(lang string) *Analyzer {
 	}
 	a.envPool.New = func() any {
 		return snowball.NewEnv("")
+	}
+	a.localStemPool.New = func() any {
+		return make(map[string]string, 256)
 	}
 	return a
 }
@@ -85,11 +91,26 @@ func (a *Analyzer) Tokenize(text string) []string {
 	if text == "" {
 		return nil
 	}
+	var tokens []string
+	a.ForEachToken(text, func(tok string) {
+		tokens = append(tokens, tok)
+	})
+	return tokens
+}
+
+// ForEachToken normalizes, splits (with CJK/Thai bigrams), stems, and streams tokens to fn.
+func (a *Analyzer) ForEachToken(text string, fn func(tok string)) {
+	if text == "" {
+		return
+	}
+	if isASCII(text) {
+		a.forEachTokenASCII(text, fn)
+		return
+	}
 	normalized := normalizeText(text)
 	var (
-		tokens []string
-		word   []rune
-		cjk    []rune
+		word []rune
+		cjk  []rune
 	)
 
 	flushWord := func() {
@@ -108,7 +129,7 @@ func (a *Analyzer) Tokenize(text string) []string {
 			if end-start > maxTokenRunes {
 				end = start + maxTokenRunes
 			}
-			tokens = append(tokens, a.Stem(string(word[start:end])))
+			fn(a.Stem(string(word[start:end])))
 		}
 		word = word[:0]
 	}
@@ -119,12 +140,12 @@ func (a *Analyzer) Tokenize(text string) []string {
 			return
 		}
 		if n == 1 {
-			tokens = append(tokens, string(cjk[0]))
+			fn(string(cjk[0]))
 		} else {
 			var pair [2]rune
 			for i := 0; i < n-1; i++ {
 				pair[0], pair[1] = cjk[i], cjk[i+1]
-				tokens = append(tokens, string(pair[:]))
+				fn(string(pair[:]))
 			}
 		}
 		cjk = cjk[:0]
@@ -147,7 +168,76 @@ func (a *Analyzer) Tokenize(text string) []string {
 	}
 	flushWord()
 	flushCJK()
-	return tokens
+}
+
+func isASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
+}
+
+func (a *Analyzer) forEachTokenASCII(text string, fn func(tok string)) {
+	local := a.localStemPool.Get().(map[string]string)
+	defer a.localStemPool.Put(local)
+
+	var buf [maxTokenRunes]byte
+	n := 0
+	overflow := false
+
+	flush := func() {
+		if n == 0 {
+			return
+		}
+		end := n
+		if !overflow {
+			for end > 0 && buf[end-1] == '\'' {
+				end--
+			}
+		}
+		if end > 0 {
+			b := buf[:end]
+			if stemmed, ok := local[string(b)]; ok {
+				fn(stemmed)
+			} else {
+				w := string(b)
+				stemmed := a.Stem(w)
+				if len(local) < maxPoolStemCache {
+					local[w] = stemmed
+				}
+				fn(stemmed)
+			}
+		}
+		n = 0
+		overflow = false
+	}
+
+	for i := 0; i < len(text); i++ {
+		c := text[i]
+		if c >= 'A' && c <= 'Z' {
+			c |= 0x20
+		}
+		if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') {
+			if n < maxTokenRunes {
+				buf[n] = c
+				n++
+			} else {
+				overflow = true
+			}
+		} else if c == '\'' && n > 0 {
+			if n < maxTokenRunes {
+				buf[n] = '\''
+				n++
+			} else {
+				overflow = true
+			}
+		} else {
+			flush()
+		}
+	}
+	flush()
 }
 
 // normalizeText applies locale-independent lowercase, NFD decomposition, and strips combining marks.
