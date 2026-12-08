@@ -3,7 +3,7 @@ parameters:
 defaults: &defaults
   resource_class: large
   docker:
-      - image: golang:1.27.4-bookworm
+      - image: golang:1.27.5-bookworm
 environment: &buildenv
       GOMODCACHE: /root/project/gomodcache
 version: 2.1
