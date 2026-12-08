@@ -286,7 +286,7 @@ func (s *Site) renderPaginator(p *pageState, templ *tplimpl.TemplInfo) error {
 
 	if f.IsHTML && !s.Conf.Pagination().DisableAliases {
 		// Write alias for page 1
-		d.Addends = fmt.Sprintf("/%s/%d", paginatePath, 1)
+		d.Addends = page.PaginationAddend(paginatePath, 1)
 		targetPaths := page.CreateTargetPaths(d)
 
 		if err := s.writeDestAlias(targetPaths.TargetFilename, p.Permalink(), f, p); err != nil {
@@ -299,7 +299,7 @@ func (s *Site) renderPaginator(p *pageState, templ *tplimpl.TemplInfo) error {
 	for current := p.paginator.current.Next(); current != nil; current = current.Next() {
 
 		p.paginator.current = current
-		d.Addends = fmt.Sprintf("/%s/%d", paginatePath, current.PageNumber())
+		d.Addends = page.PaginationAddend(paginatePath, current.PageNumber())
 		targetPaths := page.CreateTargetPaths(d)
 
 		if err := s.renderAndWritePage(
