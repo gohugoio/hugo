@@ -95,7 +95,7 @@ func (b *Segments) compile() error {
 
 func (s *segmentsBuilder) buildOne(f []SegmentMatcherFields) (predicate.PR[SegmentQuery], error) {
 	if f == nil {
-		return matchNothing, nil
+		return nil, nil
 	}
 	var (
 		result  predicate.PR[SegmentQuery]

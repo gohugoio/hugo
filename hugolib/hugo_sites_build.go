@@ -430,6 +430,8 @@ func (h *HugoSites) render(l logg.LevelLogger, config *BuildCfg) error {
 		siteRenderContext.languageIdx = s.siteVector.Language()
 		h.currentSite = s
 		for siteOutIdx, renderFormat := range s.renderFormats {
+			sitesOutIdx := i
+			i++
 			if s.conf.Segments.Config.SegmentFilter.ShouldExcludeCoarse(segments.SegmentQuery{Output: renderFormat.Name, Site: s.siteVector}) {
 				l.Logf("skip output format %q for site %s not matching segments set in --renderSegments", renderFormat.Name, dimensionNames)
 				continue
@@ -437,8 +439,7 @@ func (h *HugoSites) render(l logg.LevelLogger, config *BuildCfg) error {
 
 			if err := func() error {
 				siteRenderContext.outIdx = siteOutIdx
-				siteRenderContext.sitesOutIdx = i
-				i++
+				siteRenderContext.sitesOutIdx = sitesOutIdx
 
 				isSearchFormat := s.conf.Search.Enable && strings.EqualFold(renderFormat.Name, s.conf.Search.OutputFormat)
 				if config.IndexSearch && (!isSearchFormat || !s.searchState.dirty.Load()) {
