@@ -207,6 +207,8 @@ func (c ConfigLanguage) GetConfigSection(s string) any {
 		return c.m.Modules
 	case "deployment":
 		return c.config.Deployment
+	case "search":
+		return c.config.Search
 	case "httpCacheCompiled":
 		return c.config.C.HTTPCache
 	default:

@@ -46,6 +46,7 @@ import (
 	"github.com/gohugoio/hugo/resources/images"
 	"github.com/gohugoio/hugo/resources/page"
 	"github.com/gohugoio/hugo/resources/page/pagemeta"
+	"github.com/gohugoio/hugo/search"
 	"github.com/mitchellh/mapstructure"
 	"github.com/spf13/afero"
 	"github.com/spf13/cast"
@@ -367,6 +368,19 @@ var allDecoderSetups = map[string]decodeWeight{
 			}
 			return nil
 		},
+	},
+	"search": {
+		key: "search",
+		decode: func(d decodeWeight, p decodeConfig) error {
+			var err error
+			if p.p.IsSet(d.key) {
+				p.c.Search, err = search.DecodeConfig(p.p.Get(d.key))
+			} else {
+				p.c.Search = search.DefaultConfig()
+			}
+			return err
+		},
+		getInitializer: func(c *Config) configInitializer { return &c.Search },
 	},
 
 	"cascade": {

@@ -645,6 +645,9 @@ type BuildCfg struct {
 	// This is a partial re-render of some selected pages.
 	PartialReRender bool
 
+	// IndexSearch flushes any dirty search indexes without re-rendering pages.
+	IndexSearch bool
+
 	// Set in server mode when the last build failed for some reason.
 	ErrRecovery bool
 

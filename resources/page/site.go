@@ -32,6 +32,7 @@ import (
 
 	"github.com/gohugoio/hugo/langs"
 	"github.com/gohugoio/hugo/navigation"
+	"github.com/gohugoio/hugo/resources/resource"
 )
 
 // Site represents a site. There can be multiple sites in a multilingual setup.
@@ -124,6 +125,10 @@ type Site interface {
 
 	// LanguagePrefix returns the language prefix for this site.
 	LanguagePrefix() string
+
+	// SearchClient returns the embedded JavaScript search client Resource for this site,
+	// or nil if search is not enabled.
+	SearchClient() (resource.Resource, error)
 
 	hstore.StoreProvider
 
@@ -298,6 +303,10 @@ func (s *siteWrapper) LanguagePrefix() string {
 	return s.s.LanguagePrefix()
 }
 
+func (s *siteWrapper) SearchClient() (resource.Resource, error) {
+	return s.s.SearchClient()
+}
+
 func (s *siteWrapper) Store() *hstore.Scratch {
 	return s.s.Store()
 }
@@ -369,6 +378,10 @@ func (t testSite) IsDefault() bool {
 
 func (s testSite) LanguagePrefix() string {
 	return ""
+}
+
+func (t testSite) SearchClient() (resource.Resource, error) {
+	return nil, nil
 }
 
 func (t testSite) Languages() langs.Languages {
