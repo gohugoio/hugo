@@ -577,3 +577,40 @@ title: p1
 		`<img src="#ZgotmplZ" alt="imgfile">`,
 	)
 }
+
+// See issue 15735.
+func TestEmbeddedRenderHookProtocolRelativeURLs(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = 'https://example.org/'
+disableKinds = ['home', 'section', 'taxonomy', 'term', 'rss', 'sitemap']
+-- layouts/page.html --
+{{ .Content }}
+-- assets/x/a.png --
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==
+-- content/x.md --
+---
+title: x
+---
+-- content/p1.md --
+---
+title: p1
+---
+[Remote](//example.com/x)
+[RemoteTriple](///example.com/x)
+
+![Remote](//example.com/x/a.png)
+![RemoteTriple](///example.com/x/a.png)
+`
+
+	b := hugolib.Test(t, files)
+
+	b.AssertFileContent("public/p1/index.html",
+		`<a href="//example.com/x">Remote</a>`,
+		`<a href="///example.com/x">RemoteTriple</a>`,
+		`<img src="//example.com/x/a.png" alt="Remote">`,
+		`<img src="///example.com/x/a.png" alt="RemoteTriple">`,
+	)
+}
