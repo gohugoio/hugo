@@ -61,7 +61,7 @@ style = 'dark'
 
 [languages]
 [languages.ar]
-languagedirection = 'rtl'
+direction = 'rtl'
 title = 'مدونتي'
 weight = 2
 [languages.en]
