@@ -152,6 +152,7 @@ func New(opts Options) Logger {
 		infol:       l.WithLevel(logg.LevelInfo),
 		warnl:       l.WithLevel(logg.LevelWarn),
 		errorl:      l.WithLevel(logg.LevelError),
+		suppressed:  opts.SuppressStatements,
 	}
 }
 
@@ -186,6 +187,7 @@ type Logger interface {
 	Erroridf(id, format string, v ...any)
 	Errorln(v ...any)
 	Errors() string
+	IsSuppressed(id string) bool
 	Info() logg.LevelLogger
 	InfoCommand(command string) logg.LevelLogger
 	Infof(format string, v ...any)
@@ -222,6 +224,7 @@ type logAdapter struct {
 	infol       logg.LevelLogger
 	warnl       logg.LevelLogger
 	errorl      logg.LevelLogger
+	suppressed  map[string]bool
 }
 
 func (l *logAdapter) Debug() logg.LevelLogger {
@@ -337,6 +340,10 @@ func (l *logAdapter) Errors() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.errors.String()
+}
+
+func (l *logAdapter) IsSuppressed(id string) bool {
+	return l.suppressed[strings.ToLower(id)]
 }
 
 func (l *logAdapter) Erroridf(id, format string, v ...any) {
