@@ -2,7 +2,7 @@
 {{- $href := $u.String -}}
 {{- if strings.HasPrefix .Destination "#" -}}
 	{{- $href = printf "%s#%s" .PageInner.RelPermalink $u.EscapedFragment -}}
-{{- else if and $href (not $u.IsAbs) -}}
+{{- else if and $href (not $u.IsAbs) (not (strings.HasPrefix .Destination "//")) -}}
 	{{- $path := strings.TrimPrefix "./" $u.Path -}}
 	{{- with or
 		($.PageInner.GetPage $path)
