@@ -14,8 +14,12 @@
 package pandoc_test
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
+	qt "github.com/frankban/quicktest"
+	"github.com/gohugoio/hugo/htesting"
 	"github.com/gohugoio/hugo/hugolib"
 	"github.com/gohugoio/hugo/markup/pandoc"
 )
@@ -94,4 +98,36 @@ href="https://doi.org/10.1038/171737a0">10.1038/171737a0</a>.</div>
 </div>
 </div>`,
 	)
+}
+
+func TestMathMethodProbeOnce(t *testing.T) {
+	if htesting.IsWindows() {
+		t.Skip("requires a POSIX shell")
+	}
+
+	c := qt.New(t)
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "pandoc")
+	c.Assert(os.WriteFile(bin, []byte(`#!/bin/sh
+[ "$2" = --dump-args ] && echo probe >> "$0.log"
+echo "$@"
+`), 0o755), qt.IsNil)
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	b := hugolib.Test(t, `
+-- hugo.toml --
+[security.exec]
+allow = ['pandoc']
+-- layouts/page.html --
+{{ .Content }}
+-- content/p1.pdc --
+one
+-- content/p2.pdc --
+two
+`)
+	b.AssertFileContent("public/p1/index.html", "--math-method=mathjax")
+	b.AssertFileContent("public/p2/index.html", "--math-method=mathjax")
+	probes, err := os.ReadFile(bin + ".log")
+	c.Assert(err, qt.IsNil)
+	c.Assert(string(probes), qt.Equals, "probe\n")
 }
