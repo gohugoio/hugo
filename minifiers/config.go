@@ -14,6 +14,7 @@
 package minifiers
 
 import (
+	encjson "encoding/json"
 	"fmt"
 
 	"github.com/gohugoio/hugo/common/hmaps"
@@ -62,6 +63,23 @@ type TdewolffConfig struct {
 	JSON json.Minifier
 	SVG  svg.Minifier
 	XML  xml.Minifier
+}
+
+// MarshalJSON omits the CSS Inline setting, which is for internal use, and the
+// deprecated HTML KeepConditionalComments setting.
+func (c TdewolffConfig) MarshalJSON() ([]byte, error) {
+	type alias TdewolffConfig
+	b, err := encjson.Marshal(alias(c))
+	if err != nil {
+		return nil, err
+	}
+	var m map[string]map[string]any
+	if err := encjson.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	delete(m["CSS"], "Inline")
+	delete(m["HTML"], "KeepConditionalComments")
+	return encjson.Marshal(m)
 }
 
 type MinifyConfig struct {
