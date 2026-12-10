@@ -103,10 +103,10 @@ func (m *Ordered[K, T]) Keys() []K {
 
 // Values returns the values in the order they were added.
 func (m *Ordered[K, T]) Values() []T {
-	if m == nil {
+	if m == nil || len(m.keys) == 0 {
 		return nil
 	}
-	var values []T
+	values := make([]T, 0, len(m.keys))
 	for _, k := range m.keys {
 		values = append(values, m.values[k])
 	}

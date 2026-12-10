@@ -213,7 +213,7 @@ func (c *convertCommand) copyContentDirsForOutput(pagesBackedByFile page.Pages) 
 		contentDirs[filepath.Clean(contentDir)] = true
 	}
 
-	var contentDirList []string
+	contentDirList := make([]string, 0, len(contentDirs))
 	for contentDir := range contentDirs {
 		contentDirList = append(contentDirList, contentDir)
 	}

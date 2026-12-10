@@ -49,10 +49,7 @@ func (p *PathSpec) AbsURL(in string, addLanguage bool) string {
 		if prefix != "" {
 			hasPrefix := false
 			// avoid adding language prefix if already present
-			in2 := in
-			if strings.HasPrefix(in, "/") {
-				in2 = in[1:]
-			}
+			in2 := strings.TrimPrefix(in, "/")
 			if in2 == prefix {
 				hasPrefix = true
 			} else {
@@ -107,21 +104,14 @@ func (p *PathSpec) RelURL(in string, addLanguage bool) string {
 		return in
 	}
 
-	u := in
-
-	if strings.HasPrefix(in, baseURL) {
-		u = strings.TrimPrefix(u, baseURL)
-	}
+	u := strings.TrimPrefix(in, baseURL)
 
 	if addLanguage {
 		prefix := p.GetLanguagePrefix()
 		if prefix != "" {
 			hasPrefix := false
 			// avoid adding language prefix if already present
-			in2 := in
-			if strings.HasPrefix(in, "/") {
-				in2 = in[1:]
-			}
+			in2 := strings.TrimPrefix(in, "/")
 			if in2 == prefix {
 				hasPrefix = true
 			} else {

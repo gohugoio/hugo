@@ -14,6 +14,7 @@
 package search
 
 import (
+	"bytes"
 	"io"
 	"slices"
 	"strings"
@@ -210,7 +211,7 @@ func readIDAttr(z *html.Tokenizer) string {
 	for {
 		k, v, more := z.TagAttr()
 		if string(k) == "id" {
-			return strings.TrimSpace(string(v))
+			return string(bytes.TrimSpace(v))
 		}
 		if !more {
 			return ""

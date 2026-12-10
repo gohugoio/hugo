@@ -14,11 +14,11 @@
 package config
 
 import (
+	"cmp"
 	"fmt"
 	"net/http"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/bep/logg"
@@ -355,8 +355,8 @@ func (s *Server) MatchHeaders(pattern string) []types.KeyValueStr {
 		}
 	}
 
-	sort.Slice(matches, func(i, j int) bool {
-		return matches[i].Key < matches[j].Key
+	slices.SortFunc(matches, func(a, b types.KeyValueStr) int {
+		return cmp.Compare(a.Key, b.Key)
 	})
 
 	return matches

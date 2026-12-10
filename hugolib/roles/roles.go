@@ -18,7 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
-	"sort"
+	"slices"
 
 	"github.com/gohugoio/hugo/common/paths"
 	"github.com/gohugoio/hugo/common/predicate"
@@ -163,18 +163,17 @@ func (r *RolesInternal) init(defaultContentRole string) (string, error) {
 	}
 
 	// Sort by weight if set, then by name.
-	sort.SliceStable(r.Sorted, func(i, j int) bool {
-		ri, rj := r.Sorted[i], r.Sorted[j]
+	slices.SortStableFunc(r.Sorted, func(ri, rj RoleInternal) int {
 		if ri.Weight == rj.Weight {
-			return ri.Name < rj.Name
+			return cmp.Compare(ri.Name, rj.Name)
 		}
 		if rj.Weight == 0 {
-			return true
+			return -1
 		}
 		if ri.Weight == 0 {
-			return false
+			return 1
 		}
-		return ri.Weight < rj.Weight
+		return cmp.Compare(ri.Weight, rj.Weight)
 	})
 
 	if !defaultSeen {

@@ -22,7 +22,6 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -293,7 +292,7 @@ func (c *Config) CompileConfig(logger loggers.Logger) error {
 	if err != nil {
 		return fmt.Errorf("failed to parse timeout: %s", err)
 	}
-	disabledKinds := make(map[string]bool)
+	disabledKinds := make(map[string]bool, len(c.DisableKinds))
 	for _, kind := range c.DisableKinds {
 		kind = strings.ToLower(kind)
 		if newKind := kinds.IsDeprecatedAndReplacedWith(kind); newKind != "" {
@@ -349,7 +348,7 @@ func (c *Config) CompileConfig(logger loggers.Logger) error {
 		c.DefaultOutputFormat = defaultOutputFormat.Name
 	}
 
-	disabledLangs := make(map[string]bool)
+	disabledLangs := make(map[string]bool, len(c.DisableLanguages))
 	for _, lang := range c.DisableLanguages {
 		disabledLangs[lang] = true
 	}
@@ -358,7 +357,7 @@ func (c *Config) CompileConfig(logger loggers.Logger) error {
 		c.IgnoreLogs[i] = strings.ToLower(s)
 	}
 
-	ignoredLogIDs := make(map[string]bool)
+	ignoredLogIDs := make(map[string]bool, len(c.IgnoreLogs))
 	for _, err := range c.IgnoreLogs {
 		ignoredLogIDs[err] = true
 	}
@@ -1201,12 +1200,8 @@ func decodeConfigFromParams(fs afero.Fs, logger loggers.Logger, bcfg config.Base
 	}
 
 	// Sort them to get the dependency order right.
-	sort.Slice(decoderSetups, func(i, j int) bool {
-		ki, kj := decoderSetups[i], decoderSetups[j]
-		if ki.weight == kj.weight {
-			return ki.key < kj.key
-		}
-		return ki.weight < kj.weight
+	slices.SortFunc(decoderSetups, func(ki, kj decodeWeight) int {
+		return cmp.Or(cmp.Compare(ki.weight, kj.weight), cmp.Compare(ki.key, kj.key))
 	})
 
 	for _, v := range decoderSetups {

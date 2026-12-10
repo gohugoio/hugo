@@ -304,7 +304,7 @@ func (i *imageResource) Fill(spec string) (images.ImageResource, error) {
 func (i *imageResource) Filter(filters ...any) (images.ImageResource, error) {
 	var confMain images.ImageConfig
 
-	var gfilters []gift.Filter
+	gfilters := make([]gift.Filter, 0, len(filters))
 
 	for _, f := range filters {
 		gfilters = append(gfilters, images.ToFilters(f)...)
@@ -558,16 +558,14 @@ func (i *imageResource) relTargetPathFromConfig(conf images.ImageConfig, imaging
 	// Do not change.
 	const imageHashPrefix = "_hu_"
 
-	huIdx := strings.LastIndex(p1, imageHashPrefix)
 	incomingID := ""
-	if huIdx > -1 {
-		incomingID = p1[huIdx+len(imageHashPrefix):]
-		p1 = p1[:huIdx]
+	if before, after, found := strings.CutLast(p1, imageHashPrefix); found {
+		p1, incomingID = before, after
 	}
 
 	hash := hashing.HashStringHex(incomingID, i.hash(), conf.Key, imagingConfigSourceHash)
 	rp := i.getResourcePaths()
-	rp.File = fmt.Sprintf("%s%s%s%s", p1, imageHashPrefix, hash, p2)
+	rp.File = p1 + imageHashPrefix + hash + p2
 
 	return rp
 }

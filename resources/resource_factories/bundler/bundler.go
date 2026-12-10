@@ -118,7 +118,7 @@ func (c *Client) Concat(targetPath string, r resource.Resources) (resource.Resou
 		))
 
 		concatr := func() (hugio.ReadSeekCloser, error) {
-			var rcsources []hugio.ReadSeekCloser
+			rcsources := make([]hugio.ReadSeekCloser, 0, len(r))
 			for _, s := range r {
 				rcr, ok := s.(resource.ReadSeekCloserResource)
 				if !ok {

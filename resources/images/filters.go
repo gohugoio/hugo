@@ -188,7 +188,7 @@ func (*Filters) Padding(args ...any) gift.Filter {
 		}
 	}
 
-	var vals []int
+	vals := make([]int, 0, len(args))
 	for _, v := range args {
 		vi := cast.ToInt(v)
 		if vi > 5000 {
@@ -250,7 +250,7 @@ func (*Filters) Dither(options ...any) gift.Filter {
 		panic("palette must have at least two colors")
 	}
 
-	var palette []color.Color
+	palette := make([]color.Color, 0, len(ditherOptions.Colors))
 	for _, c := range ditherOptions.Colors {
 		cc, ok, err := ToColorGo(c)
 		if !ok || err != nil {

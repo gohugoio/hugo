@@ -28,7 +28,6 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 )
@@ -150,17 +149,10 @@ func (c *Inspector) MethodsFromTypes(include []reflect.Type, exclude []reflect.T
 		}
 	}
 
-	sort.SliceStable(methods, func(i, j int) bool {
-		mi, mj := methods[i], methods[j]
-
+	slices.SortStableFunc(methods, func(mi, mj Method) int {
 		wi := c.methodWeight[mi.OwnerName][mi.Name]
 		wj := c.methodWeight[mj.OwnerName][mj.Name]
-
-		if wi == wj {
-			return mi.Name < mj.Name
-		}
-
-		return wi < wj
+		return cmp.Or(cmp.Compare(wi, wj), cmp.Compare(mi.Name, mj.Name))
 	})
 
 	return methods
@@ -356,7 +348,7 @@ func (m Methods) Imports() []string {
 	}
 	if len(pkgImports) > 0 {
 		pkgImports = uniqueNonEmptyStrings(pkgImports)
-		sort.Strings(pkgImports)
+		slices.Sort(pkgImports)
 	}
 	return pkgImports
 }
@@ -486,7 +478,7 @@ func packageName(e ast.Expr) string {
 	case *ast.Ident:
 		return tp.Name
 	case *ast.SelectorExpr:
-		return fmt.Sprintf("%s.%s", packageName(tp.X), packageName(tp.Sel))
+		return packageName(tp.X) + "." + packageName(tp.Sel)
 	}
 	return ""
 }

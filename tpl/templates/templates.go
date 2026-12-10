@@ -94,7 +94,7 @@ func (ns *Namespace) Inner(ctx context.Context, data any) (any, error) {
 	// Signal that inner exists.
 	id.Bool = true
 
-	partialName := fmt.Sprintf("%s%s", tplimpl.PartialDecoratorPrefix, id.Str)
+	partialName := tplimpl.PartialDecoratorPrefix + id.Str
 
 	v, err := ns.partialsNs.Include(ctx, partialName, data)
 
@@ -147,7 +147,7 @@ func (ns *Namespace) DoDefer(ctx context.Context, id string, optsv any) string {
 		key = strconv.FormatUint(defferedIDCounter.Add(1), 10)
 	}
 
-	id = fmt.Sprintf("%s_%s%s", id, key, tpl.HugoDeferredTemplateSuffix)
+	id = id + "_" + key + tpl.HugoDeferredTemplateSuffix
 
 	_, _ = ns.deps.BuildState.DeferredExecutions.Executions.GetOrCreate(id,
 		func() (*tpl.DeferredExecution, error) {

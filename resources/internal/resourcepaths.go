@@ -76,7 +76,7 @@ func (d ResourcePaths) TargetPaths() []string {
 		return []string{d.TargetPath()}
 	}
 
-	var paths []string
+	paths := make([]string, 0, len(d.TargetBasePaths))
 	for _, p := range d.TargetBasePaths {
 		paths = append(paths, p+d.TargetPath())
 	}

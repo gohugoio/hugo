@@ -810,7 +810,7 @@ func DecodeFrontMatterConfig(cfg config.Provider) (FrontmatterConfig, error) {
 }
 
 func addDateFieldAliases(values []string) []string {
-	var complete []string
+	complete := make([]string, 0, len(values))
 
 	for _, v := range values {
 		complete = append(complete, v)

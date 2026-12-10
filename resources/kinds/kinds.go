@@ -15,7 +15,7 @@ package kinds
 
 import (
 	"cmp"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -61,8 +61,8 @@ func init() {
 	}
 
 	// Sort the slices for determinism.
-	sort.Strings(AllKindsInPages)
-	sort.Strings(AllKinds)
+	slices.Sort(AllKindsInPages)
+	slices.Sort(AllKinds)
 }
 
 var kindMapMain = map[string]string{

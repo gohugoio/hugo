@@ -14,7 +14,6 @@
 package identity
 
 import (
-	"fmt"
 	"math"
 	"sync"
 
@@ -486,7 +485,7 @@ type ManagerIdentity struct {
 }
 
 func (p ManagerIdentity) String() string {
-	return fmt.Sprintf("%s:%s", p.Identity.IdentifierBase(), p.Manager.IdentifierBase())
+	return p.Identity.IdentifierBase() + ":" + p.Manager.IdentifierBase()
 }
 
 type searchID struct {

@@ -14,6 +14,7 @@
 package media
 
 import (
+	"cmp"
 	"fmt"
 	"path/filepath"
 	"reflect"
@@ -97,8 +98,8 @@ type ContentTypes struct {
 }
 
 func (t *ContentTypes) init(types Types) {
-	sort.Slice(t.types, func(i, j int) bool {
-		return t.types[i].Type < t.types[j].Type
+	slices.SortFunc(t.types, func(a, b Type) int {
+		return cmp.Compare(a.Type, b.Type)
 	})
 
 	if tt, ok := types.GetByType(t.HTML.Type); ok {

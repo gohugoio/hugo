@@ -15,7 +15,7 @@ package jsconfig
 
 import (
 	"path/filepath"
-	"sort"
+	"slices"
 
 	"github.com/bep/helpers/maphelpers"
 )
@@ -52,7 +52,7 @@ func (b *Builder) Build(dir string) *Config {
 	if len(roots) == 0 {
 		return nil
 	}
-	sort.Strings(roots)
+	slices.Sort(roots)
 	conf := newJSConfig()
 	conf.CompilerOptions.Paths["*"] = roots
 	return conf

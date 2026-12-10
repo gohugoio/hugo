@@ -15,7 +15,7 @@ package hstore
 
 import (
 	"reflect"
-	"sort"
+	"slices"
 	"sync"
 
 	"github.com/gohugoio/hugo/common/collections"
@@ -138,12 +138,12 @@ func (c *Scratch) GetSortedMapValues(key string) any {
 	}
 
 	unsortedMap := c.values[key].(map[string]any)
-	var keys []string
+	keys := make([]string, 0, len(unsortedMap))
 	for mapKey := range unsortedMap {
 		keys = append(keys, mapKey)
 	}
 
-	sort.Strings(keys)
+	slices.Sort(keys)
 
 	sortedArray := make([]any, len(unsortedMap))
 	for i, mapKey := range keys {

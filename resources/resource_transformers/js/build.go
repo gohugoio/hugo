@@ -19,7 +19,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/evanw/esbuild/pkg/api"
@@ -31,6 +31,11 @@ import (
 
 	"github.com/gohugoio/hugo/resources"
 	"github.com/gohugoio/hugo/resources/resource"
+)
+
+var (
+	cssSourceMapRe = regexp.MustCompile(`/\*# sourceMappingURL=.*\n?`)
+	jsSourceMapRe  = regexp.MustCompile(`//# sourceMappingURL=.*\n?`)
 )
 
 // Client context for ESBuild.
@@ -125,7 +130,7 @@ func (c *Client) transform(opts esbuild.Options, transformCtx *resources.Resourc
 		}
 	}
 
-	sort.Slice(artifacts, func(i, j int) bool { return artifacts[i].RelPermalink() < artifacts[j].RelPermalink() })
+	slices.SortFunc(artifacts, func(a, b resources.Artifact) int { return cmp.Compare(a.RelPermalink(), b.RelPermalink()) })
 	transformCtx.Data["Artifacts"] = artifacts
 
 	if mainOutput == nil {
@@ -135,11 +140,9 @@ func (c *Client) transform(opts esbuild.Options, transformCtx *resources.Resourc
 	if hasLinkedSourceMap {
 		symPath := path.Base(transformCtx.OutPath) + ".map"
 		if opts.IsCSS {
-			re := regexp.MustCompile(`/\*# sourceMappingURL=.*\n?`)
-			mainOutput = re.ReplaceAll(mainOutput, []byte("/*# sourceMappingURL="+symPath+" */\n"))
+			mainOutput = cssSourceMapRe.ReplaceAll(mainOutput, []byte("/*# sourceMappingURL="+symPath+" */\n"))
 		} else {
-			re := regexp.MustCompile(`//# sourceMappingURL=.*\n?`)
-			mainOutput = re.ReplaceAll(mainOutput, []byte("//# sourceMappingURL="+symPath+"\n"))
+			mainOutput = jsSourceMapRe.ReplaceAll(mainOutput, []byte("//# sourceMappingURL="+symPath+"\n"))
 		}
 	}
 

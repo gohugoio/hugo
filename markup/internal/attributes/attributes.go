@@ -61,7 +61,7 @@ func New(astAttributes []ast.Attribute, ownerType AttributesOwnerType) *Attribut
 	)
 	for _, v := range astAttributes {
 		nameLower := strings.ToLower(string(v.Name))
-		if strings.HasPrefix(string(nameLower), "on") {
+		if strings.HasPrefix(nameLower, "on") {
 			continue
 		}
 		var vv any
@@ -70,19 +70,19 @@ func New(astAttributes []ast.Attribute, ownerType AttributesOwnerType) *Attribut
 			vv = vvv
 		case []any:
 			// Highlight line number hlRanges.
-			var hlRanges [][2]int
+			hlRanges := make([][2]int, 0, len(vvv))
 			for _, l := range vvv {
 				if ln, ok := l.(float64); ok {
 					hlRanges = append(hlRanges, [2]int{int(ln) - 1, int(ln) - 1})
 				} else if rng, ok := l.([]uint8); ok {
-					slices := strings.Split(string([]byte(rng)), "-")
-					lhs, err := strconv.Atoi(slices[0])
+					before, after, hasAfter := strings.Cut(string(rng), "-")
+					lhs, err := strconv.Atoi(before)
 					if err != nil {
 						continue
 					}
 					rhs := lhs
-					if len(slices) > 1 {
-						rhs, err = strconv.Atoi(slices[1])
+					if hasAfter {
+						rhs, err = strconv.Atoi(after)
 						if err != nil {
 							continue
 						}

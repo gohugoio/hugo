@@ -16,6 +16,7 @@ package page
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/gohugoio/hugo/common/collections"
@@ -193,8 +194,8 @@ var collatorStringSort = func(getString func(Page) string) func(p Pages) {
 		coll.Lock()
 		defer coll.Unlock()
 
-		sort.SliceStable(p, func(i, j int) bool {
-			return coll.CompareStrings(getString(p[i]), getString(p[j])) < 0
+		slices.SortStableFunc(p, func(a, b Page) int {
+			return coll.CompareStrings(getString(a), getString(b))
 		})
 	}
 }

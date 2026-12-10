@@ -152,9 +152,9 @@ func (t goDocFunc) toJSON() ([]byte, error) {
 
 // ToMap returns a limited map representation of the namespaces.
 func (namespaces TemplateFuncsNamespaces) ToMap() map[string]any {
-	m := make(map[string]any)
+	m := make(map[string]any, len(namespaces))
 	for _, ns := range namespaces {
-		mm := make(map[string]any)
+		mm := make(map[string]any, len(ns.MethodMappings))
 		for name, mapping := range ns.MethodMappings {
 			mm[name] = map[string]any{
 				"Examples": mapping.Examples,

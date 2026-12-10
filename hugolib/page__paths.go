@@ -49,7 +49,7 @@ func newPagePaths(ps *pageState) (pagePaths, error) {
 	}
 
 	pageOutputFormats := make(page.OutputFormats, len(outputFormats))
-	targets := make(map[string]targetPathsHolder)
+	targets := make(map[string]targetPathsHolder, len(outputFormats))
 
 	for i, f := range outputFormats {
 		desc := targetPathDescriptor

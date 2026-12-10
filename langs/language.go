@@ -282,7 +282,7 @@ func (l *Language) String() string {
 type Languages []*Language
 
 func (l Languages) AsSet() map[string]bool {
-	m := make(map[string]bool)
+	m := make(map[string]bool, len(l))
 	for _, lang := range l {
 		m[lang.Lang] = true
 	}
@@ -292,7 +292,7 @@ func (l Languages) AsSet() map[string]bool {
 
 // AsIndexSet returns a map with the language code as key and index in l as value.
 func (l Languages) AsIndexSet() map[string]int {
-	m := make(map[string]int)
+	m := make(map[string]int, len(l))
 	for i, lang := range l {
 		m[lang.Lang] = i
 	}

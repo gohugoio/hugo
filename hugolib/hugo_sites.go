@@ -521,7 +521,7 @@ func (h *HugoSites) filterAndJoinErrors(errs []error) error {
 
 // TODO(bep) consolidate
 func (h *HugoSites) LanguageSet() map[string]int {
-	set := make(map[string]int)
+	set := make(map[string]int, len(h.Sites))
 	for i, s := range h.Sites {
 		set[s.language.Lang] = i
 	}

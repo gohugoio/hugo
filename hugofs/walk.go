@@ -18,7 +18,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/gohugoio/hugo/common/herrors"
@@ -176,8 +176,8 @@ func (w *Walkway) walk(ctx context.Context, path string, info FileMetaInfo, dirE
 		}
 
 		if w.cfg.SortDirEntries {
-			sort.Slice(dirEntries, func(i, j int) bool {
-				return dirEntries[i].Name() < dirEntries[j].Name()
+			slices.SortFunc(dirEntries, func(a, b FileMetaInfo) int {
+				return cmp.Compare(a.Name(), b.Name())
 			})
 		}
 

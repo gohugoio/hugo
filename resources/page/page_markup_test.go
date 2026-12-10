@@ -182,7 +182,7 @@ func TestIsProbablyHTMLToken(t *testing.T) {
 func BenchmarkSummaryFromHTML(b *testing.B) {
 	run := func(name, input string) {
 		b.Run(name, func(b *testing.B) {
-			for i := 0; i < b.N; i++ {
+			for b.Loop() {
 				_ = ExtractSummaryFromHTML(media.Builtin.MarkdownType, input, 2, false)
 			}
 		})

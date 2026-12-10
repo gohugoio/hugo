@@ -18,7 +18,7 @@ import (
 	"maps"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/gohugoio/hugo/common/hexec"
@@ -94,7 +94,7 @@ func removeMaps(m map[string]any) map[string]any {
 	if m == nil {
 		return nil
 	}
-	res := make(map[string]any)
+	res := make(map[string]any, len(m))
 	for k, v := range m {
 		if hreflect.IsMap(v) {
 			continue
@@ -134,7 +134,7 @@ func CreateVarsStyleSheet(vars map[string]any) string {
 			}
 		}
 	}
-	sort.Strings(varsSlice)
+	slices.Sort(varsSlice)
 
 	return `@use "sass:string";` + "\n" + strings.Join(varsSlice, "\n")
 }

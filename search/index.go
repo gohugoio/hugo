@@ -19,7 +19,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"sort"
 	"sync"
 
 	"github.com/cespare/xxhash/v2"
@@ -113,7 +112,7 @@ func buildFieldSchema(cfg Config) FieldSchema {
 			names = append(names, "headings")
 		}
 	}
-	sort.Strings(names)
+	slices.Sort(names)
 	// Put "title" first if present so bit 0 is predictable.
 	if idx := slices.Index(names, "title"); idx > 0 {
 		copy(names[1:idx+1], names[0:idx])
@@ -427,8 +426,8 @@ func (s *Store) BuildOutput(hashFiles bool) (IndexOutput, error) {
 	s.mu.Unlock()
 
 	// Sort by content key (matches radix content-tree walk order).
-	sort.Slice(ordered, func(i, j int) bool {
-		return ordered[i].Key < ordered[j].Key
+	slices.SortFunc(ordered, func(a, b *IndexedPage) int {
+		return cmp.Compare(a.Key, b.Key)
 	})
 
 	return buildIndexOutput(s.cfg, s.lang, s.analyzer, s.schema, ordered, hashFiles)
@@ -592,7 +591,7 @@ func buildIndexOutput(cfg Config, lang string, analyzer *Analyzer, schema FieldS
 	for w := range termFlatSizes {
 		vocab = append(vocab, w)
 	}
-	sort.Strings(vocab)
+	slices.Sort(vocab)
 
 	wordIdx := make(map[string]int, len(vocab))
 	flatPostings := make([][]int, len(vocab))

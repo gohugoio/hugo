@@ -278,7 +278,7 @@ func howSimilarStrings(a, b string) int {
 		af, bf = bf, af
 	}
 
-	m1 := make(map[string]bool)
+	m1 := make(map[string]bool, len(bf))
 	for i, x := range bf {
 		partition := partition(i, partitionSize)
 		key := x + "/" + strconv.Itoa(partition)

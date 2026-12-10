@@ -15,9 +15,10 @@
 package debug
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
-	"sort"
+	"slices"
 	"sync"
 	"time"
 
@@ -51,13 +52,13 @@ func New(d *deps.Deps) *Namespace {
 			Duration time.Duration
 		}
 
-		var timersSorted []data
+		timersSorted := make([]data, 0, len(ns.timers))
 
 		for k, v := range ns.timers {
 			var total time.Duration
 			var median time.Duration
-			sort.Slice(v, func(i, j int) bool {
-				return v[i].elapsed < v[j].elapsed
+			slices.SortFunc(v, func(a, b *timer) int {
+				return cmp.Compare(a.elapsed, b.elapsed)
 			})
 			if len(v) > 0 {
 				median = v[len(v)/2].elapsed
@@ -72,9 +73,9 @@ func New(d *deps.Deps) *Namespace {
 			timersSorted = append(timersSorted, data{k, len(v), average, median, total})
 		}
 
-		sort.Slice(timersSorted, func(i, j int) bool {
+		slices.SortFunc(timersSorted, func(a, b data) int {
 			// Sort it so the slowest gets printed last.
-			return timersSorted[i].Duration < timersSorted[j].Duration
+			return cmp.Compare(a.Duration, b.Duration)
 		})
 
 		for _, t := range timersSorted {

@@ -34,7 +34,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -227,7 +227,7 @@ func (f *fileChangeDetector) filterIrrelevantAndSort(in []string) []string {
 			filtered = append(filtered, v)
 		}
 	}
-	sort.Strings(filtered)
+	slices.Sort(filtered)
 	return filtered
 }
 

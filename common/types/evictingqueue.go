@@ -105,7 +105,7 @@ func (q *EvictingQueue[T]) PeekAll() []T {
 // PeekAllSet returns PeekAll as a set.
 func (q *EvictingQueue[T]) PeekAllSet() map[T]bool {
 	all := q.PeekAll()
-	set := make(map[T]bool)
+	set := make(map[T]bool, len(all))
 	for _, v := range all {
 		set[v] = true
 	}

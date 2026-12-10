@@ -143,19 +143,19 @@ func NormalizePathNoLower(p string) string {
 // determines any root dir, i.e. any start path without any wildcards.
 func ResolveRootDir(p string) string {
 	parts := strings.Split(path.Dir(p), "/")
-	var roots []string
+	n := 0
 	for _, part := range parts {
 		if HasGlobChar(part) {
 			break
 		}
-		roots = append(roots, part)
+		n++
 	}
 
-	if len(roots) == 0 {
+	if n == 0 {
 		return ""
 	}
 
-	return strings.Join(roots, "/")
+	return strings.Join(parts[:n], "/")
 }
 
 // FilterGlobParts removes any string with glob wildcard.

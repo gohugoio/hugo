@@ -206,8 +206,8 @@ func (f Caches) GetResourceCache() *Cache {
 }
 
 func DecodeConfig(fs afero.Fs, bcfg config.BaseConfig, m map[string]any) (Configs, error) {
-	c := make(Configs)
-	valid := make(map[string]bool)
+	c := make(Configs, len(defaultCacheConfigs))
+	valid := make(map[string]bool, len(defaultCacheConfigs))
 	// Add defaults
 	for k, v := range defaultCacheConfigs {
 		c[k] = v

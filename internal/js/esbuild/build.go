@@ -173,7 +173,7 @@ func (c *BuildClient) Build(opts Options) (api.BuildResult, error) {
 			return fmt.Errorf("%s", errorMessage)
 		}
 
-		var errors []error
+		errors := make([]error, 0, len(result.Errors))
 
 		for _, msg := range result.Errors {
 			errors = append(errors, createErr(msg))

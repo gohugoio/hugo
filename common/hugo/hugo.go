@@ -20,7 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -206,7 +206,7 @@ func GetDependencyList() []string {
 
 	deps = append(deps, GetDependencyListNonGo()...)
 
-	sort.Strings(deps)
+	slices.Sort(deps)
 
 	return deps
 }

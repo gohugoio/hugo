@@ -18,7 +18,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -531,11 +531,11 @@ func (b *BuildState) AddFilenameWithPostPrefix(filename string) {
 func (b *BuildState) GetFilenamesWithPostPrefix() []string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	var filenames []string
+	filenames := make([]string, 0, len(b.filenamesWithPostPrefix))
 	for filename := range b.filenamesWithPostPrefix {
 		filenames = append(filenames, filename)
 	}
-	sort.Strings(filenames)
+	slices.Sort(filenames)
 	return filenames
 }
 

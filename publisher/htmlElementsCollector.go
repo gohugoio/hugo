@@ -16,7 +16,7 @@ package publisher
 import (
 	"bytes"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"unicode"
@@ -83,9 +83,9 @@ func (h *HTMLElements) Merge(other HTMLElements) {
 }
 
 func (h *HTMLElements) Sort() {
-	sort.Strings(h.Tags)
-	sort.Strings(h.Classes)
-	sort.Strings(h.IDs)
+	slices.Sort(h.Tags)
+	slices.Sort(h.Classes)
+	slices.Sort(h.IDs)
 }
 
 type htmlElement struct {

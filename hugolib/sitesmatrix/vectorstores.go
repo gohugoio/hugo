@@ -18,7 +18,6 @@ import (
 	"iter"
 	"maps"
 	"slices"
-	"sort"
 	"sync"
 
 	"github.com/gohugoio/hashstructure"
@@ -77,9 +76,9 @@ func (s *vectorStoreMap) KeysSorted() ([]int, []int, []int) {
 		k1 = append(k1, v.Version())
 		k2 = append(k2, v.Role())
 	}
-	sort.Ints(k0)
-	sort.Ints(k1)
-	sort.Ints(k2)
+	slices.Sort(k0)
+	slices.Sort(k1)
+	slices.Sort(k2)
 	k0 = slices.Compact(k0)
 	k1 = slices.Compact(k1)
 	k2 = slices.Compact(k2)
@@ -205,14 +204,11 @@ func (s *vectorStoreMap) Vectors() []Vector {
 	if s == nil || len(s.sets) == 0 {
 		return nil
 	}
-	var vectors []Vector
+	vectors := make([]Vector, 0, len(s.sets))
 	for v := range s.sets {
 		vectors = append(vectors, v)
 	}
-	sort.Slice(vectors, func(i, j int) bool {
-		v1, v2 := vectors[i], vectors[j]
-		return v1.Compare(v2) < 0
-	})
+	slices.SortFunc(vectors, Vector.Compare)
 	return vectors
 }
 
@@ -515,20 +511,18 @@ func (s *IntSets) ForEachVector(yield func(v Vector) bool) bool {
 }
 
 func (s *IntSets) Vectors() []Vector {
-	if s.LenVectors() == 0 {
+	n := s.LenVectors()
+	if n == 0 {
 		return nil
 	}
 
-	var vectors []Vector
+	vectors := make([]Vector, 0, n)
 	s.ForEachVector(func(v Vector) bool {
 		vectors = append(vectors, v)
 		return true
 	})
 
-	sort.Slice(vectors, func(i, j int) bool {
-		v1, v2 := vectors[i], vectors[j]
-		return v1.Compare(v2) < 0
-	})
+	slices.SortFunc(vectors, Vector.Compare)
 
 	return vectors
 }

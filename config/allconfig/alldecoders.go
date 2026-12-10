@@ -15,7 +15,7 @@ package allconfig
 
 import (
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/gohugoio/hugo/cache/filecache"
@@ -259,7 +259,7 @@ var allDecoderSetups = map[string]decodeWeight{
 			}
 
 			p.c.RootConfig.DisableLanguages = hstrings.UniqueStringsReuse(p.c.RootConfig.DisableLanguages)
-			sort.Strings(p.c.RootConfig.DisableLanguages)
+			slices.Sort(p.c.RootConfig.DisableLanguages)
 			p.c.RootConfig.DefaultContentLanguage = defaultContentLanguage
 			return nil
 		},

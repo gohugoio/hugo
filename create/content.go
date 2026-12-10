@@ -348,10 +348,11 @@ func (b *contentBuilder) openInEditorIfConfigured(filename string) error {
 		return nil
 	}
 
-	editorExec := strings.Fields(editor)[0]
-	editorFlags := strings.Fields(editor)[1:]
+	fields := strings.Fields(editor)
+	editorExec := fields[0]
+	editorFlags := fields[1:]
 
-	var args []any
+	args := make([]any, 0, len(editorFlags)+4)
 	for _, editorFlag := range editorFlags {
 		args = append(args, editorFlag)
 	}

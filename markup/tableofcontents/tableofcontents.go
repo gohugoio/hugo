@@ -16,7 +16,7 @@ package tableofcontents
 import (
 	"fmt"
 	"html/template"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/gohugoio/hugo/common/collections"
@@ -49,7 +49,7 @@ func (b *Builder) SetIdentifiers(ids []string) {
 		b.toc = &Fragments{}
 	}
 	b.identifiersSet = true
-	sort.Strings(ids)
+	slices.Sort(ids)
 	b.toc.Identifiers = ids
 }
 
@@ -67,7 +67,7 @@ func (b Builder) Build() *Fragments {
 			}
 		}
 	})
-	sort.Strings(b.toc.Identifiers)
+	slices.Sort(b.toc.Identifiers)
 	return b.toc
 }
 

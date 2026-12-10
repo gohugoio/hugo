@@ -175,11 +175,11 @@ func extractFilename(in, ext, base, pathSeparator string) (name string) {
 	// 3. any "base" consisting of just an empty string
 	// 4. any "base" consisting of just the current directory i.e. "."
 	// 5. any "base" consisting of just the parent directory i.e. ".."
-	if (strings.LastIndex(in, pathSeparator) == len(in)-1) || base == "" || base == "." || base == ".." || base == pathSeparator {
+	if in == "" || strings.HasSuffix(in, pathSeparator) || base == "" || base == "." || base == ".." || base == pathSeparator {
 		name = "" // there is NO filename
 	} else if ext != "" { // there was an Extension
 		// return the filename minus the extension (and the ".")
-		name = base[:strings.LastIndex(base, ".")]
+		name, _, _ = strings.CutLast(base, ".")
 	} else {
 		// no extension case so just return base, which will
 		// be the filename

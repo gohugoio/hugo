@@ -226,7 +226,7 @@ func mapModuleRepo(cfg gitInfoConfig, repoDir, revision string) (*gitmap.GitRepo
 		Repository: repoDir,
 		Revision:   revision,
 		GetGitCommandFunc: func(stdout, stderr io.Writer, args ...string) (gitmap.Runner, error) {
-			var argsv []any
+			argsv := make([]any, 0, len(args)+2)
 			for _, arg := range args {
 				argsv = append(argsv, arg)
 			}
@@ -245,7 +245,7 @@ func mapLocalRepo(cfg gitInfoConfig) (*gitmap.GitRepo, error) {
 	opts := gitmap.Options{
 		Repository: cfg.Deps.Conf.BaseConfig().WorkingDir,
 		GetGitCommandFunc: func(stdout, stderr io.Writer, args ...string) (gitmap.Runner, error) {
-			var argsv []any
+			argsv := make([]any, 0, len(args)+2)
 			for _, arg := range args {
 				argsv = append(argsv, arg)
 			}

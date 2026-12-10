@@ -242,8 +242,9 @@ func (e *Exec) newNode(name, scriptPath string, arg ...any) (Runner, error) {
 		}
 	}
 
-	var allArgs []any
-	for _, pa := range e.nodePermissionArgs(name, scriptPath) {
+	permArgs := e.nodePermissionArgs(name, scriptPath)
+	allArgs := make([]any, 0, len(permArgs)+2+len(arg))
+	for _, pa := range permArgs {
 		allArgs = append(allArgs, pa)
 	}
 	// Install an ESM resolver hook that makes NODE_PATH a fallback for failed

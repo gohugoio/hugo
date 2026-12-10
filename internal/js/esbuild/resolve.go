@@ -20,7 +20,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/evanw/esbuild/pkg/api"
@@ -136,8 +135,10 @@ func ResolveComponent[T any](impPath string, resolve func(string) (v T, found, i
 		}
 	}
 
-	if !found && strings.HasSuffix(base, ".js") {
-		v, found, _ = findFirst(strings.TrimSuffix(impPath, ".js"))
+	if !found {
+		if trimmed, ok := strings.CutSuffix(impPath, ".js"); ok {
+			v, found, _ = findFirst(trimmed)
+		}
 	}
 
 	return
@@ -448,7 +449,7 @@ func createCSSVarsStyleSheet(vars map[string]any, subPath string) *string {
 			varsSlice = append(varsSlice, fmt.Sprintf("  %s: %v;", k, v))
 		}
 	}
-	sort.Strings(varsSlice)
+	slices.Sort(varsSlice)
 	s := ":root {\n" + strings.Join(varsSlice, "\n") + "\n}\n"
 
 	return &s

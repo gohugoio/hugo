@@ -1,6 +1,8 @@
 package helpers
 
 import (
+	"cmp"
+	"slices"
 	"sort"
 
 	"github.com/alecthomas/chroma/v2/lexers"
@@ -31,7 +33,7 @@ func init() {
 
 		}
 
-		var styleInfos []styleInfo
+		styleInfos := make([]styleInfo, 0, len(styles.Registry))
 
 		for name := range styles.Registry {
 			style := styles.Registry[name]
@@ -43,8 +45,8 @@ func init() {
 			})
 		}
 
-		sort.Slice(styleInfos, func(i, j int) bool {
-			return styleInfos[i].Name < styleInfos[j].Name
+		slices.SortFunc(styleInfos, func(a, b styleInfo) int {
+			return cmp.Compare(a.Name, b.Name)
 		})
 
 		return docshelper.DocProvider{"chroma": map[string]any{

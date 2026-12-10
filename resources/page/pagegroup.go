@@ -225,8 +225,9 @@ func (p Pages) GroupByParam(key string, order ...string) (PagesGroup, error) {
 		tmp.SetMapIndex(v, reflect.Append(tmp.MapIndex(v), reflect.ValueOf(e)))
 	}
 
-	var r []PageGroup
-	for _, k := range sortKeys(p[0], tmp.MapKeys(), direction) {
+	keys := sortKeys(p[0], tmp.MapKeys(), direction)
+	r := make([]PageGroup, 0, len(keys))
+	for _, k := range keys {
 		r = append(r, PageGroup{Key: k.Interface(), Pages: tmp.MapIndex(k).Interface().(Pages)})
 	}
 

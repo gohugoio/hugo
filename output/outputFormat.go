@@ -297,7 +297,7 @@ func (formats Formats) GetByName(name string) (f Format, found bool) {
 
 // GetByNames gets a list of formats given a list of identifiers.
 func (formats Formats) GetByNames(names ...string) (Formats, error) {
-	var types []Format
+	types := make([]Format, 0, len(names))
 
 	for _, name := range names {
 		tpe, ok := formats.GetByName(name)

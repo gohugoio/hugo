@@ -14,10 +14,11 @@
 package i18n
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/gohugoio/hugo/common/paths"
@@ -83,10 +84,10 @@ func (tp *TranslationProvider) NewResource(dst *deps.Deps) error {
 	// Register base tags (e.g. "de") before their subtag variants (e.g. "de-DE"),
 	// or the fallback chain breaks. The sort must be stable to keep the
 	// project/module precedence from the walk. See issues #7982 and #15518.
-	sort.SliceStable(files, func(i, j int) bool {
-		si := files[i].Meta().PathInfo.NameNoExt()
-		sj := files[j].Meta().PathInfo.NameNoExt()
-		return strings.Count(si, "-") < strings.Count(sj, "-")
+	slices.SortStableFunc(files, func(a, b hugofs.FileMetaInfo) int {
+		si := a.Meta().PathInfo.NameNoExt()
+		sj := b.Meta().PathInfo.NameNoExt()
+		return cmp.Compare(strings.Count(si, "-"), strings.Count(sj, "-"))
 	})
 
 	for _, info := range files {

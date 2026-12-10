@@ -132,7 +132,7 @@ func appendToInterfaceSliceFromValues(slice1, slice2 reflect.Value) ([]any, erro
 }
 
 func appendToInterfaceSlice(tov reflect.Value, from ...any) ([]any, error) {
-	var tos []any
+	tos := make([]any, 0, tov.Len()+len(from))
 
 	for i := range tov.Len() {
 		tos = append(tos, tov.Index(i).Interface())

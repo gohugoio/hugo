@@ -19,7 +19,7 @@ import (
 	"fmt"
 	"maps"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/gohugoio/hugo/common/hmaps"
@@ -96,8 +96,8 @@ func init() {
 		engineKeysSorted = append(engineKeysSorted, k)
 	}
 	// Sort by length descending to match longest prefix first.
-	sort.Slice(engineKeysSorted, func(i, j int) bool {
-		return len(engineKeysSorted[i]) > len(engineKeysSorted[j])
+	slices.SortFunc(engineKeysSorted, func(a, b string) int {
+		return cmp.Compare(len(b), len(a))
 	})
 }
 

@@ -18,7 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
-	"sort"
+	"slices"
 
 	"github.com/gohugoio/hugo/common/paths"
 	"github.com/gohugoio/hugo/common/predicate"
@@ -180,18 +180,17 @@ func (r *VersionsInternal) init(defaultContentVersion string) error {
 	}
 
 	// Sort by weight if set, then semver descending.
-	sort.SliceStable(r.Sorted, func(i, j int) bool {
-		ri, rj := r.Sorted[i], r.Sorted[j]
+	slices.SortStableFunc(r.Sorted, func(ri, rj VersionInternal) int {
 		if ri.Weight == rj.Weight {
-			return ri.parsedVersion.Compare(rj.parsedVersion) < 0
+			return ri.parsedVersion.Compare(rj.parsedVersion)
 		}
 		if rj.Weight == 0 {
-			return true
+			return -1
 		}
 		if ri.Weight == 0 {
-			return false
+			return 1
 		}
-		return ri.Weight < rj.Weight
+		return cmp.Compare(ri.Weight, rj.Weight)
 	})
 
 	if !defaultSeen {

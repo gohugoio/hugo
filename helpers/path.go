@@ -21,7 +21,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/gohugoio/go-radix"
@@ -121,7 +120,7 @@ func ExtractAndGroupRootPaths(in []string) []string {
 	}
 	const maxGroups = 5
 	const maxRootGroups = 10
-	sort.Strings(in)
+	slices.Sort(in)
 	var groups []string
 	tree := radix.New[[]string]()
 
@@ -202,7 +201,7 @@ func WriteToDisk(inpath string, r io.Reader, fs afero.Fs) (err error) {
 
 // OpenFilesForWriting opens all the given filenames for writing.
 func OpenFilesForWriting(fs afero.Fs, filenames ...string) (io.WriteCloser, error) {
-	var writeClosers []io.WriteCloser
+	writeClosers := make([]io.WriteCloser, 0, len(filenames))
 	for _, filename := range filenames {
 		f, err := OpenFileForWriting(fs, filename)
 		if err != nil {

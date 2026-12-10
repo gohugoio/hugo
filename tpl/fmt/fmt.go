@@ -15,8 +15,9 @@
 package fmt
 
 import (
+	"cmp"
 	_fmt "fmt"
-	"sort"
+	"slices"
 
 	"github.com/bep/logg"
 	"github.com/gohugoio/hugo/common/loggers"
@@ -107,8 +108,8 @@ func (ns *Namespace) logmf(l logg.LevelLogger, m any, format string, args ...any
 		i++
 	}
 	// Sort the fields to make the output deterministic.
-	sort.Slice(fields, func(i, j int) bool {
-		return fields[i].Name < fields[j].Name
+	slices.SortFunc(fields, func(a, b logg.Field) int {
+		return cmp.Compare(a.Name, b.Name)
 	})
 
 	l.WithFields(fields).Logf(format, args...)

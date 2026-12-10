@@ -110,8 +110,7 @@ func BenchmarkHasBytesWriter(b *testing.B) {
 	// (a normal rendered page): the writer must scan all of it.
 	content := []byte(strings.Repeat("<div class=\"nav\"><a href=\"/foo/bar\">baz</a></div>\n", 4000))
 
-	b.ResetTimer()
-	for range b.N {
+	for b.Loop() {
 		h := &HasBytesWriter{
 			Patterns: []*HasBytesPattern{
 				{Pattern: []byte("__hdeferred/")},

@@ -143,7 +143,7 @@ func DecodeCascadeConfig(in any) (*PageMatcherParamsConfigs, error) {
 			return CascadeConfig{}, nil, err
 		}
 
-		var cfgs []PageMatcherParamsConfig
+		cfgs := make([]PageMatcherParamsConfig, 0, len(ms))
 
 		for _, m := range ms {
 			m = hmaps.CleanConfigStringMap(m)

@@ -142,7 +142,7 @@ func hexStringToColor(s string) Color {
 
 // HexStringsToColors converts a slice of hex strings to a slice of Colors.
 func HexStringsToColors(s ...string) []Color {
-	var colors []Color
+	colors := make([]Color, 0, len(s))
 	for _, v := range s {
 		colors = append(colors, hexStringToColor(v))
 	}

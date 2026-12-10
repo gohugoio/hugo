@@ -23,8 +23,7 @@ import (
 	"html/template"
 	"path"
 	"reflect"
-	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -265,7 +264,7 @@ func (sc shortcode) String() string {
 		for k := range v {
 			keys = append(keys, k)
 		}
-		sort.Strings(keys)
+		slices.Sort(keys)
 		tmp := make(map[string]any)
 
 		for _, k := range keys {
@@ -315,12 +314,6 @@ func newShortcodeHandler(filename string, d *deps.Deps) *shortcodeParseInfo {
 
 	return sh
 }
-
-const (
-	innerNewlineRegexp = "\n"
-	innerCleanupRegexp = `\A<p>(.*)</p>\n\z`
-	innerCleanupExpand = "$1"
-)
 
 func prepareShortcode(
 	level int,
@@ -490,11 +483,11 @@ func doRenderShortcode(
 			//     the newline.
 			switch p.m.pageConfigSource.Content.Markup {
 			case "", "markdown":
-				if match, _ := regexp.MatchString(innerNewlineRegexp, inner.String()); !match {
-					cleaner, err := regexp.Compile(innerCleanupRegexp)
-
-					if err == nil {
-						newInner = cleaner.ReplaceAll(newInner, []byte(innerCleanupExpand))
+				if !strings.Contains(inner.String(), "\n") {
+					if mid, ok := bytes.CutPrefix(newInner, []byte("<p>")); ok {
+						if mid, ok = bytes.CutSuffix(mid, []byte("</p>\n")); ok && bytes.IndexByte(mid, '\n') == -1 {
+							newInner = mid
+						}
 					}
 				}
 			}
@@ -537,7 +530,7 @@ func doRenderShortcode(
 }
 
 func (s *shortcodeParseInfo) prepareShortcodesForPage(po *pageOutput, isRenderString bool) (map[string]shortcodeRenderer, error) {
-	rendered := make(map[string]shortcodeRenderer)
+	rendered := make(map[string]shortcodeRenderer, len(s.shortcodes))
 
 	for _, v := range s.shortcodes {
 		s, err := prepareShortcode(0, v, nil, po, isRenderString)

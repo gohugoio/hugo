@@ -15,10 +15,11 @@
 package identity
 
 import (
+	"cmp"
 	"fmt"
 	"path"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -202,8 +203,8 @@ func (ids Identities) AsSlice() []Identity {
 		s[i] = v
 		i++
 	}
-	sort.Slice(s, func(i, j int) bool {
-		return s[i].IdentifierBase() < s[j].IdentifierBase()
+	slices.SortFunc(s, func(a, b Identity) int {
+		return cmp.Compare(a.IdentifierBase(), b.IdentifierBase())
 	})
 
 	return s

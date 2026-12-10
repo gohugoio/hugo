@@ -14,12 +14,13 @@
 package hugofs
 
 import (
+	"cmp"
 	"context"
 	iofs "io/fs"
 	"os"
 	"path"
 	"runtime"
-	"sort"
+	"slices"
 
 	"github.com/bep/helpers/contexthelpers"
 	"github.com/gohugoio/hugo/common/herrors"
@@ -126,10 +127,13 @@ func (f *componentFsDir) ReadDirWithContext(ctx context.Context, count int) ([]i
 	fis = fis[:n]
 	n = 0
 
-	sort.Slice(fis, func(i, j int) bool {
-		fimi, fimj := fis[i].(FileMetaInfo), fis[j].(FileMetaInfo)
+	slices.SortFunc(fis, func(a, b iofs.DirEntry) int {
+		fimi, fimj := a.(FileMetaInfo), b.(FileMetaInfo)
 		if fimi.IsDir() != fimj.IsDir() {
-			return fimi.IsDir()
+			if fimi.IsDir() {
+				return -1
+			}
+			return 1
 		}
 		fimim, fimjm := fimi.Meta(), fimj.Meta()
 
@@ -137,13 +141,13 @@ func (f *componentFsDir) ReadDirWithContext(ctx context.Context, count int) ([]i
 		if bi == bj {
 			// Check mount weight first for same module (earlier mounts should win).
 			if fimim.ModuleOrdinal == fimjm.ModuleOrdinal && fimim.Weight != fimjm.Weight {
-				return fimim.Weight > fimjm.Weight
+				return cmp.Compare(fimjm.Weight, fimim.Weight)
 			}
 			matrixi, matrixj := fimim.SitesMatrix, fimjm.SitesMatrix
 			l1, l2 := matrixi.LenVectors(), matrixj.LenVectors()
 			if l1 != l2 {
 				// Pull the ones with the least number of sites defined to the top.
-				return l1 < l2
+				return cmp.Compare(l1, l2)
 			}
 		}
 
@@ -152,9 +156,9 @@ func (f *componentFsDir) ReadDirWithContext(ctx context.Context, count int) ([]i
 			case files.ComponentFolderI18n:
 				// The way the language files gets loaded means that
 				// we need to provide the least important files first (e.g. the theme files).
-				return fimim.ModuleOrdinal > fimjm.ModuleOrdinal
+				return cmp.Compare(fimjm.ModuleOrdinal, fimim.ModuleOrdinal)
 			default:
-				return fimim.ModuleOrdinal < fimjm.ModuleOrdinal
+				return cmp.Compare(fimim.ModuleOrdinal, fimjm.ModuleOrdinal)
 			}
 		}
 
@@ -165,24 +169,27 @@ func (f *componentFsDir) ReadDirWithContext(ctx context.Context, count int) ([]i
 			if f.fs.opts.Component == files.ComponentFolderContent {
 				// Pull bundles to the top.
 				if pii.IsBundle() != pij.IsBundle() {
-					return pii.IsBundle()
+					if pii.IsBundle() {
+						return -1
+					}
+					return 1
 				}
 			}
 
 			if exti != extj {
-				return exti > extj
+				return cmp.Compare(extj, exti)
 			}
 
 			if basei != basej {
-				return basei < basej
+				return cmp.Compare(basei, basej)
 			}
 		}
 
 		if fimim.Weight != fimjm.Weight {
-			return fimim.Weight > fimjm.Weight
+			return cmp.Compare(fimjm.Weight, fimim.Weight)
 		}
 
-		return fimi.Name() < fimj.Name()
+		return cmp.Compare(fimi.Name(), fimj.Name())
 	})
 
 	if f.fs.opts.Component == files.ComponentFolderContent {

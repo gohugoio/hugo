@@ -76,6 +76,8 @@ func (ns *Namespace) RuneCount(s any) (int, error) {
 	return utf8.RuneCountInString(ss), nil
 }
 
+var cjkRe = regexp.MustCompile(`\p{Han}|\p{Hangul}|\p{Hiragana}|\p{Katakana}`)
+
 // CountWords returns the approximate word count in s.
 func (ns *Namespace) CountWords(s any) (int, error) {
 	ss, err := cast.ToStringE(s)
@@ -83,13 +85,12 @@ func (ns *Namespace) CountWords(s any) (int, error) {
 		return 0, fmt.Errorf("failed to convert content to string: %w", err)
 	}
 
-	isCJKLanguage, err := regexp.MatchString(`\p{Han}|\p{Hangul}|\p{Hiragana}|\p{Katakana}`, ss)
-	if err != nil {
-		return 0, fmt.Errorf("failed to match regex pattern against string: %w", err)
-	}
-
-	if !isCJKLanguage {
-		return len(strings.Fields(tpl.StripHTML(ss))), nil
+	if !cjkRe.MatchString(ss) {
+		counter := 0
+		for range strings.FieldsSeq(tpl.StripHTML(ss)) {
+			counter++
+		}
+		return counter, nil
 	}
 
 	counter := 0

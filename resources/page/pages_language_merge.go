@@ -29,7 +29,7 @@ type pagesLanguageMerger interface {
 // The result is sorted by the default sort order for pages.
 func (p1 Pages) MergeByLanguage(p2 Pages) Pages {
 	merge := func(pages *Pages) {
-		m := make(map[string]bool)
+		m := make(map[string]bool, len(*pages))
 		for _, p := range *pages {
 			m[p.TranslationKey()] = true
 		}

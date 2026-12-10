@@ -17,7 +17,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 
@@ -61,7 +61,7 @@ func (c *createCountingFs) ReportDuplicates() string {
 		return ""
 	}
 
-	sort.Strings(dupes)
+	slices.Sort(dupes)
 
 	return strings.Join(dupes, ", ")
 }

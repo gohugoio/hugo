@@ -493,7 +493,7 @@ func newHugoSites(
 	numWorkersSite := min(numWorkers, len(sitesVersionsRolesMap))
 	workersSite := para.New(numWorkersSite)
 
-	var sitesLanguages []*Site
+	sitesLanguages := make([]*Site, 0, len(sitesVersionsRoles))
 	for _, v := range sitesVersionsRoles {
 		sitesLanguages = append(sitesLanguages, v[0][0])
 	}
@@ -831,15 +831,15 @@ type (
 )
 
 func (t taxonomiesConfig) Values() taxonomiesConfigValues {
-	var views []viewName
+	views := make([]viewName, 0, len(t))
 	for k, v := range t {
 		views = append(views, viewName{singular: k, plural: v, pluralTreeKey: cleanTreeKey(v)})
 	}
-	sort.Slice(views, func(i, j int) bool {
-		return views[i].plural < views[j].plural
+	slices.SortFunc(views, func(a, b viewName) int {
+		return cmp.Compare(a.plural, b.plural)
 	})
 
-	viewsByTreeKey := make(map[string]viewName)
+	viewsByTreeKey := make(map[string]viewName, len(views))
 	for _, v := range views {
 		viewsByTreeKey[v.pluralTreeKey] = v
 	}
@@ -1234,13 +1234,9 @@ func (h *HugoSites) fileEventsFilter(events []fsnotify.Event) []fsnotify.Event {
 		return 5
 	}
 
-	sort.Slice(events, func(i, j int) bool {
-		// First sort by event type.
-		if eventOrdinal(events[i]) != eventOrdinal(events[j]) {
-			return eventOrdinal(events[i]) < eventOrdinal(events[j])
-		}
-		// Then sort by name.
-		return events[i].Name < events[j].Name
+	slices.SortFunc(events, func(a, b fsnotify.Event) int {
+		// First sort by event type, then by name.
+		return cmp.Or(cmp.Compare(eventOrdinal(a), eventOrdinal(b)), cmp.Compare(a.Name, b.Name))
 	})
 
 	return events
@@ -1255,7 +1251,7 @@ type fileEventInfo struct {
 }
 
 func (h *HugoSites) fileEventsApplyInfo(events []fsnotify.Event) []fileEventInfo {
-	var infos []fileEventInfo
+	infos := make([]fileEventInfo, 0, len(events))
 	for _, ev := range events {
 		removed := false
 		added := false

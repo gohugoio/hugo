@@ -24,7 +24,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
-	"sort"
+	"slices"
 	"sync"
 	"time"
 
@@ -384,9 +384,9 @@ func normalizeFilename(filename string) string {
 }
 
 func sortDirEntries(fis []fs.DirEntry) {
-	sort.Slice(fis, func(i, j int) bool {
-		fimi, fimj := fis[i].(FileMetaInfo), fis[j].(FileMetaInfo)
-		return fimi.Meta().Filename < fimj.Meta().Filename
+	slices.SortFunc(fis, func(a, b fs.DirEntry) int {
+		fimi, fimj := a.(FileMetaInfo), b.(FileMetaInfo)
+		return cmp.Compare(fimi.Meta().Filename, fimj.Meta().Filename)
 	})
 }
 

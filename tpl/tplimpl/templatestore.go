@@ -2344,7 +2344,7 @@ func (w weight) isEqualWeights(other weight) bool {
 }
 
 func configureSiteStorage(opts SiteOptions, watching bool, log loggers.Logger) *storeSite {
-	funcsv := make(map[string]reflect.Value)
+	funcsv := make(map[string]reflect.Value, len(opts.TemplateFuncs)+len(htmltemplate.GoFuncs))
 
 	for k, v := range opts.TemplateFuncs {
 		vv := reflect.ValueOf(v)

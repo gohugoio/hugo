@@ -19,7 +19,6 @@ import (
 	"fmt"
 	"iter"
 	"slices"
-	"sort"
 
 	"github.com/gohugoio/hugo/common/paths"
 	"github.com/gohugoio/hugo/common/predicate"
@@ -174,18 +173,17 @@ func (ls *LanguagesInternal) init(defaultContentLanguage, rootLocale, rootLangua
 	}
 
 	// Sort by weight if set, then by name.
-	sort.SliceStable(ls.Sorted, func(i, j int) bool {
-		ri, rj := ls.Sorted[i], ls.Sorted[j]
+	slices.SortStableFunc(ls.Sorted, func(ri, rj LanguageInternal) int {
 		if ri.Weight == rj.Weight {
-			return ri.Name < rj.Name
+			return cmp.Compare(ri.Name, rj.Name)
 		}
 		if rj.Weight == 0 {
-			return true
+			return -1
 		}
 		if ri.Weight == 0 {
-			return false
+			return 1
 		}
-		return ri.Weight < rj.Weight
+		return cmp.Compare(ri.Weight, rj.Weight)
 	})
 
 	for i, l := range ls.Sorted {

@@ -2146,9 +2146,7 @@ disableKinds = ["taxonomy", "term"]
 	bb := Test(b, files.String(), TestOptSkipRender())
 	p := bb.H.Sites[0].RegularPages()
 
-	b.ResetTimer()
-
-	for i := range b.N {
+	for i := 0; b.Loop(); i++ {
 		if p[i%numPages].IsTranslated() {
 			b.Fatalf("Page %d should not be translated", i)
 		}

@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -581,7 +581,7 @@ func (s *IntegrationTestBuilder) AssertFs(fs afero.Fs, matches ...string) {
 		}
 	}
 	printFsLines := strings.Split(buff.String(), "\n")
-	sort.Strings(printFsLines)
+	slices.Sort(printFsLines)
 	content := strings.TrimSpace(strings.Join(printFsLines, "\n"))
 	for _, m := range matches {
 		cm := qt.Commentf("Match: %q\nIn:\n%s", m, content)

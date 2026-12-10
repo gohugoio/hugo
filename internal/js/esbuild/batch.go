@@ -25,7 +25,7 @@ import (
 	"path"
 	"path/filepath"
 	"reflect"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -86,13 +86,13 @@ func NewBatcherClient(deps *deps.Deps) (js.BatcherClient, error) {
 }
 
 func (o optionsMap[K, C]) ByKey() optionsGetSetters[K, C] {
-	var values []optionsGetSetter[K, C]
+	values := make([]optionsGetSetter[K, C], 0, len(o))
 	for _, v := range o {
 		values = append(values, v)
 	}
 
-	sort.Slice(values, func(i, j int) bool {
-		return values[i].Key().String() < values[j].Key().String()
+	slices.SortFunc(values, func(a, b optionsGetSetter[K, C]) int {
+		return cmp.Compare(a.Key().String(), b.Key().String())
 	})
 
 	return values
@@ -1217,12 +1217,12 @@ func (g *scriptGroup) removeTouchedButNotSet() bool {
 type scriptGroups map[string]*scriptGroup
 
 func (s scriptGroups) Sorted() []*scriptGroup {
-	var a []*scriptGroup
+	a := make([]*scriptGroup, 0, len(s))
 	for _, v := range s {
 		a = append(a, v)
 	}
-	sort.Slice(a, func(i, j int) bool {
-		return a[i].id < a[j].id
+	slices.SortFunc(a, func(x, y *scriptGroup) int {
+		return cmp.Compare(x.id, y.id)
 	})
 	return a
 }

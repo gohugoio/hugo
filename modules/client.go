@@ -16,6 +16,7 @@ package modules
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -25,7 +26,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -659,9 +660,9 @@ func (c *Client) writeHugoDirectSum(mods Modules) error {
 
 	// Write the sums file.
 	// First sort the sums for reproducible output.
-	sort.Slice(sums, func(i, j int) bool {
-		pvi, pvj := sums[i].pathVersionKey, sums[j].pathVersionKey
-		return pvi.path < pvj.path || (pvi.path == pvj.path && pvi.version < pvj.version)
+	slices.SortFunc(sums, func(a, b modSum) int {
+		pvi, pvj := a.pathVersionKey, b.pathVersionKey
+		return cmp.Or(cmp.Compare(pvi.path, pvj.path), cmp.Compare(pvi.version, pvj.version))
 	})
 
 	f, err := c.fs.OpenFile(filepath.Join(c.ccfg.WorkingDir, hugoDirectSumFilename), os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o666)

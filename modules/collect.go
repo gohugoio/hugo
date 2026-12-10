@@ -403,7 +403,7 @@ func (c *collector) addAndRecurse(owner *moduleAdapter) error {
 			return fmt.Errorf("failed to apply mounts for project: %w", err)
 		}
 	}
-	seen := make(map[pathVersionKey]bool)
+	seen := make(map[pathVersionKey]bool, len(moduleConfig.Imports))
 	for _, moduleImport := range moduleConfig.Imports {
 		if moduleImport.Disable {
 			continue

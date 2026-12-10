@@ -41,6 +41,17 @@ import (
 	"github.com/spf13/cobra"
 )
 
+var (
+	jekyllMoreRe         = regexp.MustCompile("(?i)<!-- more -->")
+	jekyllRawRe          = regexp.MustCompile(`\{%\s*raw\s*%\}\s*(.*?)\s*\{%\s*endraw\s*%\}`)
+	jekyllEndHighlightRe = regexp.MustCompile(`{%\s*endhighlight\s*%}`)
+	jekyllImgTagRe       = regexp.MustCompile(`{%\s+img\s*(.*?)\s*%}`)
+	jekyllHighlightTagRe = regexp.MustCompile(`{%\s*highlight\s*(.*?)\s*%}`)
+	jekyllTimeRe         = regexp.MustCompile(`(\d+):(\d+):(\d+)`)
+	jekyllFilenameRe     = regexp.MustCompile(`(\d+-\d+-\d+)-(.+)\..*`)
+	jekyllImgPartsRe     = regexp.MustCompile(`{%\s+img\s*(\p{L}*)\s+([\S]*/[\S]+)\s+(\d*)\s*(\d*)\s*(.*?)\s*%}`)
+)
+
 func newImportCommand() *importCommand {
 	var c *importCommand
 	c = &importCommand{
@@ -193,12 +204,11 @@ func (c *importCommand) convertJekyllContent(m any, content string) (string, err
 	metadata, _ := hmaps.ToStringMapE(m)
 
 	lines := strings.Split(content, "\n")
-	var resultLines []string
-	for _, line := range lines {
-		resultLines = append(resultLines, strings.Trim(line, "\r\n"))
+	for i, line := range lines {
+		lines[i] = strings.Trim(line, "\r\n")
 	}
 
-	content = strings.Join(resultLines, "\n")
+	content = strings.Join(lines, "\n")
 
 	excerptSep := "<!--more-->"
 	if value, ok := metadata["excerpt_separator"]; ok {
@@ -211,9 +221,9 @@ func (c *importCommand) convertJekyllContent(m any, content string) (string, err
 		re      *regexp.Regexp
 		replace string
 	}{
-		{regexp.MustCompile("(?i)<!-- more -->"), "<!--more-->"},
-		{regexp.MustCompile(`\{%\s*raw\s*%\}\s*(.*?)\s*\{%\s*endraw\s*%\}`), "$1"},
-		{regexp.MustCompile(`{%\s*endhighlight\s*%}`), "{{< / highlight >}}"},
+		{jekyllMoreRe, "<!--more-->"},
+		{jekyllRawRe, "$1"},
+		{jekyllEndHighlightRe, "{{< / highlight >}}"},
 	}
 
 	for _, replace := range replaceList {
@@ -225,8 +235,8 @@ func (c *importCommand) convertJekyllContent(m any, content string) (string, err
 		replace func(string) string
 	}{
 		// Octopress image tag: http://octopress.org/docs/plugins/image-tag/
-		{regexp.MustCompile(`{%\s+img\s*(.*?)\s*%}`), c.replaceImageTag},
-		{regexp.MustCompile(`{%\s*highlight\s*(.*?)\s*%}`), c.replaceHighlightTag},
+		{jekyllImgTagRe, c.replaceImageTag},
+		{jekyllHighlightTagRe, c.replaceHighlightTag},
 	}
 
 	for _, replace := range replaceListFunc {
@@ -278,8 +288,7 @@ func (c *importCommand) convertJekyllMetaData(m any, postName string, postDate t
 			}
 		case "date":
 			if str, ok := value.(string); ok {
-				re := regexp.MustCompile(`(\d+):(\d+):(\d+)`)
-				r := re.FindAllStringSubmatch(str, -1)
+				r := jekyllTimeRe.FindAllStringSubmatch(str, -1)
 				if len(r) > 0 {
 					hour, _ := strconv.Atoi(r[0][1])
 					minute, _ := strconv.Atoi(r[0][2])
@@ -511,8 +520,7 @@ func (c *importCommand) loadJekyllConfig(fs afero.Fs, jekyllRoot string) map[str
 }
 
 func (c *importCommand) parseJekyllFilename(filename string) (time.Time, string, error) {
-	re := regexp.MustCompile(`(\d+-\d+-\d+)-(.+)\..*`)
-	r := re.FindAllStringSubmatch(filename, -1)
+	r := jekyllFilenameRe.FindAllStringSubmatch(filename, -1)
 	if len(r) == 0 {
 		return htime.Now(), "", errors.New("filename not match")
 	}
@@ -528,8 +536,7 @@ func (c *importCommand) parseJekyllFilename(filename string) (time.Time, string,
 }
 
 func (c *importCommand) replaceHighlightTag(match string) string {
-	r := regexp.MustCompile(`{%\s*highlight\s*(.*?)\s*%}`)
-	parts := r.FindStringSubmatch(match)
+	parts := jekyllHighlightTagRe.FindStringSubmatch(match)
 	lastQuote := rune(0)
 	f := func(c rune) bool {
 		switch {
@@ -572,9 +579,8 @@ func (c *importCommand) replaceHighlightTag(match string) string {
 }
 
 func (c *importCommand) replaceImageTag(match string) string {
-	r := regexp.MustCompile(`{%\s+img\s*(\p{L}*)\s+([\S]*/[\S]+)\s+(\d*)\s*(\d*)\s*(.*?)\s*%}`)
 	result := bytes.NewBufferString("{{< figure ")
-	parts := r.FindStringSubmatch(match)
+	parts := jekyllImgPartsRe.FindStringSubmatch(match)
 	// Index 0 is the entire string, ignore
 	c.replaceOptionalPart(result, "class", parts[1])
 	c.replaceOptionalPart(result, "src", parts[2])

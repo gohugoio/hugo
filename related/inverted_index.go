@@ -23,6 +23,7 @@ import (
 	"iter"
 	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -597,8 +598,8 @@ func (idx *InvertedIndex) searchDate(ctx context.Context, self Document, upperDa
 	}
 
 	sort.Stable(matches)
-	sort.Strings(ff.ids)
-	sort.Strings(ff.words)
+	slices.Sort(ff.ids)
+	slices.Sort(ff.words)
 
 	result := make([]Document, len(matches))
 

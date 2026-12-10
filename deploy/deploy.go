@@ -17,6 +17,7 @@ package deploy
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"context"
 	"crypto/md5"
@@ -29,7 +30,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 
@@ -226,7 +227,7 @@ func (d *Deployer) Deploy(ctx context.Context) error {
 		d.summary.NumDeletes = 0
 	} else {
 		// Apply deletes in parallel.
-		sort.Slice(deletes, func(i, j int) bool { return deletes[i] < deletes[j] })
+		slices.Sort(deletes)
 		sem := make(chan struct{}, nParallel)
 		for _, del := range deletes {
 			if d.cfg.DryRun {
@@ -743,7 +744,7 @@ func (d *Deployer) findDiffs(localFiles map[string]*localFile, remoteFiles map[s
 // The subslices are sorted by Local.SlashPath.
 func applyOrdering(ordering []*regexp.Regexp, uploads []*fileToUpload) [][]*fileToUpload {
 	// Sort the whole slice by Local.SlashPath first.
-	sort.Slice(uploads, func(i, j int) bool { return uploads[i].Local.SlashPath < uploads[j].Local.SlashPath })
+	slices.SortFunc(uploads, func(a, b *fileToUpload) int { return cmp.Compare(a.Local.SlashPath, b.Local.SlashPath) })
 
 	retval := make([][]*fileToUpload, len(ordering)+1)
 	for _, u := range uploads {

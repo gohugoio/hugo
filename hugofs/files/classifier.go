@@ -16,7 +16,7 @@ package files
 import (
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -74,7 +74,7 @@ var (
 )
 
 func init() {
-	sort.Strings(ComponentFolders)
+	slices.Sort(ComponentFolders)
 	for _, f := range ComponentFolders {
 		componentFoldersSet[f] = true
 	}
