@@ -14,11 +14,15 @@
 package minifiers_test
 
 import (
+	"encoding/json"
+	"maps"
+	"slices"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
 	"github.com/gohugoio/hugo/config"
 	"github.com/gohugoio/hugo/config/testconfig"
+	"github.com/gohugoio/hugo/parser"
 )
 
 func TestConfig(t *testing.T) {
@@ -125,4 +129,34 @@ func TestConfigUpstreamDeprecations(t *testing.T) {
 	c.Assert(conf.Tdewolff.CSS.Version, qt.Equals, 0)
 	c.Assert(conf.Tdewolff.HTML.KeepSpecialComments, qt.Equals, false)
 	c.Assert(conf.Tdewolff.SVG.Precision, qt.Equals, 7)
+}
+
+func TestConfigMarshalJSONOmitsInternalKeys(t *testing.T) {
+	c := qt.New(t)
+
+	conf := testconfig.GetTestConfigs(nil, config.New()).Base.Minify
+	b, err := json.Marshal(parser.LowerCaseCamelJSONMarshaller{Value: conf})
+	c.Assert(err, qt.IsNil)
+
+	var m struct {
+		Tdewolff map[string]map[string]any
+	}
+	c.Assert(json.Unmarshal(b, &m), qt.IsNil)
+
+	keys := func(m map[string]any) []string {
+		return slices.Sorted(maps.Keys(m))
+	}
+
+	c.Assert(keys(m.Tdewolff["css"]), qt.DeepEquals, []string{"precision", "version"})
+	c.Assert(keys(m.Tdewolff["html"]), qt.DeepEquals, []string{
+		"keepComments",
+		"keepDefaultAttrVals",
+		"keepDocumentTags",
+		"keepEndTags",
+		"keepQuotes",
+		"keepSpecialComments",
+		"keepWhitespace",
+		"templateDelims",
+	})
+	c.Assert(m.Tdewolff, qt.HasLen, 6)
 }
