@@ -155,13 +155,13 @@ function decodeDeltas(deltas) {
 }
 
 function maxFieldWeight(mask, weights) {
-	let best = 1.0;
+	let best = 0;
 	for (let i = 0; i < weights.length; i++) {
 		if (mask & (1 << i)) {
 			if (weights[i] > best) best = weights[i];
 		}
 	}
-	return best;
+	return best || 1.0;
 }
 
 function hasAdjacentPositions(posArrays) {
@@ -423,8 +423,10 @@ export function createSearch(opts = {}) {
 		// Per query term: recId -> { scorePart, positions (when hasPos) }
 		const termMatches = [];
 		const termPositions = new Map(); // term -> Map<recId, number[]>
-		const titleHits = new Map(); // recId -> count of matched query terms in title (bit 0)
+		const titleHits = new Map(); // recId -> count of matched query terms in title
 		const exactTitleHits = new Map(); // recId -> count of exact title term matches
+		const titleIdx = meta.fields ? meta.fields.indexOf('title') : -1;
+		const titleMask = titleIdx >= 0 ? 1 << titleIdx : 0;
 		const contentIdx = meta.fields ? meta.fields.indexOf('content') : -1;
 		const bodyWeight = contentIdx >= 0 ? weights[contentIdx] : 1.0;
 
@@ -481,8 +483,8 @@ export function createSearch(opts = {}) {
 				const isExact = word === t;
 				scanPostings(flat, hasPos, allowedPages, (recId, fieldMask, tf, positions) => {
 					const fw = maxFieldWeight(fieldMask, weights);
-					const wtf = (fw + Math.max(0, tf - 1) * bodyWeight) * sim;
-					const inTitle = (fieldMask & 1) !== 0;
+					const wtf = (fw + Math.max(0, tf - 1) * Math.min(fw, bodyWeight)) * sim;
+					const inTitle = (fieldMask & titleMask) !== 0;
 					const exactTitle = isExact && inTitle;
 					let cur = perRec.get(recId);
 					if (!cur) {
