@@ -1,6 +1,7 @@
 package resources_test
 
 import (
+	"cmp"
 	"image"
 	"os"
 	"path/filepath"
@@ -29,10 +30,7 @@ type specDescriptor struct {
 }
 
 func newTestResourceSpec(desc specDescriptor) *resources.Spec {
-	baseURL := desc.baseURL
-	if baseURL == "" {
-		baseURL = "https://example.com/"
-	}
+	baseURL := cmp.Or(desc.baseURL, "https://example.com/")
 
 	afs := desc.fs
 	if afs == nil {

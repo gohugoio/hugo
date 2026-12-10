@@ -14,6 +14,7 @@
 package resources
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -394,9 +395,7 @@ func (i *imageResource) processActionSpec(action, spec string) (images.ImageReso
 	ir, err := i.processOptions(options)
 	if err != nil {
 		if sourcePath := i.sourcePath(); sourcePath != "" {
-			if action == "" {
-				action = "process"
-			}
+			action = cmp.Or(action, "process")
 			err = fmt.Errorf("failed to %s image %q: %w", action, sourcePath, err)
 		}
 		return nil, err
@@ -465,10 +464,7 @@ func (i *imageResource) doWithImageConfig(conf images.ImageConfig, f func(src im
 		var bgColor color.Color
 
 		if shouldFill {
-			bgColor = conf.BgColor
-			if bgColor == nil {
-				bgColor = i.Proc.Cfg.Config.BgColor
-			}
+			bgColor = cmp.Or(conf.BgColor, i.Proc.Cfg.Config.BgColor)
 			tmp := image.NewRGBA(converted.Bounds())
 			draw.Draw(tmp, tmp.Bounds(), image.NewUniform(bgColor), image.Point{}, draw.Src)
 			draw.Draw(tmp, tmp.Bounds(), converted, converted.Bounds().Min, draw.Over)

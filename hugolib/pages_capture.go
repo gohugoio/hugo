@@ -14,6 +14,7 @@
 package hugolib
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -214,10 +215,7 @@ func (c *pagesCollector) Collect() (collectErr error) {
 
 	}
 
-	werr := c.g.Wait()
-	if collectErr == nil {
-		collectErr = werr
-	}
+	collectErr = cmp.Or(collectErr, c.g.Wait())
 
 	return
 }

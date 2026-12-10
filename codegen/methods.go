@@ -17,6 +17,7 @@
 package codegen
 
 import (
+	"cmp"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -87,11 +88,8 @@ func (c *Inspector) MethodsFromTypes(include []reflect.Type, exclude []reflect.T
 			pkg = pkgPath
 		}
 
-		name = t.Name()
-		if name == "" {
-			// interface{}
-			name = t.String()
-		}
+		// Fallback to t.String() for unnamed types like interface{}.
+		name = cmp.Or(t.Name(), t.String())
 
 		if isPointer {
 			pkgPrefix = "*" + pkgPrefix

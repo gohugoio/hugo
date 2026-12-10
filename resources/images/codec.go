@@ -16,6 +16,7 @@ package images
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -335,9 +336,7 @@ func (d *Codec) decodeConfig(f Format, r io.Reader, withFrameCount bool) (image.
 	if err != nil {
 		return image.Config{}, 0, "", err
 	}
-	if format == 0 {
-		format = f
-	}
+	format = cmp.Or(format, f)
 	r = rr
 	if mf := format.toImageMetaConfigFormat(withFrameCount); mf != -1 {
 		if !isSeeker {

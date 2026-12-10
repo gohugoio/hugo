@@ -14,6 +14,7 @@
 package hugolib
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -474,10 +475,7 @@ func (h *HugoSites) reportBuildEnd(err error) {
 func (h *HugoSites) onPageRender() {
 	pagesRendered := h.buildCounters.pageRenderCounter.Add(1)
 	numPagesToRender := h.progressReporter.numPagesToRender.Load()
-	n := numPagesToRender / 30
-	if n == 0 {
-		n = 1
-	}
+	n := cmp.Or(numPagesToRender/30, 1)
 	if pagesRendered%n == 0 {
 		h.reportProgress(func() (terminal.ProgressState, float64) {
 			pr := h.progressReporter

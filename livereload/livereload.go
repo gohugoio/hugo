@@ -37,6 +37,7 @@
 package livereload
 
 import (
+	"cmp"
 	"fmt"
 	"net"
 	"net/http"
@@ -66,11 +67,8 @@ var upgrader = &websocket.Upgrader{
 			return false
 		}
 
-		rHost := r.Host
 		// For Github codespace in browser #9936
-		if forwardedHost := r.Header.Get("X-Forwarded-Host"); forwardedHost != "" {
-			rHost = forwardedHost
-		}
+		rHost := cmp.Or(r.Header.Get("X-Forwarded-Host"), r.Host)
 
 		if u.Host == rHost {
 			return true

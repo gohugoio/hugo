@@ -16,6 +16,7 @@
 package loggers
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"os"
@@ -56,9 +57,7 @@ func New(opts Options) Logger {
 		opts.StdErr = os.Stderr
 	}
 
-	if opts.Level == 0 {
-		opts.Level = logg.LevelWarn
-	}
+	opts.Level = cmp.Or(opts.Level, logg.LevelWarn)
 
 	var logHandler logg.Handler
 	if terminal.PrintANSIColors(os.Stderr) {

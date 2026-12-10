@@ -14,6 +14,7 @@
 package resources
 
 import (
+	"cmp"
 	"fmt"
 	"path/filepath"
 	"strconv"
@@ -105,9 +106,7 @@ func cloneWithMetadataFromResourceConfigIfNeeded(rc *pagemeta.ResourceConfig, r 
 		return r
 	}
 
-	if rc.Title == "" {
-		rc.Title = rc.Name
-	}
+	rc.Title = cmp.Or(rc.Title, rc.Name)
 
 	wrapped := &metaResource{
 		name:   rc.Name,

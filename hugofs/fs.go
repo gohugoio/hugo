@@ -15,6 +15,7 @@
 package hugofs
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	iofs "io/fs"
@@ -89,10 +90,7 @@ func NewFromSourceAndDestination(source, destination afero.Fs, cfg config.Provid
 
 func getWorkingPublishDir(cfg config.Provider) (string, string) {
 	workingDir := cfg.GetString("workingDir")
-	publishDir := cfg.GetString("publishDirDynamic")
-	if publishDir == "" {
-		publishDir = cfg.GetString("publishDir")
-	}
+	publishDir := cmp.Or(cfg.GetString("publishDirDynamic"), cfg.GetString("publishDir"))
 	return workingDir, publishDir
 }
 

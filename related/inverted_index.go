@@ -15,6 +15,7 @@
 package related
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -502,10 +503,7 @@ func (cfg IndexConfig) ToKeywords(v any) ([]string, error) {
 	case []any:
 		return cfg.ToKeywords(cast.ToStringSlice(vv))
 	case time.Time:
-		layout := "2006"
-		if cfg.Pattern != "" {
-			layout = cfg.Pattern
-		}
+		layout := cmp.Or(cfg.Pattern, "2006")
 		return []string{vv.Format(layout)}, nil
 	case nil:
 		return nil, nil

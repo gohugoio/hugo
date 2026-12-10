@@ -14,6 +14,7 @@
 package kinds
 
 import (
+	"cmp"
 	"sort"
 	"strings"
 )
@@ -90,10 +91,8 @@ func GetKindMain(s string) string {
 
 // GetKindAny gets the page kind given a string, empty if not found.
 func GetKindAny(s string) string {
-	if pkind := GetKindMain(s); pkind != "" {
-		return pkind
-	}
-	return kindMapTemporary[strings.ToLower(s)]
+	s = strings.ToLower(s)
+	return cmp.Or(kindMapMain[s], kindMapTemporary[s])
 }
 
 // IsBranch returns whether the given kind is a branch node.

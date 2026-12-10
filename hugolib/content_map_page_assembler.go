@@ -14,6 +14,7 @@
 package hugolib
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"path"
@@ -1194,9 +1195,7 @@ func (sa *sitePagesAssembler) assembleTerms() error {
 					m.term = v
 					m.singular = viewName.singular
 
-					if s == "" {
-						s = "/"
-					}
+					s = cmp.Or(s, "/")
 
 					key := pi.Base() + s
 
@@ -1283,9 +1282,7 @@ func (sa *sitePagesAssembler) assembleResourcesAndSetHome() error {
 					}
 
 					if rs.rc != nil && rs.rc.Content.IsResourceValue() {
-						if rs.rc.Name == "" {
-							rs.rc.Name = relPathOriginal
-						}
+						rs.rc.Name = cmp.Or(rs.rc.Name, relPathOriginal)
 						r, err := ps.s.ResourceSpec.NewResourceWrapperFromResourceConfig(rs.rc)
 						if err != nil {
 							return false, err
@@ -1326,9 +1323,7 @@ func (sa *sitePagesAssembler) assembleResourcesAndSetHome() error {
 							rd.NameNormalized = rc.Name
 							rd.NameOriginal = rc.Name
 						}
-						if rc.Title != "" {
-							rd.Title = rc.Title
-						}
+						rd.Title = cmp.Or(rc.Title, rd.Title)
 						rd.Params = rc.Params
 					}
 

@@ -14,6 +14,7 @@
 package langs
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"iter"
@@ -134,9 +135,7 @@ func (ls *LanguagesInternal) init(defaultContentLanguage, rootLocale, rootLangua
 
 	if len(ls.LanguageConfigs) == 0 {
 		// Add a default language.
-		if defaultContentLanguage == "" {
-			defaultContentLanguage = en
-		}
+		defaultContentLanguage = cmp.Or(defaultContentLanguage, en)
 		ls.LanguageConfigs[defaultContentLanguage] = LanguageConfig{}
 	}
 

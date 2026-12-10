@@ -15,6 +15,7 @@
 package highlight
 
 import (
+	"cmp"
 	"fmt"
 	gohtml "html"
 	"strconv"
@@ -214,9 +215,7 @@ func applyOptionsFromCodeBlockContext(ctx hooks.CodeblockContext, cfg *Config) e
 // Pygments.
 func ApplyLegacyConfig(cfg config.Provider, conf *Config) error {
 	if conf.Style == DefaultConfig.Style {
-		if s := cfg.GetString("pygmentsStyle"); s != "" {
-			conf.Style = s
-		}
+		conf.Style = cmp.Or(cfg.GetString("pygmentsStyle"), conf.Style)
 	}
 
 	if conf.NoClasses == DefaultConfig.NoClasses && cfg.IsSet("pygmentsUseClasses") {

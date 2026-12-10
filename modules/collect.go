@@ -15,6 +15,7 @@ package modules
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -578,9 +579,7 @@ LOOP:
 
 		// Merge old with new
 		if minVersion, found := themeCfg[oldVersionKey]; found {
-			if config.HugoVersion.Min == "" {
-				config.HugoVersion.Min = version.VersionString(cast.ToString(minVersion))
-			}
+			config.HugoVersion.Min = cmp.Or(config.HugoVersion.Min, version.VersionString(cast.ToString(minVersion)))
 		}
 
 		if config.Params == nil {

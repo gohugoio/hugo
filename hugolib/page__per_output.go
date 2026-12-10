@@ -14,6 +14,7 @@
 package hugolib
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -269,10 +270,7 @@ func (pco *pageContentOutput) initRenderHooks() error {
 				}
 			}
 			offset := resolveSourceOffset(si.sourceMap, pos)
-			filename := si.filename
-			if filename == "" {
-				filename = pco.po.p.pathOrTitle()
-			}
+			filename := cmp.Or(si.filename, pco.po.p.pathOrTitle())
 
 			return posFromInput(filename, si.source, offset)
 		}

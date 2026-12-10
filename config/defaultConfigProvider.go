@@ -14,6 +14,7 @@
 package config
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"sort"
@@ -316,9 +317,7 @@ func (c *defaultConfigProvider) determineMergeStrategy(params ...hmaps.KeyParams
 			strategy = hmaps.ParamsMergeStrategyShallow
 		}
 	default:
-		if strategy == "" {
-			strategy = hmaps.ParamsMergeStrategyNone
-		}
+		strategy = cmp.Or(strategy, hmaps.ParamsMergeStrategyNone)
 	}
 
 	return strategy

@@ -14,6 +14,7 @@
 package hugolib
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -334,9 +335,7 @@ func (m *pageMap) getOrCreatePagesFromCache(
 	cache *dynacache.Partition[string, page.Pages],
 	key string, create func(string) (page.Pages, error),
 ) (page.Pages, error) {
-	if cache == nil {
-		cache = m.cachePages1
-	}
+	cache = cmp.Or(cache, m.cachePages1)
 	return cache.GetOrCreate(key, create)
 }
 

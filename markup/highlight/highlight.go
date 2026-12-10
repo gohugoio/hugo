@@ -14,6 +14,7 @@
 package highlight
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	gohtml "html"
@@ -154,9 +155,7 @@ func highlightToResult(code, lang string, attributes []attributes.Attribute, cfg
 		return HighlightResult{}, err
 	}
 	highlighted := b.String()
-	if high == 0 {
-		high = len(highlighted)
-	}
+	high = cmp.Or(high, len(highlighted))
 	return HighlightResult{
 		highlighted: template.HTML(highlighted),
 		innerLow:    low,
@@ -192,10 +191,7 @@ func highlight(fw hugio.FlexiWriter, code, lang string, attributes []attributes.
 	}
 
 	if lexer == nil && cfg.GuessSyntax {
-		lexer = lexers.Analyse(code)
-		if lexer == nil {
-			lexer = lexers.Fallback
-		}
+		lexer = cmp.Or(lexers.Analyse(code), lexers.Fallback)
 		lang = strings.ToLower(lexer.Config().Name)
 	}
 
@@ -214,10 +210,7 @@ func highlight(fw hugio.FlexiWriter, code, lang string, attributes []attributes.
 		return preWrapper.low, preWrapper.high, nil
 	}
 
-	style := styles.Get(cfg.Style)
-	if style == nil {
-		style = styles.Fallback
-	}
+	style := cmp.Or(styles.Get(cfg.Style), styles.Fallback)
 	lexer = chroma.Coalesce(lexer)
 
 	iterator, err := lexer.Tokenise(nil, code)

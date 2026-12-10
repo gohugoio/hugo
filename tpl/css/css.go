@@ -1,6 +1,7 @@
 package css
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -68,9 +69,7 @@ func (ns *Namespace) ChromaStyles(opts any) (resource.Resource, error) {
 		if o.TargetPath == "" {
 			return nil, errors.New("targetPath cannot be empty")
 		}
-		if o.Style == "" {
-			o.Style = ns.highlightConfig.Style
-		}
+		o.Style = cmp.Or(o.Style, ns.highlightConfig.Style)
 		css, err := highlight.ChromaStylesCSS(o.ChromaStylesOptions)
 		if err != nil {
 			return nil, err

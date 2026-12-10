@@ -14,6 +14,7 @@
 package search
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -149,15 +150,8 @@ func DecodeConfig(in any) (Config, error) {
 		cfg.Excludes = ms
 	}
 
-	cfg.OutputFormat = strings.ToLower(strings.TrimSpace(cfg.OutputFormat))
-	if cfg.OutputFormat == "" {
-		cfg.OutputFormat = defaultOutputFormat
-	}
-
-	cfg.Path = strings.Trim(strings.TrimSpace(cfg.Path), "/")
-	if cfg.Path == "" {
-		cfg.Path = defaultPath
-	}
+	cfg.OutputFormat = cmp.Or(strings.ToLower(strings.TrimSpace(cfg.OutputFormat)), defaultOutputFormat)
+	cfg.Path = cmp.Or(strings.Trim(strings.TrimSpace(cfg.Path), "/"), defaultPath)
 
 	if cfg.ChunkSize <= 0 {
 		cfg.ChunkSize = defaultChunkSize

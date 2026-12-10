@@ -15,6 +15,7 @@ package warpc
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"image"
@@ -283,10 +284,7 @@ func (d *AvifCodec) Encode(w io.Writer, src image.Image, options map[string]any)
 			params["width"] = frame.Rect.Dx()
 			params["height"] = frame.Rect.Dy()
 			params["stride"] = frame.Stride
-			params["depth"] = img.GetDepth()
-			if params["depth"] == 0 {
-				params["depth"] = 10 // Default to 10-bit for HDR.
-			}
+			params["depth"] = cmp.Or(img.GetDepth(), 10) // Default to 10-bit for HDR.
 		case *image.NRGBA:
 			cmd = "encodeNRGBA"
 			var err error

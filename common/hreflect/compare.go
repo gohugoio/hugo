@@ -77,10 +77,7 @@ func compareIntFloat(i int64, f float64) (int, bool) {
 	case f < -(1 << 63):
 		return 1, true
 	}
-	if c := cmp.Compare(i, int64(f)); c != 0 {
-		return c, true
-	}
-	return cmp.Compare(0, f-math.Trunc(f)), true
+	return cmp.Or(cmp.Compare(i, int64(f)), cmp.Compare(0, f-math.Trunc(f))), true
 }
 
 func compareUintFloat(u uint64, f float64) (int, bool) {
@@ -92,8 +89,5 @@ func compareUintFloat(u uint64, f float64) (int, bool) {
 	case f < 0:
 		return 1, true
 	}
-	if c := cmp.Compare(u, uint64(f)); c != 0 {
-		return c, true
-	}
-	return cmp.Compare(0, f-math.Trunc(f)), true
+	return cmp.Or(cmp.Compare(u, uint64(f)), cmp.Compare(0, f-math.Trunc(f))), true
 }

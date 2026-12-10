@@ -15,6 +15,7 @@ package page
 
 import (
 	"bytes"
+	"cmp"
 	"path"
 	"path/filepath"
 	"strings"
@@ -230,13 +231,8 @@ func CreateTargetPaths(d TargetPathDescriptor) (tp TargetPaths) {
 			pb.linkUpperOffset = 1
 		}
 
-		if d.PrefixFilePath != "" {
-			pb.prefixPath = d.PrefixFilePath
-		}
-
-		if d.PrefixLink != "" {
-			pb.prefixLink = d.PrefixLink
-		}
+		pb.prefixPath = cmp.Or(d.PrefixFilePath, pb.prefixPath)
+		pb.prefixLink = cmp.Or(d.PrefixLink, pb.prefixLink)
 	} else {
 		if d.Addends != "" {
 			pb.Add(d.Addends)
@@ -254,13 +250,8 @@ func CreateTargetPaths(d TargetPathDescriptor) (tp TargetPaths) {
 			pb.linkUpperOffset = 1
 		}
 
-		if d.PrefixFilePath != "" {
-			pb.prefixPath = d.PrefixFilePath
-		}
-
-		if d.PrefixLink != "" {
-			pb.prefixLink = d.PrefixLink
-		}
+		pb.prefixPath = cmp.Or(d.PrefixFilePath, pb.prefixPath)
+		pb.prefixLink = cmp.Or(d.PrefixLink, pb.prefixLink)
 	}
 
 	// if page URL is explicitly set in frontmatter,
@@ -288,9 +279,7 @@ func CreateTargetPaths(d TargetPathDescriptor) (tp TargetPaths) {
 		// query or scheme etc.
 		tp.Link = paths.PathEscape(link)
 	}
-	if tp.Link == "" {
-		tp.Link = "/"
-	}
+	tp.Link = cmp.Or(tp.Link, "/")
 
 	return
 }

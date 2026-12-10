@@ -14,6 +14,7 @@
 package dynacache
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
@@ -48,9 +49,7 @@ type KeyIdentity struct {
 
 // New creates a new cache.
 func New(opts Options) *Cache {
-	if opts.CheckInterval == 0 {
-		opts.CheckInterval = time.Second
-	}
+	opts.CheckInterval = cmp.Or(opts.CheckInterval, time.Second)
 
 	if opts.Log == nil {
 		panic("nil Log")

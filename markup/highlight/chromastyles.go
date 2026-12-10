@@ -15,6 +15,7 @@ package highlight
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -111,13 +112,8 @@ func ChromaStylesCSS(opts ChromaStylesOptions) (string, error) {
 		// them with a parent class on the page.
 		// There's no upstream option for this (I think), so do string replacements for now.
 		// TODO(bep) upstream option for this.
-		classDark, classLight := opts.ClassDark, opts.ClassLight
-		if classDark == "" {
-			classDark = "dark"
-		}
-		if classLight == "" {
-			classLight = "light"
-		}
+		classDark := cmp.Or(opts.ClassDark, "dark")
+		classLight := cmp.Or(opts.ClassLight, "light")
 		var prefix string
 		switch style.Mode() {
 		case chroma.Light:

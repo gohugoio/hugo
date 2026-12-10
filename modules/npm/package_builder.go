@@ -15,6 +15,7 @@ package npm
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -440,9 +441,7 @@ func (b *packageBuilder) Add(source string, r io.Reader) *packageBuilder {
 }
 
 func (b *packageBuilder) addm(source string, m map[string]any) {
-	if source == "" {
-		source = "project"
-	}
+	source = cmp.Or(source, "project")
 
 	// First version for a given dependency wins.
 	// Packages added by order of import (project, module1, module2...),
@@ -533,10 +532,7 @@ func findImportSetting(m modules.Module) string {
 	}
 	for _, imp := range m.Owner().Config().Imports {
 		if imp.Path == m.Path() {
-			if imp.UsePackageJSON != "" {
-				return imp.UsePackageJSON
-			}
-			return modules.UsePackageJSONAuto
+			return cmp.Or(imp.UsePackageJSON, modules.UsePackageJSONAuto)
 		}
 	}
 	return modules.UsePackageJSONAuto

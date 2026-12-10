@@ -14,6 +14,7 @@
 package tasks
 
 import (
+	"cmp"
 	"sync"
 	"time"
 )
@@ -96,9 +97,7 @@ func (r *RunEvery) Add(name string, f Func) {
 	if r.funcs == nil {
 		r.funcs = make(map[string]*Func)
 	}
-	if f.IntervalLow == 0 {
-		f.IntervalLow = 500 * time.Millisecond
-	}
+	f.IntervalLow = cmp.Or(f.IntervalLow, 500*time.Millisecond)
 	if f.IntervalHigh <= f.IntervalLow {
 		f.IntervalHigh = 20 * time.Second
 	}

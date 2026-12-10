@@ -14,6 +14,7 @@
 package versions
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"iter"
@@ -152,9 +153,7 @@ func (r *VersionsInternal) init(defaultContentVersion string) error {
 	}
 	defaultContentVersionProvided := defaultContentVersion != ""
 	if len(r.versionConfigs) == 0 {
-		if defaultContentVersion == "" {
-			defaultContentVersion = defaultContentVersionFallback
-		}
+		defaultContentVersion = cmp.Or(defaultContentVersion, defaultContentVersionFallback)
 		// Add a default version.
 		r.versionConfigs[defaultContentVersion] = VersionConfig{}
 	}

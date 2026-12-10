@@ -14,6 +14,7 @@
 package resources
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -149,17 +150,9 @@ func (fd *ResourceSourceDescriptor) init(r *Spec) error {
 
 	fd.TargetPath = paths.ToSlashPreserveLeading(fd.TargetPath)
 
-	if fd.NameNormalized == "" {
-		fd.NameNormalized = fd.TargetPath
-	}
-
-	if fd.NameOriginal == "" {
-		fd.NameOriginal = fd.NameNormalized
-	}
-
-	if fd.Title == "" {
-		fd.Title = fd.NameOriginal
-	}
+	fd.NameNormalized = cmp.Or(fd.NameNormalized, fd.TargetPath)
+	fd.NameOriginal = cmp.Or(fd.NameOriginal, fd.NameNormalized)
+	fd.Title = cmp.Or(fd.Title, fd.NameOriginal)
 
 	mediaType := fd.MediaType
 	if mediaType.IsZero() {
@@ -724,10 +717,7 @@ func InternalResourceSourceContent(ctx context.Context, r resource.Resource) (st
 // Used for error messages etc.
 // It will fall back to the target path if the source path is not available.
 func InternalResourceSourcePathBestEffort(r resource.Resource) string {
-	if s := InternalResourceSourcePath(r); s != "" {
-		return s
-	}
-	return InternalResourceTargetPath(r)
+	return cmp.Or(InternalResourceSourcePath(r), InternalResourceTargetPath(r))
 }
 
 // isPublished returns true if the resource is published.

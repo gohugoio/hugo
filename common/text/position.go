@@ -14,6 +14,7 @@
 package text
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"strings"
@@ -38,9 +39,7 @@ type Position struct {
 }
 
 func (pos Position) String() string {
-	if pos.Filename == "" {
-		pos.Filename = "<stream>"
-	}
+	pos.Filename = cmp.Or(pos.Filename, "<stream>")
 	return positionStringFormatfunc(pos)
 }
 
@@ -52,9 +51,7 @@ func (pos Position) IsValid() bool {
 var positionStringFormatfunc func(p Position) string
 
 func createPositionStringFormatter(formatStr string) func(p Position) string {
-	if formatStr == "" {
-		formatStr = "\":file::line::col\""
-	}
+	formatStr = cmp.Or(formatStr, "\":file::line::col\"")
 
 	identifiers := []string{":file", ":line", ":col"}
 	var identifiersFound []string

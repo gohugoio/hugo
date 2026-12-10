@@ -14,6 +14,7 @@
 package images
 
 import (
+	"cmp"
 	"fmt"
 	"image"
 	"image/draw"
@@ -41,9 +42,7 @@ type metaFilter struct {
 }
 
 func newMetaFilter(v any, loc *time.Location) filter {
-	if loc == nil {
-		loc = time.UTC
-	}
+	loc = cmp.Or(loc, time.UTC)
 
 	var opts map[string]any
 	if !types.IsNil(v) {
@@ -128,21 +127,14 @@ func newMetaFilter(v any, loc *time.Location) filter {
 }
 
 func (f metaFilter) MergeImageMeta(m *imagemeta.Meta) {
-	set := func(dst *string, src string) {
-		if src != "" {
-			*dst = src
-		}
-	}
-	set(&m.Copyright, f.meta.Copyright)
-	set(&m.Creator, f.meta.Creator)
-	set(&m.Title, f.meta.Title)
-	set(&m.Description, f.meta.Description)
+	m.Copyright = cmp.Or(f.meta.Copyright, m.Copyright)
+	m.Creator = cmp.Or(f.meta.Creator, m.Creator)
+	m.Title = cmp.Or(f.meta.Title, m.Title)
+	m.Description = cmp.Or(f.meta.Description, m.Description)
 	if !f.meta.Date.IsZero() {
 		m.Date = f.meta.Date
 	}
-	if f.meta.LatLong != nil {
-		m.LatLong = f.meta.LatLong
-	}
+	m.LatLong = cmp.Or(f.meta.LatLong, m.LatLong)
 }
 
 func (f metaFilter) Draw(dst draw.Image, src image.Image, options *gift.Options) {

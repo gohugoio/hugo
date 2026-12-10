@@ -16,6 +16,7 @@
 package allconfig
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"reflect"
@@ -362,9 +363,7 @@ func (c *Config) CompileConfig(logger loggers.Logger) error {
 		ignoredLogIDs[err] = true
 	}
 
-	if c.BaseURL == "" {
-		c.BaseURL = "https://example.org/"
-	}
+	c.BaseURL = cmp.Or(c.BaseURL, "https://example.org/")
 
 	baseURL, err := urls.NewBaseURLFromString(c.BaseURL)
 	if err != nil {
@@ -423,9 +422,7 @@ func (c *Config) CompileConfig(logger loggers.Logger) error {
 		if !c.isLanguageClone {
 			hugo.DeprecateWithLogger("project config key languageCode", "Use locale instead.", "v0.158.0", logger.Logger())
 		}
-		if c.Locale == "" {
-			c.Locale = c.LanguageCode
-		}
+		c.Locale = cmp.Or(c.Locale, c.LanguageCode)
 		c.LanguageCode = ""
 	}
 	for k, v := range c.Languages.Config.LanguageConfigs {
@@ -434,10 +431,8 @@ func (c *Config) CompileConfig(logger loggers.Logger) error {
 			if !c.isLanguageClone {
 				hugo.DeprecateWithLogger(fmt.Sprintf("project config key languages.%s.languageCode", k), fmt.Sprintf("Use languages.%s.locale instead.", k), "v0.158.0", logger.Logger())
 			}
-			if v.Locale == "" {
-				//lint:ignore SA1019 Keep as adapter for now.
-				v.Locale = v.LanguageCode
-			}
+			//lint:ignore SA1019 Keep as adapter for now.
+			v.Locale = cmp.Or(v.Locale, v.LanguageCode)
 			//lint:ignore SA1019 Keep as adapter for now.
 			v.LanguageCode = ""
 		}
@@ -446,10 +441,8 @@ func (c *Config) CompileConfig(logger loggers.Logger) error {
 			if !c.isLanguageClone {
 				hugo.DeprecateWithLogger(fmt.Sprintf("project config key languages.%s.languageName", k), fmt.Sprintf("Use languages.%s.label instead.", k), "v0.158.0", logger.Logger())
 			}
-			if v.Label == "" {
-				//lint:ignore SA1019 Keep as adapter for now.
-				v.Label = v.LanguageName
-			}
+			//lint:ignore SA1019 Keep as adapter for now.
+			v.Label = cmp.Or(v.Label, v.LanguageName)
 			//lint:ignore SA1019 Keep as adapter for now.
 			v.LanguageName = ""
 		}
@@ -458,10 +451,8 @@ func (c *Config) CompileConfig(logger loggers.Logger) error {
 			if !c.isLanguageClone {
 				hugo.DeprecateWithLogger(fmt.Sprintf("project config key languages.%s.languageDirection", k), fmt.Sprintf("Use languages.%s.direction instead.", k), "v0.158.0", logger.Logger())
 			}
-			if v.Direction == "" {
-				//lint:ignore SA1019 Keep as adapter for now.
-				v.Direction = v.LanguageDirection
-			}
+			//lint:ignore SA1019 Keep as adapter for now.
+			v.Direction = cmp.Or(v.Direction, v.LanguageDirection)
 			//lint:ignore SA1019 Keep as adapter for now.
 			v.LanguageDirection = ""
 		}
@@ -1054,10 +1045,7 @@ func newDefaultConfig() *Config {
 func fromLoadConfigResult(fs afero.Fs, logger loggers.Logger, res config.LoadConfigResult) (*Configs, error) {
 	if !res.Cfg.IsSet("languages") {
 		// We need at least one
-		lang := res.Cfg.GetString("defaultContentLanguage")
-		if lang == "" {
-			lang = "en"
-		}
+		lang := cmp.Or(res.Cfg.GetString("defaultContentLanguage"), "en")
 		res.Cfg.Set("languages", hmaps.Params{lang: hmaps.Params{}})
 	}
 	bcfg := res.BaseConfig

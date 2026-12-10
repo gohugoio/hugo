@@ -2,6 +2,7 @@ package hugolib
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -610,10 +611,7 @@ func (s *IntegrationTestBuilder) printAndCheckFs(fs afero.Fs, path string, w io.
 		if err != nil {
 			return err
 		}
-		path = filepath.ToSlash(path)
-		if path == "" {
-			path = "."
-		}
+		path = cmp.Or(filepath.ToSlash(path), ".")
 		var size int64
 		if !info.IsDir() {
 			size = info.Size()
@@ -894,9 +892,7 @@ func (s *IntegrationTestBuilder) initBuilder() error {
 			afs = afero.NewMemMapFs()
 		}
 
-		if s.Cfg.LogLevel == 0 {
-			s.Cfg.LogLevel = logg.LevelError
-		}
+		s.Cfg.LogLevel = cmp.Or(s.Cfg.LogLevel, logg.LevelError)
 
 		isBinaryRe := regexp.MustCompile(`^(.*)(\.png|\.jpg)$`)
 

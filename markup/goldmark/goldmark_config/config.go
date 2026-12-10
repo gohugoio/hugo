@@ -14,6 +14,8 @@
 // Package goldmark_config holds Goldmark related configuration.
 package goldmark_config
 
+import "cmp"
+
 const (
 	AutoIDTypeBlackfriday         = "blackfriday"
 	AutoIDTypeGitHub              = "github"
@@ -308,9 +310,7 @@ type Parser struct {
 
 func (p *Parser) Init() error {
 	// Renamed from AutoHeadingIDType to AutoIDType in 0.144.0.
-	if p.AutoHeadingIDType != "" {
-		p.AutoIDType = p.AutoHeadingIDType
-	}
+	p.AutoIDType = cmp.Or(p.AutoHeadingIDType, p.AutoIDType)
 	return nil
 }
 

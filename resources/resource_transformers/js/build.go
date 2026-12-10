@@ -14,6 +14,7 @@
 package js
 
 import (
+	"cmp"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -54,9 +55,7 @@ func (c *Client) Process(res resources.ResourceTransformer, opts map[string]any)
 }
 
 func (c *Client) transform(opts esbuild.Options, transformCtx *resources.ResourceTransformationCtx) (api.BuildResult, error) {
-	if transformCtx.DependencyManager != nil {
-		opts.DependencyManager = transformCtx.DependencyManager
-	}
+	opts.DependencyManager = cmp.Or(transformCtx.DependencyManager, opts.DependencyManager)
 
 	opts.StdinSourcePath = transformCtx.SourcePath
 
@@ -69,12 +68,7 @@ func (c *Client) transform(opts esbuild.Options, transformCtx *resources.Resourc
 		// In multihost we build once for all hosts; using the deepest of the
 		// per-host base paths keeps the URL reachable on every host (each
 		// host's base path is a prefix).
-		var basePath string
-		if pathSpec.MultihostLongestBasePath != "" {
-			basePath = pathSpec.MultihostLongestBasePath
-		} else {
-			basePath = pathSpec.GetBasePath(false)
-		}
+		basePath := cmp.Or(pathSpec.MultihostLongestBasePath, pathSpec.GetBasePath(false))
 		dir := outDir
 		if dir == "." {
 			dir = ""

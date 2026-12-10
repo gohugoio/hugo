@@ -14,6 +14,7 @@
 package commands
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"log"
@@ -41,10 +42,7 @@ func setValueFromFlag(flags *pflag.FlagSet, key string, cfg config.Provider, tar
 	key = strings.TrimSpace(key)
 	if (force && flags.Lookup(key) != nil) || flags.Changed(key) {
 		f := flags.Lookup(key)
-		configKey := key
-		if targetKey != "" {
-			configKey = targetKey
-		}
+		configKey := cmp.Or(targetKey, key)
 		// Gotta love this API.
 		switch f.Value.Type() {
 		case "bool":

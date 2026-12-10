@@ -14,6 +14,7 @@
 package hugolib
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -59,9 +60,7 @@ func (f ContentFactory) ApplyArchetypeFi(w io.Writer, p page.Page, archetypeKind
 // ApplyArchetypeTemplate templateSource to w as a template using the given Page p as the foundation for the data context.
 func (f ContentFactory) ApplyArchetypeTemplate(w io.Writer, p page.Page, archetypeKind, templateSource string) error {
 	ps := p.(*pageState)
-	if archetypeKind == "" {
-		archetypeKind = p.Type()
-	}
+	archetypeKind = cmp.Or(archetypeKind, p.Type())
 
 	d := &archetypeFileData{
 		Type: archetypeKind,

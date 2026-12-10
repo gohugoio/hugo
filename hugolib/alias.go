@@ -15,6 +15,7 @@ package hugolib
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -70,9 +71,7 @@ func (a aliasHandler) renderAlias(permalink string, p page.Page, matrix sitesmat
 		return nil, errors.New("no alias template found")
 	}
 
-	if p == nil {
-		p = page.NopPage
-	}
+	p = cmp.Or(p, page.NopPage)
 
 	data := aliasPage{
 		permalink,

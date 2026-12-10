@@ -14,6 +14,7 @@
 package hugolib
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -237,9 +238,7 @@ func NewHugoSites(cfg deps.DepsCfg) (*HugoSites, error) {
 		if cfg.StdErr == nil {
 			cfg.StdErr = os.Stderr
 		}
-		if cfg.LogLevel == 0 {
-			cfg.LogLevel = logg.LevelWarn
-		}
+		cfg.LogLevel = cmp.Or(cfg.LogLevel, logg.LevelWarn)
 
 		logOpts := loggers.Options{
 			Level:              cfg.LogLevel,
@@ -563,9 +562,7 @@ func newHugoSites(
 		opts.GoVersion = bi.GoVersion
 	}
 
-	if opts.BuildDate == "" {
-		opts.BuildDate = hugo.GetBuildDate()
-	}
+	opts.BuildDate = cmp.Or(opts.BuildDate, hugo.GetBuildDate())
 
 	h.hugoInfo = page.NewHugoInfo(opts)
 
@@ -1464,10 +1461,7 @@ func (s *Site) assembleMenus() (navigation.Menus, error) {
 			}
 
 			// The section pages menus are attached to the top level section.
-			id := p.Section()
-			if id == "" {
-				id = "/"
-			}
+			id := cmp.Or(p.Section(), "/")
 
 			if _, ok := flat[twoD{sectionPagesMenu, id}]; ok {
 				return false, nil

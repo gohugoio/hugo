@@ -14,6 +14,7 @@
 package hugofs
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"path/filepath"
@@ -76,9 +77,7 @@ func NewWalkway(cfg WalkwayConfig) *Walkway {
 		panic("fs must be set")
 	}
 
-	if cfg.PathParser == nil {
-		cfg.PathParser = media.DefaultPathParser
-	}
+	cfg.PathParser = cmp.Or(cfg.PathParser, media.DefaultPathParser)
 
 	logger := cfg.Logger
 	if logger == nil {
@@ -101,10 +100,7 @@ func (w *Walkway) Walk() error {
 		return nil
 	}
 
-	ctx := w.cfg.Ctx
-	if ctx == nil {
-		ctx = context.Background()
-	}
+	ctx := cmp.Or(w.cfg.Ctx, context.Background())
 
 	return w.walk(ctx, w.cfg.Root, w.cfg.Info, w.cfg.DirEntries)
 }

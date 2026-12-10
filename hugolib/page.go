@@ -14,6 +14,7 @@
 package hugolib
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"iter"
@@ -476,10 +477,7 @@ func (ps *pageState) IsTranslated() bool {
 
 // TranslationKey returns the key used to identify a translation of this content.
 func (ps *pageState) TranslationKey() string {
-	if ps.m.pageConfig.TranslationKey != "" {
-		return ps.m.pageConfig.TranslationKey
-	}
-	return ps.Path()
+	return cmp.Or(ps.m.pageConfig.TranslationKey, ps.Path())
 }
 
 // AllTranslations returns all translations, including the current Page.
@@ -857,11 +855,7 @@ func (ps *pageState) pathOrTitle() string {
 		return ps.File().Filename()
 	}
 
-	if ps.Path() != "" {
-		return ps.Path()
-	}
-
-	return ps.Title()
+	return cmp.Or(ps.Path(), ps.Title())
 }
 
 func (ps *pageState) posFromInput(input []byte, offset int) text.Position {

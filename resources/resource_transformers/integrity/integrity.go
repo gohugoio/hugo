@@ -14,6 +14,7 @@
 package integrity
 
 import (
+	"cmp"
 	"crypto/md5"
 	"crypto/sha256"
 	"crypto/sha512"
@@ -102,9 +103,7 @@ func newHash(algo string) (hash.Hash, error) {
 // md5 if you plan to use both.
 // See https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity
 func (c *Client) Fingerprint(res resources.ResourceTransformer, algo string) (resource.Resource, error) {
-	if algo == "" {
-		algo = defaultHashAlgo
-	}
+	algo = cmp.Or(algo, defaultHashAlgo)
 
 	return res.Transform(&fingerprintTransformation{algo: algo})
 }

@@ -14,6 +14,7 @@
 package roles
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"iter"
@@ -138,9 +139,7 @@ func (r *RolesInternal) init(defaultContentRole string) (string, error) {
 	defaultContentRoleProvided := defaultContentRole != ""
 	if len(r.roleConfigs) == 0 {
 		// Add a default role.
-		if defaultContentRole == "" {
-			defaultContentRole = defaultContentRoleFallback
-		}
+		defaultContentRole = cmp.Or(defaultContentRole, defaultContentRoleFallback)
 		r.roleConfigs[defaultContentRole] = RoleConfig{}
 	}
 

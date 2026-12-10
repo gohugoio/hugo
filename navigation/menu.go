@@ -15,6 +15,7 @@
 package navigation
 
 import (
+	"cmp"
 	"html/template"
 	"slices"
 	"sort"
@@ -67,15 +68,9 @@ func (m *MenuEntry) URL() string {
 // SetPageValues sets the Page and URL values for this menu entry.
 func SetPageValues(m *MenuEntry, p Page) {
 	m.Page = p
-	if m.MenuConfig.Name == "" {
-		m.MenuConfig.Name = p.LinkTitle()
-	}
-	if m.MenuConfig.Title == "" {
-		m.MenuConfig.Title = p.Title()
-	}
-	if m.MenuConfig.Weight == 0 {
-		m.MenuConfig.Weight = p.Weight()
-	}
+	m.MenuConfig.Name = cmp.Or(m.MenuConfig.Name, p.LinkTitle())
+	m.MenuConfig.Title = cmp.Or(m.MenuConfig.Title, p.Title())
+	m.MenuConfig.Weight = cmp.Or(m.MenuConfig.Weight, p.Weight())
 }
 
 // A narrow version of page.Page.
@@ -108,20 +103,11 @@ func (m *MenuEntry) HasChildren() bool {
 
 // KeyName returns the key used to identify this menu entry.
 func (m *MenuEntry) KeyName() string {
-	if m.Identifier != "" {
-		return m.Identifier
-	}
-	return m.Name
+	return cmp.Or(m.Identifier, m.Name)
 }
 
 func (m *MenuEntry) hopefullyUniqueID() string {
-	if m.Identifier != "" {
-		return m.Identifier
-	} else if m.URL() != "" {
-		return m.URL()
-	} else {
-		return m.Name
-	}
+	return cmp.Or(m.Identifier, m.URL(), m.Name)
 }
 
 // isEqual returns whether the two menu entries represents the same menu entry.

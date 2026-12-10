@@ -16,6 +16,7 @@ package create
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -151,9 +152,7 @@ func (b *contentBuilder) buildDir() error {
 		if err != nil {
 			return err
 		}
-		if baseDir == "" {
-			baseDir = strings.TrimSuffix(abs, targetFilename)
-		}
+		baseDir = cmp.Or(baseDir, strings.TrimSuffix(abs, targetFilename))
 
 		contentTargetFilenames = append(contentTargetFilenames, abs)
 	}

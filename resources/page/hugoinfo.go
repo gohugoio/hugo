@@ -14,6 +14,7 @@
 package page
 
 import (
+	"cmp"
 	"fmt"
 	"html/template"
 
@@ -161,9 +162,7 @@ func NewHugoInfo(opts HugoInfoOptions) HugoInfo {
 	if opts.HugoInfoHugoSitesProvider == nil {
 		opts.HugoInfoHugoSitesProvider = nopHugoSitesProvider{}
 	}
-	if opts.Log == nil {
-		opts.Log = loggers.Log()
-	}
+	opts.Log = cmp.Or(opts.Log, loggers.Log())
 
 	return HugoInfo{
 		CommitHash: opts.CommitHash,

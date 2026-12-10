@@ -15,6 +15,7 @@
 package langs
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"sync"
@@ -240,13 +241,7 @@ func (l *Language) LanguageCode() string {
 }
 
 func (l *Language) Locale() string {
-	if l.LanguageConfig.Locale != "" {
-		return l.LanguageConfig.Locale
-	}
-	if l.LanguageConfig.LanguageCode != "" {
-		return l.LanguageConfig.LanguageCode
-	}
-	return l.Lang
+	return cmp.Or(l.LanguageConfig.Locale, l.LanguageConfig.LanguageCode, l.Lang)
 }
 
 // Deprecated: Use Direction instead.
@@ -256,10 +251,7 @@ func (l *Language) LanguageDirection() string {
 }
 
 func (l *Language) Direction() string {
-	if l.LanguageConfig.Direction != "" {
-		return l.LanguageConfig.Direction
-	}
-	return l.LanguageConfig.LanguageDirection
+	return cmp.Or(l.LanguageConfig.Direction, l.LanguageConfig.LanguageDirection)
 }
 
 // Deprecated: Use Label instead.
@@ -269,10 +261,7 @@ func (l *Language) LanguageName() string {
 }
 
 func (l *Language) Label() string {
-	if l.LanguageConfig.Label != "" {
-		return l.LanguageConfig.Label
-	}
-	return l.LanguageConfig.LanguageName
+	return cmp.Or(l.LanguageConfig.Label, l.LanguageConfig.LanguageName)
 }
 
 func (l *Language) loadLocation(tzStr string) error {

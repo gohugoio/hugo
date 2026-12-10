@@ -14,6 +14,8 @@
 package services
 
 import (
+	"cmp"
+
 	"github.com/gohugoio/hugo/config"
 	"github.com/mitchellh/mapstructure"
 )
@@ -80,21 +82,10 @@ func DecodeConfig(cfg config.Provider) (c Config, err error) {
 
 	err = mapstructure.WeakDecode(m, &c)
 
-	// Keep backwards compatibility.
-	if c.GoogleAnalytics.ID == "" {
-		// Try the global config
-		c.GoogleAnalytics.ID = cfg.GetString(googleAnalyticsKey)
-	}
-	if c.Disqus.Shortname == "" {
-		c.Disqus.Shortname = cfg.GetString(disqusShortnameKey)
-	}
-
-	if c.RSS.Limit == 0 {
-		c.RSS.Limit = cfg.GetInt(rssLimitKey)
-		if c.RSS.Limit == 0 {
-			c.RSS.Limit = -1
-		}
-	}
+	// Keep backwards compatibility (try the global config).
+	c.GoogleAnalytics.ID = cmp.Or(c.GoogleAnalytics.ID, cfg.GetString(googleAnalyticsKey))
+	c.Disqus.Shortname = cmp.Or(c.Disqus.Shortname, cfg.GetString(disqusShortnameKey))
+	c.RSS.Limit = cmp.Or(c.RSS.Limit, cfg.GetInt(rssLimitKey), -1)
 
 	return
 }

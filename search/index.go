@@ -14,6 +14,7 @@
 package search
 
 import (
+	"cmp"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -270,9 +271,7 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 	if intro != nil {
 		introSnip = makeSnippet(intro.Body, maxSnippetRunes)
 	}
-	if introSnip == "" {
-		introSnip = pageSnippet
-	}
+	introSnip = cmp.Or(introSnip, pageSnippet)
 	introEst := 16
 	if intro != nil {
 		introEst = len(intro.Body)/8 + 16
@@ -308,10 +307,7 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 	// Index the page title and enclosing section crumbs into headings so queries
 	// combining page + sub-section (e.g. "RenderString display") match the fragment directly.
 	for _, sec := range subSections {
-		snip := makeSnippet(sec.Body, maxSnippetRunes)
-		if snip == "" {
-			snip = pageSnippet
-		}
+		snip := cmp.Or(makeSnippet(sec.Body, maxSnippetRunes), pageSnippet)
 		rec := newBaseRecord(sec.Anchor, sec.Title, snip, sec.LocalCrumbs, len(sec.Body)/8+16)
 		rpos := 0
 		rec.titleLen = addFieldTokens(&rec, "title", sec.Title, &rpos)

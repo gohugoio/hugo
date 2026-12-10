@@ -14,6 +14,7 @@
 package strings
 
 import (
+	"cmp"
 	"errors"
 	"html"
 	"html/template"
@@ -154,10 +155,7 @@ func (t *truncator) scanText(s string, start, end int) (int, bool) {
 		}
 
 		if t.currentLen > t.length {
-			if t.lastWordIndex == 0 {
-				return i, true
-			}
-			return t.lastWordIndex, true
+			return cmp.Or(t.lastWordIndex, i), true
 		}
 	}
 	return 0, false

@@ -14,6 +14,7 @@
 package hugolib
 
 import (
+	"cmp"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -118,9 +119,7 @@ const defaultContentExt = ".md"
 func (c *pageFinder) getContentNode(context page.Page, isReflink bool, ref string) (contentNode, error) {
 	ref = paths.ToSlashTrimTrailing(ref)
 	inRef := ref
-	if ref == "" {
-		ref = "/"
-	}
+	ref = cmp.Or(ref, "/")
 
 	if paths.HasExt(ref) {
 		return c.getContentNodeForRef(context, isReflink, true, inRef, ref)

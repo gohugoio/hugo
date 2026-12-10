@@ -14,6 +14,7 @@
 package modules
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -235,9 +236,7 @@ func decodeConfig(logger logg.Logger, cfg config.Provider, pathReplacements map[
 			c.Mounts[i] = mnt
 		}
 
-		if c.Workspace == "" {
-			c.Workspace = WorkspaceDisabled
-		}
+		c.Workspace = cmp.Or(c.Workspace, WorkspaceDisabled)
 		if c.Workspace != WorkspaceDisabled {
 			c.Workspace = filepath.Clean(c.Workspace)
 			if !filepath.IsAbs(c.Workspace) {

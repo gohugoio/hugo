@@ -14,6 +14,7 @@
 package esbuild
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -387,11 +388,7 @@ func createBuildPlugins(rs *resources.Spec, assetsResolver *fsResolver, depsMana
 					if args.Path != pathHugoConfigParams && opts.ImportParamsOnLoadFunc != nil {
 						bb = opts.ImportParamsOnLoadFunc(args)
 					}
-					s := string(bb)
-
-					if s == "" {
-						s = "{}"
-					}
+					s := cmp.Or(string(bb), "{}")
 
 					return api.OnLoadResult{
 						Contents: &s,

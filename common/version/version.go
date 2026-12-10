@@ -14,6 +14,7 @@
 package version
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"math"
@@ -188,24 +189,12 @@ func CompareVersions(v1 Version, v2 any) int {
 			// Fall back to source comparison.
 			return strings.Compare(v1.source, d.source)
 		}
-		if d.Major == v1.Major && d.Minor == v1.Minor && d.PatchLevel == v1.PatchLevel {
-			return strings.Compare(v1.Suffix, d.Suffix)
-		}
-		if d.Major > v1.Major {
-			return 1
-		} else if d.Major < v1.Major {
-			return -1
-		}
-		if d.Minor > v1.Minor {
-			return 1
-		} else if d.Minor < v1.Minor {
-			return -1
-		}
-		if d.PatchLevel > v1.PatchLevel {
-			return 1
-		} else if d.PatchLevel < v1.PatchLevel {
-			return -1
-		}
+		return cmp.Or(
+			cmp.Compare(d.Major, v1.Major),
+			cmp.Compare(d.Minor, v1.Minor),
+			cmp.Compare(d.PatchLevel, v1.PatchLevel),
+			strings.Compare(v1.Suffix, d.Suffix),
+		)
 	default:
 		s, err := cast.ToStringE(v2)
 		if err != nil {
@@ -248,23 +237,7 @@ func compareFloatWithVersion(v1 float64, v2 Version) int {
 	v1maj := int(mf)
 	v1min := int(minf * 100)
 
-	if v2.Major == v1maj && v2.Minor == v1min {
-		return 0
-	}
-
-	if v1maj > v2.Major {
-		return 1
-	}
-
-	if v1maj < v2.Major {
-		return -1
-	}
-
-	if v1min > v2.Minor {
-		return 1
-	}
-
-	return -1
+	return cmp.Or(cmp.Compare(v1maj, v2.Major), cmp.Compare(v1min, v2.Minor))
 }
 
 func GoMinorVersion() int {

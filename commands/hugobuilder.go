@@ -14,6 +14,7 @@
 package commands
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -345,9 +346,7 @@ func (c *hugoBuilder) newWatcher(pollIntervalStr string, dirList ...string) (*wa
 		c.r.logger.Printf("Use watcher with poll interval %v", pollInterval)
 	}
 
-	if pollInterval == 0 {
-		pollInterval = 500 * time.Millisecond
-	}
+	pollInterval = cmp.Or(pollInterval, 500*time.Millisecond)
 
 	watcher, err := watcher.New(500*time.Millisecond, pollInterval, poll)
 	if err != nil {

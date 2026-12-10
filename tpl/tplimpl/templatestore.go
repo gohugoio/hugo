@@ -17,6 +17,7 @@ package tplimpl
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"embed"
 	"errors"
@@ -2028,9 +2029,7 @@ func (s *TemplateStore) toKeyCategoryAndDescriptor(p *paths.Path, fi hugofs.File
 
 	// Legacy layout for home page.
 	if d.LayoutFromTemplate == "index" {
-		if d.Kind == "" {
-			d.Kind = kinds.KindHome
-		}
+		d.Kind = cmp.Or(d.Kind, kinds.KindHome)
 		d.LayoutFromTemplate = ""
 	}
 

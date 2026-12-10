@@ -14,6 +14,7 @@
 package hugo
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -395,14 +396,8 @@ func BuildVersionString() string {
 
 	osArch := bi.GoOS + "/" + bi.GoArch
 
-	date := bi.RevisionTime
-	if date == "" {
-		// Accept vendor-specified build date if .git/ is unavailable.
-		date = buildDate
-	}
-	if date == "" {
-		date = "unknown"
-	}
+	// Accept vendor-specified build date if .git/ is unavailable.
+	date := cmp.Or(bi.RevisionTime, buildDate, "unknown")
 
 	versionString := fmt.Sprintf("%s %s %s BuildDate=%s",
 		program, version, osArch, date)

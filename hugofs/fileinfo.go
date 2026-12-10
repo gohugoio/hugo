@@ -15,6 +15,7 @@
 package hugofs
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -122,9 +123,7 @@ func (m *FileMeta) Merge(from *FileMeta) {
 		}
 	}
 
-	if m.InclusionFilter == nil {
-		m.InclusionFilter = from.InclusionFilter
-	}
+	m.InclusionFilter = cmp.Or(m.InclusionFilter, from.InclusionFilter)
 }
 
 func (f *FileMeta) Open() (afero.File, error) {
@@ -265,10 +264,7 @@ func (fi *dirEntryMeta) Sys() any {
 
 // Name returns the file's name.
 func (fi *dirEntryMeta) Name() string {
-	if name := fi.m.Name; name != "" {
-		return name
-	}
-	return fi.DirEntry.Name()
+	return cmp.Or(fi.m.Name, fi.DirEntry.Name())
 }
 
 // dirEntry is an adapter from os.FileInfo to fs.DirEntry
@@ -335,9 +331,7 @@ func newDirNameOnlyFileInfo(name string, meta *FileMeta, fileOpener func() (afer
 	_, base := filepath.Split(name)
 
 	m := meta.Copy()
-	if m.Filename == "" {
-		m.Filename = name
-	}
+	m.Filename = cmp.Or(m.Filename, name)
 	m.OpenFunc = fileOpener
 
 	return NewFileMetaInfo(
@@ -362,10 +356,7 @@ func decorateFileInfo(fi FileNameIsDir, opener func() (afero.File, error), filen
 		meta.OpenFunc = opener
 	}
 
-	nfilename := normalizeFilename(filename)
-	if nfilename != "" {
-		meta.Filename = nfilename
-	}
+	meta.Filename = cmp.Or(normalizeFilename(filename), meta.Filename)
 
 	meta.Merge(inMeta)
 

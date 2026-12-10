@@ -14,6 +14,7 @@
 package hugolib
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -282,17 +283,13 @@ func (m *pageMetaSource) initPathInfo(h *HugoSites) error {
 					if !isBranchSet {
 						isBranch = m.pathInfo.IsBranchBundle()
 					}
-					if m.pathInfo.Ext() != "" {
-						ext = m.pathInfo.Ext()
-					}
+					ext = cmp.Or(m.pathInfo.Ext(), ext)
 				} else if m.f != nil {
 					pi := m.f.FileInfo().Meta().PathInfo
 					if !isBranchSet {
 						isBranch = pi.IsBranchBundle()
 					}
-					if pi.Ext() != "" {
-						ext = pi.Ext()
-					}
+					ext = cmp.Or(pi.Ext(), ext)
 				}
 			}
 			if isBranch {
@@ -479,11 +476,7 @@ func (m *pageMeta) IsRootParam(key string) bool {
 }
 
 func (m *pageMeta) LinkTitle() string {
-	if m.pageConfig.LinkTitle != "" {
-		return m.pageConfig.LinkTitle
-	}
-
-	return m.Title()
+	return cmp.Or(m.pageConfig.LinkTitle, m.Title())
 }
 
 func (m *pageMeta) Name() string {
@@ -545,15 +538,7 @@ func (m *pageMeta) Title() string {
 const defaultContentType = "page"
 
 func (m *pageMeta) Type() string {
-	if m.pageConfig.Type != "" {
-		return m.pageConfig.Type
-	}
-
-	if sect := m.Section(); sect != "" {
-		return sect
-	}
-
-	return defaultContentType
+	return cmp.Or(m.pageConfig.Type, m.Section(), defaultContentType)
 }
 
 func (m *pageMeta) Weight() int {
@@ -965,9 +950,7 @@ func (m *pageMeta) applyDefaultValues(s *Site) error {
 			// Fall back to file extension
 			m.pageConfigSource.Content.Markup = s.ContentSpec.ResolveMarkup(m.File().Ext())
 		}
-		if m.pageConfigSource.Content.Markup == "" {
-			m.pageConfigSource.Content.Markup = "markdown"
-		}
+		m.pageConfigSource.Content.Markup = cmp.Or(m.pageConfigSource.Content.Markup, "markdown")
 	}
 
 	if m.pageConfig.Title == "" && m.f == nil {

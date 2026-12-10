@@ -14,6 +14,7 @@
 package images
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"image/color"
@@ -422,27 +423,15 @@ func (c *ImageConfig) init(defaults ImagingConfigInternal, sourceFormat Format) 
 	if c.Action != "" && c.Anchor == -1 {
 		c.Anchor = defaults.Anchor
 	}
-	if c.TargetFormat == 0 {
-		c.TargetFormat = sourceFormat
-	}
+	c.TargetFormat = cmp.Or(c.TargetFormat, sourceFormat)
 	c.FirstFrameOnly = c.FirstFrameOnly || defaults.Imaging.FirstFrameOnly
-	if c.Filter == nil {
-		c.Filter = defaults.ResampleFilter
-	}
+	c.Filter = cmp.Or(c.Filter, defaults.ResampleFilter)
 	if c.Anchor == -1 {
 		c.Anchor = defaults.Anchor
 	}
-	if c.Hint == "" {
-		c.Hint = defaults.Imaging.hintFor(c.TargetFormat)
-	}
-
-	if c.Quality == 0 {
-		c.Quality = defaults.Imaging.qualityFor(c.TargetFormat)
-	}
-
-	if c.Compression == "" {
-		c.Compression = defaults.Imaging.compressionFor(c.TargetFormat)
-	}
+	c.Hint = cmp.Or(c.Hint, defaults.Imaging.hintFor(c.TargetFormat))
+	c.Quality = cmp.Or(c.Quality, defaults.Imaging.qualityFor(c.TargetFormat))
+	c.Compression = cmp.Or(c.Compression, defaults.Imaging.compressionFor(c.TargetFormat))
 
 	if c.TargetFormat == AVIF {
 		c.EncoderSpeed = defaults.Imaging.Avif.EncoderSpeed
@@ -603,9 +592,7 @@ func (cfg *ImagingConfig) init() error {
 		return fmt.Errorf("imaging.quality must be between 1 and 100 inclusive, got %d", cfg.Quality)
 	}
 
-	if cfg.Anchor == "" {
-		cfg.Anchor = smartCropIdentifier
-	}
+	cfg.Anchor = cmp.Or(cfg.Anchor, smartCropIdentifier)
 
 	if strings.TrimSpace(cfg.Exif.IncludeFields) == "" && strings.TrimSpace(cfg.Exif.ExcludeFields) == "" {
 		// Don't change this for no good reason. Please don't.
@@ -681,12 +668,7 @@ type JpegConfig struct {
 }
 
 func (c *JpegConfig) init(ic *ImagingConfig) error {
-	if c.Quality == 0 {
-		c.Quality = ic.Quality
-	}
-	if c.Quality == 0 {
-		c.Quality = 75
-	}
+	c.Quality = cmp.Or(c.Quality, ic.Quality, 75)
 	if c.Quality < 1 || c.Quality > 100 {
 		return fmt.Errorf("imaging.jpeg.quality must be between 1 and 100 inclusive, got %d", c.Quality)
 	}
@@ -718,24 +700,9 @@ type AvifConfig struct {
 }
 
 func (c *AvifConfig) init(ic *ImagingConfig) error {
-	if c.Hint == "" {
-		c.Hint = ic.Hint
-	}
-	if c.Compression == "" {
-		c.Compression = ic.Compression
-	}
-	if c.Quality == 0 {
-		c.Quality = ic.Quality
-	}
-	if c.Hint == "" {
-		c.Hint = defaultHint
-	}
-	if c.Compression == "" {
-		c.Compression = defaultCompression
-	}
-	if c.Quality == 0 {
-		c.Quality = 60
-	}
+	c.Hint = cmp.Or(c.Hint, ic.Hint, defaultHint)
+	c.Compression = cmp.Or(c.Compression, ic.Compression, defaultCompression)
+	c.Quality = cmp.Or(c.Quality, ic.Quality, 60)
 
 	c.Hint = strings.ToLower(c.Hint)
 	c.Compression = strings.ToLower(c.Compression)
@@ -782,24 +749,9 @@ type WebpConfig struct {
 }
 
 func (c *WebpConfig) init(ic *ImagingConfig) error {
-	if c.Hint == "" {
-		c.Hint = ic.Hint
-	}
-	if c.Compression == "" {
-		c.Compression = ic.Compression
-	}
-	if c.Quality == 0 {
-		c.Quality = ic.Quality
-	}
-	if c.Hint == "" {
-		c.Hint = defaultHint
-	}
-	if c.Compression == "" {
-		c.Compression = defaultCompression
-	}
-	if c.Quality == 0 {
-		c.Quality = 75
-	}
+	c.Hint = cmp.Or(c.Hint, ic.Hint, defaultHint)
+	c.Compression = cmp.Or(c.Compression, ic.Compression, defaultCompression)
+	c.Quality = cmp.Or(c.Quality, ic.Quality, 75)
 
 	c.Hint = strings.ToLower(c.Hint)
 	c.Compression = strings.ToLower(c.Compression)

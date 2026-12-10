@@ -14,6 +14,7 @@
 package pagemeta
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"path"
@@ -393,9 +394,7 @@ func (p *PageConfigEarly) CompileForPagesFromDataPre(basePath string, logger log
 		p.Path = path.Join(basePath, p.Path)
 	}
 
-	if p.Kind == "" {
-		p.Kind = kinds.KindPage
-	}
+	p.Kind = cmp.Or(p.Kind, kinds.KindPage)
 
 	// Note that NormalizePathStringBasic will make sure that we don't preserve the unnormalized path.
 	// We do that when we create pages from the file system; mostly for backward compatibility,
@@ -408,9 +407,7 @@ func (p *PageConfigEarly) CompileForPagesFromDataPre(basePath string, logger log
 
 func (p *PageConfigEarly) resolveContentType(ext string, mediaTypes media.Types) error {
 	if p.Content.Markup == "" && p.Content.MediaType == "" {
-		if ext == "" {
-			ext = "md"
-		}
+		ext = cmp.Or(ext, "md")
 		p.ContentMediaType = MarkupToMediaType(ext, mediaTypes)
 		if p.ContentMediaType.IsZero() {
 			return fmt.Errorf("failed to resolve media type for suffix %q", ext)
@@ -434,9 +431,7 @@ func (p *PageConfigEarly) resolveContentType(ext string, mediaTypes media.Types)
 		return fmt.Errorf("failed to resolve media type for %q", s)
 	}
 
-	if p.Content.Markup == "" {
-		p.Content.Markup = p.ContentMediaType.SubType
-	}
+	p.Content.Markup = cmp.Or(p.Content.Markup, p.ContentMediaType.SubType)
 	return nil
 }
 

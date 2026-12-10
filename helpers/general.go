@@ -14,6 +14,7 @@
 package helpers
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"net"
@@ -149,9 +150,7 @@ func SliceToLower(s []string) []string {
 func StringSliceToList(s []string, c string) string {
 	const defaultConjunction = "and"
 
-	if c == "" {
-		c = defaultConjunction
-	}
+	c = cmp.Or(c, defaultConjunction)
 	if len(s) == 0 {
 		return ""
 	}
@@ -180,10 +179,7 @@ func PrintFs(fs afero.Fs, path string, w io.Writer) {
 		if err != nil {
 			panic(fmt.Sprintf("error: path %q: %s", path, err))
 		}
-		path = filepath.ToSlash(path)
-		if path == "" {
-			path = "."
-		}
+		path = cmp.Or(filepath.ToSlash(path), ".")
 		fmt.Fprintln(w, path, info.IsDir())
 		return nil
 	})

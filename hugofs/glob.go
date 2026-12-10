@@ -14,6 +14,7 @@
 package hugofs
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"path"
@@ -127,8 +128,5 @@ func findDirEntryName(fs afero.Fs, dir, name string) string {
 			candidate = fi.Name()
 		}
 	}
-	if candidate != "" {
-		return candidate
-	}
-	return name
+	return cmp.Or(candidate, name)
 }

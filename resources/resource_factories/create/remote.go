@@ -15,6 +15,7 @@ package create
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -392,9 +393,7 @@ func remoteResourceKeys(uri string, optionsm map[string]any) (string, string) {
 		delete(optionsm, k)
 	}
 	optionsKey := hashing.HashString(uri, optionsm)
-	if userKey == "" {
-		userKey = optionsKey
-	}
+	userKey = cmp.Or(userKey, optionsKey)
 	return userKey, optionsKey
 }
 

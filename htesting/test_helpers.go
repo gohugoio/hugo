@@ -14,6 +14,7 @@
 package htesting
 
 import (
+	"cmp"
 	"fmt"
 	"math/rand"
 	"os"
@@ -243,9 +244,7 @@ func extractMinorVersionFromGoTag(tag string) int {
 // NewPinnedRunner creates a new runner that will only Run tests matching the given regexp.
 // This is added mostly to use in combination with https://marketplace.visualstudio.com/items?itemName=windmilleng.vscode-go-autotest
 func NewPinnedRunner(t testing.TB, pinnedTestRe string) *PinnedRunner {
-	if pinnedTestRe == "" {
-		pinnedTestRe = ".*"
-	}
+	pinnedTestRe = cmp.Or(pinnedTestRe, ".*")
 	pinnedTestRe = strings.ReplaceAll(pinnedTestRe, "_", " ")
 	re := regexp.MustCompile("(?i)" + pinnedTestRe)
 	return &PinnedRunner{

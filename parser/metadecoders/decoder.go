@@ -15,6 +15,7 @@ package metadecoders
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
@@ -183,10 +184,7 @@ func UnmarshalYaml(data []byte, v any) error {
 // a large number of aliases could make sense.
 // The primary goal here is to catch the small but malicious files.
 func calculateCollectionAliasLimit(sizeInBytes int) int {
-	sizeInKB := sizeInBytes / 1024
-	if sizeInKB == 0 {
-		sizeInKB = 1
-	}
+	sizeInKB := cmp.Or(sizeInBytes/1024, 1)
 	if sizeInKB < 2 {
 		// This should allow at most "thousand laughs",
 		// which should be plenty of room for legitimate uses.

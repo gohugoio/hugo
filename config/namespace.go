@@ -14,6 +14,7 @@
 package config
 
 import (
+	"cmp"
 	"encoding/json"
 
 	"github.com/gohugoio/hugo/common/hashing"
@@ -30,9 +31,7 @@ func DecodeNamespace[S, C any](configSource any, buildConfig func(any) (C, any, 
 		return nil, err
 	}
 
-	if ext == nil {
-		ext = configSource
-	}
+	ext = cmp.Or(ext, configSource)
 
 	if ext == nil {
 		panic("ext is nil")

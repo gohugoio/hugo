@@ -16,6 +16,7 @@ package esbuild
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -520,9 +521,7 @@ func (b *batcher) doBuild(ctx context.Context) (*Package, error) {
 	mediaTypes := b.client.d.ResourceSpec.MediaTypes()
 
 	externalOptions := b.configOptions.Compiled().Options
-	if externalOptions.Format == "" {
-		externalOptions.Format = "esm"
-	}
+	externalOptions.Format = cmp.Or(externalOptions.Format, "esm")
 	if externalOptions.Format != "esm" {
 		return nil, fmt.Errorf("only esm format is currently supported")
 	}
@@ -608,10 +607,7 @@ func (b *batcher) doBuild(ctx context.Context) (*Package, error) {
 		},
 		ResolveSourceMapSource: func(s string) string {
 			if r, found := state.importResource.Get(s); found {
-				if ss := resources.InternalResourceSourcePath(r); ss != "" {
-					return ss
-				}
-				return PrefixHugoMemory + s
+				return cmp.Or(resources.InternalResourceSourcePath(r), PrefixHugoMemory+s)
 			}
 			return ""
 		},
@@ -1322,9 +1318,7 @@ func (s scriptOptions) compileOptions(m map[string]any, defaults defaultOptionVa
 		}
 	}
 
-	if v.Export == "" {
-		v.Export = defaults.defaultExport
-	}
+	v.Export = cmp.Or(v.Export, defaults.defaultExport)
 
 	compiled := scriptOptions{
 		Resource:      v.Resource,

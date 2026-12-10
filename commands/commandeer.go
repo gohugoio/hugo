@@ -14,6 +14,7 @@
 package commands
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -159,15 +160,11 @@ func (r *rootCommand) resolveEnvironment(server bool) {
 	if r.environment != "" {
 		return
 	}
-	if env := os.Getenv("HUGO_ENVIRONMENT"); env != "" {
-		r.environment = env
-	} else if env := os.Getenv("HUGO_ENV"); env != "" {
-		r.environment = env
-	} else if server {
-		r.environment = hugo.EnvironmentDevelopment
-	} else {
-		r.environment = hugo.EnvironmentProduction
+	defaultEnv := hugo.EnvironmentProduction
+	if server {
+		defaultEnv = hugo.EnvironmentDevelopment
 	}
+	r.environment = cmp.Or(os.Getenv("HUGO_ENVIRONMENT"), os.Getenv("HUGO_ENV"), defaultEnv)
 }
 
 func (r *rootCommand) isVerbose() bool {
@@ -545,10 +542,7 @@ func (r *rootCommand) Init(cd *simplecobra.Commandeer) error {
 
 func (r *rootCommand) initRootCommand(subCommandName string, cd *simplecobra.Commandeer) error {
 	cmd := cd.CobraCommand
-	commandName := "hugo"
-	if subCommandName != "" {
-		commandName = subCommandName
-	}
+	commandName := cmp.Or(subCommandName, "hugo")
 	cmd.Use = fmt.Sprintf("%s [flags]", commandName)
 	cmd.Short = "Build your project"
 	cmd.Long = `COMMAND_NAME is the main command, used to build your Hugo project.
@@ -687,9 +681,7 @@ func (c *simpleCommand) Init(cd *simplecobra.Commandeer) error {
 	cmd.Short = c.short
 	cmd.Long = c.long
 	cmd.Aliases = c.aliases
-	if c.use != "" {
-		cmd.Use = c.use
-	}
+	cmd.Use = cmp.Or(c.use, cmd.Use)
 	if c.withc != nil {
 		c.withc(cmd, c.rootCmd)
 	}

@@ -14,6 +14,7 @@
 package sitesmatrix
 
 import (
+	"cmp"
 	"fmt"
 )
 
@@ -34,24 +35,11 @@ type Vector [3]int
 // This adds a implicit weighting to the dimensions, where the first dimension is the most important,
 // but this is just used for sorting to get stable output.
 func (v1 Vector) Compare(v2 Vector) int {
-	// note that a and b will never be equal.
-	minusOneOrOne := func(a, b int) int {
-		if a < b {
-			return -1
-		}
-		return 1
-	}
-	if v1[0] != v2[0] {
-		return minusOneOrOne(v1[0], v2[0])
-	}
-	if v1[1] != v2[1] {
-		return minusOneOrOne(v1[1], v2[1])
-	}
-	if v1[2] != v2[2] {
-		return minusOneOrOne(v1[2], v2[2])
-	}
-	// They are equal.
-	return 0
+	return cmp.Or(
+		cmp.Compare(v1[0], v2[0]),
+		cmp.Compare(v1[1], v2[1]),
+		cmp.Compare(v1[2], v2[2]),
+	)
 }
 
 // CompareDistance compares how close v2 and v3 are to v1.
@@ -67,17 +55,8 @@ func (v1 Vector) CompareDistance(v2, v3 Vector) int {
 			continue
 		}
 		a2, a3 := max(d2, -d2), max(d3, -d3) // absolute values
-		if a2 != a3 {
-			if a2 < a3 {
-				return -1
-			}
-			return 1
-		}
-		// Same distance, opposite directions: prefer the one above.
-		if d2 > 0 {
-			return -1
-		}
-		return 1
+		// Smaller absolute difference wins; same distance prefers the one above.
+		return cmp.Or(cmp.Compare(a2, a3), cmp.Compare(d3, d2))
 	}
 	return 0
 }

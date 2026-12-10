@@ -14,6 +14,7 @@
 package page
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"html/template"
@@ -215,10 +216,7 @@ func (p *testPage) Filename() string {
 func (p *testPage) FirstSection() Page {
 	// Return the current section for regular pages
 	// For section pages, this would be the section itself
-	if p.currentSection != nil {
-		return p.currentSection
-	}
-	return p // If no current section, assume this page is the section
+	return cmp.Or(p.currentSection, p) // If no current section, assume this page is the section
 }
 
 func (p *testPage) FuzzyWordCount(context.Context) int {
@@ -346,13 +344,7 @@ func (p *testPage) Len(context.Context) int {
 }
 
 func (p *testPage) LinkTitle() string {
-	if p.linkTitle == "" {
-		if p.title == "" {
-			return p.path
-		}
-		return p.title
-	}
-	return p.linkTitle
+	return cmp.Or(p.linkTitle, p.title, p.path)
 }
 
 func (p *testPage) LogicalName() string {

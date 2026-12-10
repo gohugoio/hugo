@@ -15,6 +15,7 @@ package commands
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -283,9 +284,7 @@ func (f *fileServer) createEndpoint(i int) (*http.ServeMux, net.Listener, string
 
 					port = 1313
 					f.c.withConfOrOldConf(func(conf *commonConfig) {
-						if lrport := conf.configs.GetFirstLanguageConfig().BaseURLLiveReload().Port(); lrport != 0 {
-							port = lrport
-						}
+						port = cmp.Or(conf.configs.GetFirstLanguageConfig().BaseURLLiveReload().Port(), port)
 					})
 					lr := baseURL.URL()
 					lr.Host = fmt.Sprintf("%s:%d", lr.Hostname(), port)
@@ -1071,11 +1070,7 @@ func (c *serverCommand) serve() error {
 		})
 	}
 
-	err1, err2 := wg1.Wait(), wg2.Wait()
-	if err1 != nil {
-		return err1
-	}
-	return err2
+	return cmp.Or(wg1.Wait(), wg2.Wait())
 }
 
 type serverPortListener struct {

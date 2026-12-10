@@ -14,6 +14,7 @@
 package esbuild
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -302,9 +303,7 @@ OUTER:
 		return fmt.Errorf("unsupported target: %v", opts.Target)
 	}
 
-	if target == 0 {
-		target = api.ESNext
-	}
+	target = cmp.Or(target, api.ESNext)
 
 	var loaders map[string]api.Loader
 	if opts.IsCSS {

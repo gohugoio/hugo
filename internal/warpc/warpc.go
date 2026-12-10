@@ -15,6 +15,7 @@ package warpc
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -101,9 +102,7 @@ func (m *Header) init() error {
 	if m.ID == 0 {
 		return errors.New("ID must not be 0 (note that this must be unique within the current request set time window)")
 	}
-	if m.Version == 0 {
-		m.Version = currentVersion
-	}
+	m.Version = cmp.Or(m.Version, currentVersion)
 	if len(m.RequestKinds) == 0 {
 		m.RequestKinds = []string{string(MessageKindJSON)}
 	}
@@ -182,10 +181,7 @@ type dispatcher[Q, R any] struct {
 
 // errShutdown returns the error to report for calls made after shutdown.
 func (d *dispatcher[Q, R]) errShutdown() error {
-	if err := d.inOut.abortErr(); err != nil {
-		return err
-	}
-	return ErrShutdown
+	return cmp.Or(d.inOut.abortErr(), ErrShutdown)
 }
 
 type inOut struct {
@@ -210,9 +206,7 @@ type inOut struct {
 // without WithCloseOnContextDone, which makes encoding several times slower.
 func (p *inOut) abort(err error) {
 	p.abortMu.Lock()
-	if p.abortedErr == nil {
-		p.abortedErr = err
-	}
+	p.abortedErr = cmp.Or(p.abortedErr, err)
 	p.abortMu.Unlock()
 	p.closePipes(err)
 }
@@ -613,9 +607,7 @@ func Start[Q, R any](opts Options) (Dispatcher[Q, R], error) {
 		return nil, errors.New("Runtime.Name must be set")
 	}
 
-	if opts.PoolSize == 0 {
-		opts.PoolSize = 1
-	}
+	opts.PoolSize = cmp.Or(opts.PoolSize, 1)
 
 	if opts.Timeout <= 0 {
 		opts.Timeout = 30 * time.Second
@@ -657,9 +649,7 @@ func (p *dispatcherPool[Q, R]) Err() error {
 var wazeroCacheMu sync.Mutex
 
 func newDispatcher[Q, R any](opts Options) (*dispatcherPool[Q, R], error) {
-	if opts.Ctx == nil {
-		opts.Ctx = context.Background()
-	}
+	opts.Ctx = cmp.Or(opts.Ctx, context.Background())
 
 	if opts.Infof == nil {
 		opts.Infof = func(format string, v ...any) {

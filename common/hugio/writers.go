@@ -14,6 +14,7 @@
 package hugio
 
 import (
+	"cmp"
 	"io"
 )
 
@@ -33,9 +34,7 @@ type multiWriteCloser struct {
 func (m multiWriteCloser) Close() error {
 	var err error
 	for _, c := range m.closers {
-		if closeErr := c.Close(); closeErr != nil {
-			err = closeErr
-		}
+		err = cmp.Or(c.Close(), err)
 	}
 	return err
 }

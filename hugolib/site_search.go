@@ -14,6 +14,7 @@
 package hugolib
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"html"
@@ -293,11 +294,7 @@ func (s *Site) indexSearch(infol logg.LevelLogger) error {
 					return fmt.Errorf("failed to open search file %q: %w", target, err)
 				}
 				_, werr := w.Write(f.Data)
-				cerr := w.Close()
-				if werr != nil {
-					return werr
-				}
-				return cerr
+				return cmp.Or(werr, w.Close())
 			})
 		}
 		if err := wg.Wait(); err != nil {

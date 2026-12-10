@@ -14,6 +14,7 @@
 package herrors
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -68,9 +69,7 @@ func (fe *fileError) UpdatePosition(pos text.Position) FileError {
 	if pos.Filename != "" && fe.fileType == "" {
 		_, fe.fileType = paths.FileAndExtNoDelimiter(filepath.Clean(pos.Filename))
 	}
-	if pos.Filename == "" {
-		pos.Filename = oldFilename
-	}
+	pos.Filename = cmp.Or(pos.Filename, oldFilename)
 	fe.position = pos
 	return fe
 }
@@ -279,10 +278,7 @@ func Cause(err error) error {
 
 // Unwrap returns the underlying error or itself if it does not implement Unwrap.
 func Unwrap(err error) error {
-	if u := errors.Unwrap(err); u != nil {
-		return u
-	}
-	return err
+	return cmp.Or(errors.Unwrap(err), err)
 }
 
 // UnwrapFileErrors returns all FileError contained in err.
@@ -349,9 +345,7 @@ func extractFileTypePos(err error) (string, text.Position) {
 
 	// JSON errors.
 	offset, typ := extractOffsetAndType(err)
-	if fileType == "" {
-		fileType = typ
-	}
+	fileType = cmp.Or(fileType, typ)
 
 	if offset >= 0 {
 		pos.Offset = offset

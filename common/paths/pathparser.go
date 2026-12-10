@@ -14,6 +14,7 @@
 package paths
 
 import (
+	"cmp"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -464,9 +465,7 @@ func (pp *PathParser) doParse(component, s string, p *Path) (*Path, error) {
 		}
 	}
 
-	if s == "" {
-		s = "/"
-	}
+	s = cmp.Or(s, "/")
 
 	// Leading slash, no trailing slash.
 	if !strings.HasPrefix(s, "/") {
@@ -814,9 +813,7 @@ func (p *Path) Dir() (d string) {
 	if p.posContainerHigh > 0 {
 		d = p.s[:p.posContainerHigh-1]
 	}
-	if d == "" {
-		d = "/"
-	}
+	d = cmp.Or(d, "/")
 	d = p.norm(d)
 	return
 }

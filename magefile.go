@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"os"
 	"path"
@@ -31,9 +32,7 @@ var ldflags = noGitLdflags
 var goexe = "go"
 
 func init() {
-	if exe := os.Getenv("GOEXE"); exe != "" {
-		goexe = exe
-	}
+	goexe = cmp.Or(os.Getenv("GOEXE"), goexe)
 }
 
 func runWith(env map[string]string, cmd string, inArgs ...any) error {
@@ -317,10 +316,7 @@ func buildFlags() []string {
 
 func buildTags() string {
 	// To build with `hugo deploy`, use HUGO_BUILD_TAGS=withdeploy
-	if envtags := os.Getenv("HUGO_BUILD_TAGS"); envtags != "" {
-		return envtags
-	}
-	return "none"
+	return cmp.Or(os.Getenv("HUGO_BUILD_TAGS"), "none")
 }
 
 func argsToStrings(v ...any) []string {
