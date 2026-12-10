@@ -2157,7 +2157,7 @@ func TestPipeToMethodIsEscaped(t *testing.T) {
 		tmpl.Execute(&b, Issue7379(0))
 		return b.String()
 	}
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		str := tryExec()
 		const expect = "<html>&lt;0&gt;</html>\n"
 		if str != expect {
@@ -2190,7 +2190,7 @@ func TestIdempotentExecute(t *testing.T) {
 	var err error
 	// Ensure that "hello" produces the same output when executed twice.
 	want := "Hello, Ladies &amp; Gentlemen!"
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		err = tmpl.ExecuteTemplate(got, "hello", nil)
 		if err != nil {
 			t.Errorf("unexpected error: %s", err)

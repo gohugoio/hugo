@@ -21,6 +21,7 @@ import (
 	"html/template"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -381,8 +382,8 @@ func extractSearchPageInput(ctx context.Context, p *pageState, cfg search.Config
 func buildPageCrumbs(p *pageState) []string {
 	anc := p.Ancestors()
 	crumbs := make([]string, 0, len(anc)+1)
-	for i := len(anc) - 1; i >= 0; i-- {
-		a := anc[i]
+	for _, a := range slices.Backward(anc) {
+
 		if a.IsHome() {
 			continue
 		}

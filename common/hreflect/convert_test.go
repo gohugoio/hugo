@@ -377,9 +377,9 @@ func TestConvertIfPossibleMisc(t *testing.T) {
 	c.Assert(convertOK(reflect.ValueOf([]any{nil}).Index(0), int64(0)), qt.Equals, int64(0))
 
 	// Pointers are not dereferenced.
-	_, ok := ConvertIfPossible(reflect.ValueOf(ip), reflect.TypeOf(int64(0)))
+	_, ok := ConvertIfPossible(reflect.ValueOf(ip), reflect.TypeFor[int64]())
 	c.Assert(ok, qt.IsFalse)
-	_, ok = ConvertIfPossible(reflect.ValueOf((*int32)(nil)), reflect.TypeOf(int64(0)))
+	_, ok = ConvertIfPossible(reflect.ValueOf((*int32)(nil)), reflect.TypeFor[int64]())
 	c.Assert(ok, qt.IsFalse)
 }
 

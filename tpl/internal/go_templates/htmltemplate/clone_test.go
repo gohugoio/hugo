@@ -210,16 +210,14 @@ func TestTemplateCloneExecuteRace(t *testing.T) {
 	tmpl := Must(Must(outer.Clone()).Parse(overlay))
 
 	var wg sync.WaitGroup
-	for i := 0; i < 10; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for i := 0; i < 100; i++ {
+	for range 10 {
+		wg.Go(func() {
+			for range 100 {
 				if err := tmpl.Execute(io.Discard, "data"); err != nil {
 					panic(err)
 				}
 			}
-		}()
+		})
 	}
 	wg.Wait()
 }
@@ -238,7 +236,7 @@ func TestCloneGrowth(t *testing.T) {
 	tmpl := Must(New("root").Parse(`<title>{{block "B". }}Arg{{end}}</title>`))
 	tmpl = Must(tmpl.Clone())
 	Must(tmpl.Parse(`{{define "B"}}Text{{end}}`))
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		tmpl.Execute(io.Discard, nil)
 	}
 	if len(tmpl.DefinedTemplates()) > 200 {
@@ -256,7 +254,7 @@ func TestCloneRedefinedName(t *testing.T) {
 
 	t1 := Must(New("a").Parse(base))
 
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		t2 := Must(t1.Clone())
 		t2 = Must(t2.New(fmt.Sprintf("%d", i)).Parse(page))
 		err := t2.Execute(io.Discard, nil)

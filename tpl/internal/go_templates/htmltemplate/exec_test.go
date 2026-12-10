@@ -166,8 +166,8 @@ var tVal = &T{
 	NonEmptyInterfaceTypedNil: (*T)(nil),
 	Str:                       bytes.NewBuffer([]byte("foozle")),
 	Err:                       errors.New("erroozle"),
-	PI:                        newInt(23),
-	PS:                        newString("a string"),
+	PI:                        new(23),
+	PS:                        new("a string"),
 	PSI:                       newIntSlice(21, 22, 23),
 	BinaryFunc:                func(a, b string) string { return fmt.Sprintf("[%s=%s]", a, b) },
 	VariadicFunc:              func(s ...string) string { return fmt.Sprint("<", strings.Join(s, "+"), ">") },
@@ -188,12 +188,15 @@ type I interface {
 var iVal I = tVal
 
 // Helpers for creation.
+//
+//go:fix inline
 func newInt(n int) *int {
-	return &n
+	return new(n)
 }
 
+//go:fix inline
 func newString(s string) *string {
-	return &s
+	return new(s)
 }
 
 func newIntSlice(n ...int) *[]int {
@@ -715,7 +718,7 @@ func count(n int) chan string {
 	}
 	c := make(chan string)
 	go func() {
-		for i := 0; i < n; i++ {
+		for i := range n {
 			c <- "abcdefghijklmnop"[i : i+1]
 		}
 		close(c)
@@ -1603,8 +1606,8 @@ func TestInterfaceValues(t *testing.T) {
 			"Nil":   nil,
 			"Zero":  0,
 		})
-		if strings.HasPrefix(tt.out, "ERROR:") {
-			e := strings.TrimSpace(strings.TrimPrefix(tt.out, "ERROR:"))
+		if after, ok := strings.CutPrefix(tt.out, "ERROR:"); ok {
+			e := strings.TrimSpace(after)
 			if err == nil || !strings.Contains(err.Error(), e) {
 				t.Errorf("%s: Execute: %v, want error %q", tt.text, err, e)
 			}
@@ -1740,7 +1743,7 @@ func TestEscapeRace(t *testing.T) {
 		t.Fatal(err)
 	}
 	const count = 20
-	for i := 0; i < count; i++ {
+	for i := range count {
 		_, err := tmpl.New(fmt.Sprintf("x%d.html", i)).Parse(`{{ template "templ.html" .}}`)
 		if err != nil {
 			t.Fatal(err)
@@ -1748,17 +1751,15 @@ func TestEscapeRace(t *testing.T) {
 	}
 
 	var wg sync.WaitGroup
-	for i := 0; i < 10; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for j := 0; j < count; j++ {
+	for range 10 {
+		wg.Go(func() {
+			for j := range count {
 				sub := tmpl.Lookup(fmt.Sprintf("x%d.html", j))
 				if err := sub.Execute(io.Discard, nil); err != nil {
 					t.Error(err)
 				}
 			}
-		}()
+		})
 	}
 	wg.Wait()
 }

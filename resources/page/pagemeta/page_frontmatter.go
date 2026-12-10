@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -466,10 +467,8 @@ func (p *PageConfigLate) Compile(e *PageConfigEarly, logger loggers.Logger, outp
 }
 
 func checkNoParentDirSegment(field, s string) error {
-	for _, seg := range strings.FieldsFunc(s, func(r rune) bool { return r == '/' || r == '\\' }) {
-		if seg == ".." {
-			return fmt.Errorf("content adapter: %s %q must not contain %q", field, s, "..")
-		}
+	if slices.Contains(strings.FieldsFunc(s, func(r rune) bool { return r == '/' || r == '\\' }), "..") {
+		return fmt.Errorf("content adapter: %s %q must not contain %q", field, s, "..")
 	}
 	return nil
 }

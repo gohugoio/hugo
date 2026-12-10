@@ -111,8 +111,7 @@ func (t *tailwindcssTransformation) Transform(ctx *resources.ResourceTransformat
 
 	cmd, err := ex.Npx(binaryName, cmdArgs...)
 	if err != nil {
-		var accessDeniedErr *security.AccessDeniedError
-		if errors.As(err, &accessDeniedErr) {
+		if _, ok := errors.AsType[*security.AccessDeniedError](err); ok {
 			if t.rs.Cfg.IgnoreTailwindCSSSecurityError() {
 				// This construct is here so the Hugo theme checker can build TailwindCSS sites with default security config without errors.
 				// Add some dummy CSS to the output so we can continue the build.

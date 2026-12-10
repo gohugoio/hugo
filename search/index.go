@@ -187,10 +187,7 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 
 	newBaseRecord := func(anchor, title, snippet string, localCrumbs []string, estTerms int) indexedRecord {
 		clear(termIdx)
-		lvl := len(localCrumbs)
-		if lvl > 3 {
-			lvl = 3
-		}
+		lvl := min(len(localCrumbs), 3)
 		if estTerms < 16 {
 			estTerms = 16
 		} else if estTerms > 256 {

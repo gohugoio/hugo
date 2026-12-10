@@ -16,6 +16,7 @@ package related
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math/rand"
 	"slices"
 	"strings"
@@ -66,9 +67,7 @@ func newTestDocWithDate(name string, date time.Time, keywords ...string) *testDo
 func (d *testDoc) addKeywords(name string, keywords ...string) *testDoc {
 	keywordm := createTestKeywords(name, keywords...)
 
-	for k, v := range keywordm {
-		d.keywords[k] = v
-	}
+	maps.Copy(d.keywords, keywordm)
 	return d
 }
 

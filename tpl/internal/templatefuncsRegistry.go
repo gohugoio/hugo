@@ -215,7 +215,6 @@ func (t *TemplateFuncsNamespace) toJSON(ctx context.Context) ([]byte, error) {
 	}
 	ctxType := reflect.TypeOf(tctx)
 	for method := range ctxType.Methods() {
-		method := method
 		if ignoreFuncs[method.Name] {
 			continue
 		}

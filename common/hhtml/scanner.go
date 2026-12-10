@@ -15,6 +15,7 @@
 package hhtml
 
 import (
+	"slices"
 	"strings"
 )
 
@@ -163,8 +164,8 @@ func (sc *Scanner) skipPast(limit int, sep string) {
 func UpdateElementStack(sc *Scanner, stack []string, t Token, limit int) []string {
 	switch t.Type {
 	case EndTag:
-		for i := len(stack) - 1; i >= 0; i-- {
-			if stack[i] == t.Name {
+		for i, s := range slices.Backward(stack) {
+			if s == t.Name {
 				return stack[:i]
 			}
 		}
