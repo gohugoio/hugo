@@ -17,6 +17,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 	"sort"
 	"sync"
@@ -101,10 +102,17 @@ type FieldSchema struct {
 
 func buildFieldSchema(cfg Config) FieldSchema {
 	names := make([]string, 0, len(cfg.Fields)+1)
+	var base float64
 	for k, w := range cfg.Fields {
 		if w > 0 {
 			names = append(names, k)
+			if base == 0 || w < base {
+				base = w
+			}
 		}
+	}
+	if w := cfg.Fields["content"]; w > 0 {
+		base = w
 	}
 	// Add an implicit "headings" boost field when indexing HTML content.
 	if cfg.HasContentField() {
@@ -119,12 +127,28 @@ func buildFieldSchema(cfg Config) FieldSchema {
 		names[0] = "title"
 	}
 
+	norm := func(w float64) float64 {
+		if base == 0 || base == 1 {
+			return w
+		}
+		w /= base
+		if r := math.Round(w*1e6) / 1e6; r > 0 {
+			return r
+		}
+		return w
+	}
+
 	weights := make([]float64, len(names))
 	index := make(map[string]int, len(names))
 	for i, n := range names {
 		w := cfg.Fields[n]
 		if n == "headings" && w == 0 {
 			w = 3.0
+			if tw := cfg.Fields["title"]; tw > 0 {
+				w = max(1.0, min(w, norm(tw)))
+			}
+		} else {
+			w = norm(w)
 		}
 		weights[i] = w
 		index[n] = i
@@ -656,7 +680,9 @@ func buildIndexOutput(cfg Config, lang string, analyzer *Analyzer, schema FieldS
 		Weights:   schema.Weights,
 		Pages:     metaPages,
 		Lens:      lens,
-		TitleLens: titleLens,
+	}
+	if _, hasTitle := schema.Index["title"]; hasTitle {
+		meta.TitleLens = titleLens
 	}
 	if hasLevels {
 		meta.Levels = levels

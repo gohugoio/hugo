@@ -537,6 +537,160 @@ title: "No Desc"
 	b.Assert(meta, qt.Contains, `\"bar\"`)
 }
 
+// See issue 15739.
+func TestSearchFieldWeights(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name       string
+		fields     string
+		wantSchema string
+	}{
+		{"sub_one_no_title", "content = 0.4\nsummary = 0.8", `"fields":["content","headings","summary"],"weights":[1,3,2]`},
+		{"above_one_no_title", "content = 4\nsummary = 8", `"fields":["content","headings","summary"],"weights":[1,3,2]`},
+		{"sub_one_with_title", "title = 1\ncontent = 0.4\nsummary = 0.8", `"fields":["title","content","headings","summary"],"weights":[2.5,1,2.5,2]`},
+		{"above_one_with_title", "title = 1\ncontent = 4\nsummary = 8", `"fields":["title","content","headings","summary"],"weights":[0.25,1,1,2]`},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			files := fmt.Sprintf(`
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+[search.fields]
+%s
+-- content/a.md --
+---
+title: "A"
+summary: "Lorem ipsum dolor."
+---
+Lorem zephyr dolor.
+-- content/b.md --
+---
+title: "B"
+summary: "Lorem zephyr dolor."
+---
+Lorem ipsum dolor.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+`, tc.fields)
+			b := Test(t, files)
+
+			b.AssertFileContent("public/_search/meta.json", tc.wantSchema)
+
+			runPublishedSearchJS(t, b, "public/_search", `
+				const r = await s.search('zephyr');
+				assert.equal(r.total, 2);
+				assert.equal(r.results[0].url, '/b/');
+				assert.ok(r.results[0].score > r.results[1].score);
+			`)
+		})
+	}
+
+	t.Run("sub_content_weights", func(t *testing.T) {
+		t.Parallel()
+
+		files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+[search.fields]
+content = 1
+summary = 0.8
+description = 0.4
+-- content/a.md --
+---
+title: "A"
+summary: "Lorem ipsum dolor."
+description: "Lorem zephyr dolor."
+---
+Lorem ipsum dolor.
+-- content/b.md --
+---
+title: "B"
+summary: "Lorem zephyr dolor."
+description: "Lorem ipsum dolor."
+---
+Lorem ipsum dolor.
+-- content/c.md --
+---
+title: "C"
+summary: "Lorem ipsum dolor."
+description: "Lorem ipsum dolor."
+---
+Lorem zephyr dolor.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+`
+		b := Test(t, files)
+
+		b.AssertFileContent("public/_search/meta.json", `"fields":["content","description","headings","summary"],"weights":[1,0.4,3,0.8]`)
+
+		runPublishedSearchJS(t, b, "public/_search", `
+			const r = await s.search('zephyr');
+			assert.equal(r.total, 3);
+			assert.deepEqual(r.results.map((x) => x.url), ['/c/', '/b/', '/a/']);
+			assert.ok(r.results[0].score > r.results[1].score);
+			assert.ok(r.results[1].score > r.results[2].score);
+		`)
+	})
+
+	t.Run("repeated_term_sub_one_without_content", func(t *testing.T) {
+		t.Parallel()
+
+		files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+[search.fields]
+description = 0.2
+summary = 0.8
+-- content/a.md --
+---
+title: "A"
+description: "zephyr zephyr"
+summary: "Lorem ipsum."
+---
+-- content/b.md --
+---
+title: "B"
+description: "Lorem ipsum."
+summary: "zephyr lorem"
+---
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+`
+		b := Test(t, files)
+
+		b.AssertFileContent("public/_search/meta.json", `"fields":["description","summary"],"weights":[1,4]`)
+
+		runPublishedSearchJS(t, b, "public/_search", `
+			const r = await s.search('zephyr');
+			assert.equal(r.total, 2);
+			assert.equal(r.results[0].url, '/b/');
+			assert.ok(r.results[0].score > r.results[1].score);
+		`)
+	})
+}
+
 // runPublishedSearchJS copies the published search directory to a temp dir and
 // executes assertions against the published client.js in Node (skipped if node is absent).
 func runPublishedSearchJS(t *testing.T, b *IntegrationTestBuilder, pubSearchDir, jsBody string) {
