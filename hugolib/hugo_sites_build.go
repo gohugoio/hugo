@@ -583,7 +583,8 @@ func (s *Site) executeDeferredTemplates(de *deps.DeferredExecutions) error {
 						buf := bufferpool.GetBuffer()
 						defer bufferpool.PutBuffer(buf)
 
-						err = tmpl.ExecuteWithContext(deferred.Ctx, ti, buf, deferred.Data)
+						ctx := tpl.Context.IsInDeferred.Set(deferred.Ctx, true)
+						err = tmpl.ExecuteWithContext(ctx, ti, buf, deferred.Data)
 						if err != nil {
 							return err
 						}

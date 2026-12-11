@@ -523,6 +523,10 @@ func (p *nopPage) HeadingsFiltered(context.Context) tableofcontents.Headings {
 	return nil
 }
 
+func (p *nopPage) SearchOptions(context.Context) (SearchOptions, error) {
+	return nil, nil
+}
+
 type nopContentRenderer int
 
 func (r *nopContentRenderer) ParseAndRenderContent(ctx context.Context, content []byte, renderTOC bool) (converter.ResultRender, error) {

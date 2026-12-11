@@ -65,6 +65,11 @@ func newPageOutput(
 		targetPathsProvider,
 	}
 
+	var searchOpts *pageSearchOptions
+	if ps.s.conf.Search.Enable && strings.EqualFold(f.Name, ps.s.conf.Search.OutputFormat) {
+		searchOpts = &pageSearchOptions{s: ps.s}
+	}
+
 	po := &pageOutput{
 		p:                       ps,
 		f:                       f,
@@ -75,6 +80,7 @@ func newPageOutput(
 		TableOfContentsProvider: page.NopPage,
 		render:                  render,
 		paginator:               pag,
+		searchOpts:              searchOpts,
 		dependencyManagerOutput: ps.s.Conf.NewIdentityManager(),
 	}
 
@@ -111,9 +117,10 @@ type pageOutput struct {
 
 	dependencyManagerOutput identity.Manager
 
-	renderState   int  // Reset when it needs to be rendered again.
-	renderOnce    bool // To make sure we at least try to render it once.
-	searchIndexed bool // Reset when page content is invalidated.
+	renderState   int                // Reset when it needs to be rendered again.
+	renderOnce    bool               // To make sure we at least try to render it once.
+	searchIndexed bool               // Reset when page content is invalidated.
+	searchOpts    *pageSearchOptions // Non-nil when search is enabled for this output format.
 }
 
 func (po *pageOutput) Aliases() []string {

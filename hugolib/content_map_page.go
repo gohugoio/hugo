@@ -1090,6 +1090,9 @@ func (h *HugoSites) resolveAndResetDependententPageOutputs(ctx context.Context, 
 			}
 			po.searchIndexed = false
 		}
+		if po.searchOpts != nil {
+			po.searchOpts.reset()
+		}
 
 		po.renderState = 0
 		if r == identity.FinderFoundOneOfMany || po.f.Name == output.HTTPStatus404HTMLFormat.Name {

@@ -220,6 +220,7 @@ export function createSearch(opts = {}) {
 	let facetsPromise = null;
 	const chunkCache = new Map(); // filename -> Promise<{w, p}>
 	const bucketCache = new Map(); // bucketIdx -> Promise<records[]>
+	const metaBucketCache = new Map(); // bucketIdx -> Promise<(object|null)[]>
 
 	async function init() {
 		if (meta) return meta;
@@ -320,6 +321,24 @@ export function createSearch(opts = {}) {
 		const bIdx = Math.floor(recId / size);
 		const bucket = await loadBucket(bIdx);
 		return bucket[recId % size];
+	}
+
+	function loadMetaBucket(bucketIdx) {
+		let p = metaBucketCache.get(bucketIdx);
+		if (!p) {
+			p = fetchJSON(meta.metaBuckets[bucketIdx]);
+			metaBucketCache.set(bucketIdx, p);
+		}
+		return p;
+	}
+
+	async function getPageMeta(pageId) {
+		if (meta.meta) return meta.meta[pageId] ?? null;
+		if (!meta.metaBuckets) return null;
+		const size = meta.metaBucketSize;
+		const bIdx = Math.floor(pageId / size);
+		const bucket = await loadMetaBucket(bIdx);
+		return bucket[pageId % size] ?? null;
 	}
 
 	// Iterates a flat posting list without allocating decoded wrapper objects.
@@ -643,14 +662,19 @@ export function createSearch(opts = {}) {
 		const results = await Promise.all(
 			groupSlice.map(async (g) => {
 				const [pageUrl, pageCrumbs] = meta.pages[g.pageId];
-				const hits = await Promise.all(g.entries.map(([recId, score]) => hydrate(recId, score)));
-				return {
+				const [hits, pageMeta] = await Promise.all([
+					Promise.all(g.entries.map(([recId, score]) => hydrate(recId, score))),
+					getPageMeta(g.pageId),
+				]);
+				const group = {
 					pageId: g.pageId,
 					url: pageUrl,
 					hierarchy: [...pageCrumbs],
 					score: g.score,
 					hits,
 				};
+				if (pageMeta != null) group.meta = pageMeta;
+				return group;
 			}),
 		);
 		return { total: groups.length, results };
@@ -659,10 +683,13 @@ export function createSearch(opts = {}) {
 	async function hydrate(recId, score) {
 		const pageId = pageIdOf(recId);
 		const [pageUrl, pageCrumbs] = meta.pages[pageId];
-		const [anchor, localCrumbs, title, snippet] = await getRecord(recId);
+		const [[anchor, localCrumbs, title, snippet], pageMeta] = await Promise.all([
+			getRecord(recId),
+			getPageMeta(pageId),
+		]);
 		const url = anchor ? `${pageUrl}#${anchor}` : pageUrl;
 		const hierarchy = localCrumbs.length ? [...pageCrumbs, ...localCrumbs] : [...pageCrumbs];
-		return {
+		const res = {
 			id: recId,
 			pageId,
 			url,
@@ -675,6 +702,8 @@ export function createSearch(opts = {}) {
 			snippet,
 			score,
 		};
+		if (pageMeta != null) res.meta = pageMeta;
+		return res;
 	}
 
 	return {

@@ -14,6 +14,7 @@
 package search
 
 import (
+	"bytes"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -30,6 +31,8 @@ const (
 	inlineRecordsMaxCount = 500
 	recordBucketSize      = 250
 	inlineFacetsMaxBytes  = 16 * 1024
+	inlineMetaMaxBytes    = 16 * 1024
+	metaBucketSize        = 250
 )
 
 // PageInput holds the extracted fields of one Hugo page ready for indexing.
@@ -45,6 +48,7 @@ type PageInput struct {
 	ContentHTML string              // Rendered HTML content (only needed when content field or fragments enabled).
 	ExtraFields map[string]string   // Additional configured param fields.
 	Facets      map[string][]string // Configured taxonomy/param facet values.
+	Meta        json.RawMessage     // Optional custom per-page metadata exposed on search results.
 }
 
 // IndexedPage holds the pre-tokenized records for a single page so incremental
@@ -54,6 +58,7 @@ type IndexedPage struct {
 	URL     string
 	Crumbs  []string
 	Facets  map[string][]string
+	Meta    json.RawMessage
 	Records []indexedRecord
 }
 
@@ -149,6 +154,7 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 		URL:    in.URL,
 		Crumbs: in.Crumbs,
 		Facets: in.Facets,
+		Meta:   in.Meta,
 	}
 
 	termIdx := termIdxPool.Get().(map[string]int)
@@ -393,15 +399,15 @@ func (s *Store) HasPage(key string) bool {
 	return ok
 }
 
-// NeedsUpdate reports whether key is absent from the store or its URL/crumbs changed.
-func (s *Store) NeedsUpdate(key, url string, crumbs []string) bool {
+// NeedsUpdate reports whether key is absent from the store or its URL, crumbs, or meta changed.
+func (s *Store) NeedsUpdate(key, url string, crumbs []string, meta json.RawMessage) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, ok := s.pages[key]
 	if !ok {
 		return true
 	}
-	return p.URL != url || !slices.Equal(p.Crumbs, crumbs)
+	return p.URL != url || !slices.Equal(p.Crumbs, crumbs) || !bytes.Equal(p.Meta, meta)
 }
 
 func (s *Store) Keys() []string {
@@ -506,6 +512,9 @@ type metaPayload struct {
 	Records          [][]any                     `json:"records,omitempty"`
 	RecordBuckets    []string                    `json:"recordBuckets,omitempty"`
 	RecordBucketSize int                         `json:"recordBucketSize,omitempty"`
+	Meta             []json.RawMessage           `json:"meta,omitempty"`
+	MetaBuckets      []string                    `json:"metaBuckets,omitempty"`
+	MetaBucketSize   int                         `json:"metaBucketSize,omitempty"`
 	Facets           map[string]map[string][]int `json:"facets,omitempty"`
 	FacetsFile       string                      `json:"facetsFile,omitempty"`
 	Chunks           [][3]string                 `json:"chunks,omitempty"`
@@ -528,6 +537,8 @@ func buildIndexOutput(cfg Config, lang string, analyzer *Analyzer, schema FieldS
 		metaRecords   = make([][]any, 0, totalRecs)
 		totalWords    int
 		hasMultiRec   bool
+		hasMeta       bool
+		metaBytes     int
 		termFlatSizes = make(map[string]int, totalRecs*4)
 		totalFlatInts int
 		rawFacets     = make(map[string]map[string][]int) // facet -> value -> []pageID
@@ -543,6 +554,12 @@ func buildIndexOutput(cfg Config, lang string, analyzer *Analyzer, schema FieldS
 		pageOffsets[pageID] = len(metaRecords)
 		if len(p.Records) != 1 {
 			hasMultiRec = true
+		}
+		if len(p.Meta) > 0 {
+			hasMeta = true
+			metaBytes += len(p.Meta) + 1
+		} else {
+			metaBytes += 5 // "null,"
 		}
 
 		for facetName, vals := range p.Facets {
@@ -704,6 +721,34 @@ func buildIndexOutput(cfg Config, lang string, analyzer *Analyzer, schema FieldS
 			name := fileName("r", bIdx, data, hashFiles)
 			meta.RecordBuckets = append(meta.RecordBuckets, name)
 			files = append(files, IndexFile{Name: name, Data: data})
+		}
+	}
+
+	// Page metadata: inline when small, bucketed when large.
+	if hasMeta {
+		pageMeta := make([]json.RawMessage, len(pages))
+		nullJSON := json.RawMessage("null")
+		for pageID, p := range pages {
+			if len(p.Meta) > 0 {
+				pageMeta[pageID] = p.Meta
+			} else {
+				pageMeta[pageID] = nullJSON
+			}
+		}
+		if metaBytes <= inlineMetaMaxBytes && len(pageMeta) <= inlineRecordsMaxCount {
+			meta.Meta = pageMeta
+		} else {
+			meta.MetaBucketSize = metaBucketSize
+			for bIdx, start := 0, 0; start < len(pageMeta); bIdx, start = bIdx+1, start+metaBucketSize {
+				end := min(start+metaBucketSize, len(pageMeta))
+				data, err := json.Marshal(pageMeta[start:end])
+				if err != nil {
+					return IndexOutput{}, err
+				}
+				name := fileName("m", bIdx, data, hashFiles)
+				meta.MetaBuckets = append(meta.MetaBuckets, name)
+				files = append(files, IndexFile{Name: name, Data: data})
+			}
 		}
 	}
 
