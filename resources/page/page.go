@@ -414,6 +414,17 @@ type PageWithoutContent interface {
 	// This is currently only triggered with the Related content feature
 	// and the "fragments" type of index.
 	HeadingsFiltered(context.Context) tableofcontents.Headings
+
+	// SearchOptions returns a handle for configuring search index options for
+	// this page output, or nil when search is disabled or this page/output is not indexed.
+	SearchOptions(context.Context) (SearchOptions, error)
+}
+
+// SearchOptions allows templates to configure search index options for a page output.
+type SearchOptions interface {
+	// SetMeta sets custom JSON-serializable metadata stored in the search index
+	// for this page and exposed on search results as result.meta.
+	SetMeta(ctx context.Context, m map[string]any) (string, error)
 }
 
 type SiteDimensionProvider interface {

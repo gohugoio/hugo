@@ -337,6 +337,10 @@ func (p *testPage) HeadingsFiltered(context.Context) tableofcontents.Headings {
 	return nil
 }
 
+func (p *testPage) SearchOptions(context.Context) (SearchOptions, error) {
+	return nil, nil
+}
+
 func (p *testPage) Lastmod() time.Time {
 	return p.lastMod
 }

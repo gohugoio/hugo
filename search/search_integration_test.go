@@ -15,6 +15,7 @@ package search_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -36,10 +37,11 @@ Body text.
 -- layouts/home.html --
 {{ with site.SearchClient }}ENABLED:{{ .RelPermalink }}{{ else }}DISABLED{{ end }}
 -- layouts/page.html --
-{{ .Content }}
+{{ with .SearchOptions }}HAS_OPTS{{ else }}NO_OPTS{{ end }}|{{ .Content }}
 `
 	b := hugolib.Test(t, files)
 	b.AssertFileContent("public/index.html", "DISABLED")
+	b.AssertFileContent("public/p1/index.html", "NO_OPTS")
 	b.AssertFileExists("public/_search/meta.json", false)
 	b.AssertFileExists("public/_search/client.js", false)
 }
@@ -931,5 +933,226 @@ Fragment body with delta.
 		assert.equal(rNoDescFrag.total, 1);
 		assert.equal(rNoDescFrag.results[0].url, '/no-desc/#details');
 		assert.equal(rNoDescFrag.results[0].snippet, 'Fragment body with delta.');
+	`)
+}
+
+// See issue 15746.
+func TestSearchMeta(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+fragments = true
+[outputs]
+home = ["html", "rss"]
+page = ["html", "rss"]
+-- content/theme-a.md --
+---
+title: "Theme Alpha"
+params:
+  thumb: "/img/alpha.webp"
+  stars: 42
+---
+Great portfolio theme with zephyr.
+
+## Features
+
+Responsive layout with zephyr.
+-- content/plain.md --
+---
+title: "Plain Page"
+---
+No custom metadata here, just zephyr.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{- with .Params.thumb -}}
+  {{- with $.SearchOptions -}}
+    {{- .SetMeta (dict "thumb" $.Params.thumb "stars" $.Params.stars) -}}
+  {{- end -}}
+  {{- /* Second SearchOptions call in the same build must be a no-op (OnceMore). */ -}}
+  {{- with $.SearchOptions -}}
+    {{- .SetMeta (dict "thumb" "WRONG") -}}
+  {{- end -}}
+{{- end -}}
+{{ .Content }}
+-- layouts/page.xml --
+RSS:{{ with .SearchOptions }}HAS_SEARCH_OPTS{{ else }}NO_SEARCH_OPTS{{ end }}
+-- layouts/list.html --
+{{ .Title }}
+-- layouts/list.xml --
+RSS_LIST
+`
+	b := hugolib.Test(t, files)
+
+	// Non-search output format (RSS) gets nil from SearchOptions.
+	b.AssertFileContent("public/theme-a/index.xml", "RSS:NO_SEARCH_OPTS")
+
+	// Metadata is stored once per page, not duplicated per fragment.
+	metaJSON := b.FileContent("public/_search/meta.json")
+	b.Assert(strings.Count(metaJSON, `"/img/alpha.webp"`), qt.Equals, 1)
+
+	b.RunPublishedSearchJS("public/_search", `
+		const r = await s.search('zephyr');
+		assert.equal(r.total, 3);
+
+		const themePage = r.results.find((x) => x.url === '/theme-a/');
+		const themeFrag = r.results.find((x) => x.url === '/theme-a/#features');
+		const plain = r.results.find((x) => x.url === '/plain/');
+
+		assert.deepEqual(themePage.meta, { stars: 42, thumb: '/img/alpha.webp' });
+		assert.deepEqual(themeFrag.meta, { stars: 42, thumb: '/img/alpha.webp' });
+		assert.equal(plain.meta, undefined);
+
+		const grouped = await s.search('zephyr', { groupByPage: true });
+		assert.equal(grouped.total, 2);
+		const themeGroup = grouped.results.find((g) => g.url === '/theme-a/');
+		const plainGroup = grouped.results.find((g) => g.url === '/plain/');
+		assert.deepEqual(themeGroup.meta, { stars: 42, thumb: '/img/alpha.webp' });
+		assert.equal(plainGroup.meta, undefined);
+	`)
+}
+
+// See issue 15746.
+func TestSearchMetaInDeferError(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+-- content/p1.md --
+---
+title: "One"
+---
+Hello.
+-- layouts/home.html --
+Home
+-- layouts/page.html --
+{{ $data := dict "page" . }}
+{{ with (templates.Defer (dict "key" "k" "data" $data)) }}
+  {{ with .page.SearchOptions }}{{ .SetMeta (dict "a" 1) }}{{ end }}
+{{ end }}
+-- layouts/list.html --
+List
+`
+	b, err := hugolib.TestE(t, files)
+	b.Assert(err, qt.Not(qt.IsNil))
+	b.Assert(err.Error(), qt.Contains, "Page.SearchOptions cannot be used inside templates.Defer")
+}
+
+// See issue 15746.
+func TestSearchMetaRebuild(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+-- content/p1.md --
+---
+title: "One"
+---
+Unique zephyr content.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{- with .SearchOptions }}{{ .SetMeta (dict "ver" "v1") }}{{ end -}}
+<article>{{ .Content }}</article>
+-- layouts/list.html --
+{{ .Title }}
+`
+	b := hugolib.TestRunning(t, files)
+
+	b.AssertFileContent("public/_search/meta.json", `"ver":"v1"`)
+
+	// Unrelated layout edit keeps SetMeta identical and skips re-indexing.
+	b.EditFileReplaceAll("layouts/page.html", "<article>", "<main>").Build()
+	b.Assert(b.SiteHelper("", "", "").SearchLastIndexedCount(), qt.Equals, 0)
+	b.AssertFileContent("public/_search/meta.json", `"ver":"v1"`)
+
+	// Layout edit changing SetMeta triggers re-indexing and updates meta.json.
+	b.EditFileReplaceAll("layouts/page.html", `"v1"`, `"v2"`).Build()
+	b.Assert(b.SiteHelper("", "", "").SearchLastIndexedCount(), qt.Equals, 1)
+	b.AssertFileContent("public/_search/meta.json", `"ver":"v2"`)
+
+	// Layout edit removing SetMeta clears meta from the search index.
+	b.EditFileReplaceAll("layouts/page.html", `{{- with .SearchOptions }}{{ .SetMeta (dict "ver" "v2") }}{{ end -}}`, "").Build()
+	b.Assert(b.SiteHelper("", "", "").SearchLastIndexedCount(), qt.Equals, 1)
+	b.Assert(b.FileContent("public/_search/meta.json"), qt.Not(qt.Contains), `"meta"`)
+}
+
+// See issue 15746.
+func TestSearchMetaRebuildFastRenderMode(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+-- content/p1.md --
+---
+title: "One"
+---
+Unique zebra content.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{- with .SearchOptions }}{{ .SetMeta (dict "badge" "featured") }}{{ end -}}
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+`
+	b := hugolib.TestRunning(t, files, func(cfg *hugolib.IntegrationTestConfig) {
+		cfg.FastRenderMode = true
+	})
+
+	b.AssertFileContent("public/_search/meta.json", `"badge":"featured"`)
+
+	// Editing content without visiting p1 in FastRenderMode preserves previous meta on lazy flush.
+	b.EditFileReplaceAll("content/p1.md", "zebra", "giraffe").Build()
+	b.Assert(b.H.Build(hugolib.BuildCfg{PartialReRender: true, IndexSearch: true}), qt.IsNil)
+	b.AssertFileContent("public/_search/meta.json", "giraff", `"badge":"featured"`)
+}
+
+// See issue 15746.
+func TestSearchMetaBuckets(t *testing.T) {
+	t.Parallel()
+
+	var sb strings.Builder
+	sb.WriteString(`-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{- with .SearchOptions }}{{ .SetMeta (dict "id" $.Title "pad" $.Params.pad) }}{{ end -}}
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+`)
+	pad := strings.Repeat("x", 600)
+	for i := range 35 {
+		fmt.Fprintf(&sb, "-- content/p%02d.md --\n---\ntitle: \"Page %02d\"\npad: %q\n---\nUnique token%02d here.\n", i, i, pad, i)
+	}
+
+	b := hugolib.Test(t, sb.String())
+
+	// Total metadata > 16 KiB forces external meta buckets (m_*.json).
+	b.AssertFileContent("public/_search/meta.json", `"metaBuckets":[`, `"metaBucketSize":250`)
+
+	b.RunPublishedSearchJS("public/_search", `
+		const r = await s.search('token17');
+		assert.equal(r.total, 1);
+		assert.equal(r.results[0].url, '/p17/');
+		assert.equal(r.results[0].meta.id, 'Page 17');
+		assert.equal(r.results[0].meta.pad.length, 600);
 	`)
 }

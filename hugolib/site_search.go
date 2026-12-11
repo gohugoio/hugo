@@ -14,7 +14,9 @@
 package hugolib
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"html"
 	"html/template"
@@ -27,6 +29,7 @@ import (
 
 	"github.com/bep/logg"
 	"github.com/gohugoio/go-radix"
+	"github.com/gohugoio/hugo/common/hsync"
 	"github.com/gohugoio/hugo/common/hugio"
 	"github.com/gohugoio/hugo/common/loggers"
 	"github.com/gohugoio/hugo/common/paths"
@@ -37,12 +40,103 @@ import (
 	"github.com/gohugoio/hugo/identity"
 	"github.com/gohugoio/hugo/media"
 	"github.com/gohugoio/hugo/resources"
+	"github.com/gohugoio/hugo/resources/page"
 	"github.com/gohugoio/hugo/resources/resource"
 	"github.com/gohugoio/hugo/search"
 	"github.com/gohugoio/hugo/tpl"
 	"github.com/spf13/cast"
 	"golang.org/x/sync/errgroup"
 )
+
+type pageSearchOptions struct {
+	once hsync.OnceMore
+	s    *Site
+
+	mu       sync.Mutex
+	meta     json.RawMessage
+	prevMeta json.RawMessage
+}
+
+func (o *pageSearchOptions) get() page.SearchOptions {
+	var res page.SearchOptions
+	o.once.Do(func() {
+		o.mu.Lock()
+		o.prevMeta = o.meta
+		o.meta = nil
+		o.mu.Unlock()
+		res = o
+	})
+	return res
+}
+
+func (o *pageSearchOptions) reset() {
+	o.once.Reset()
+}
+
+func (o *pageSearchOptions) SetMeta(ctx context.Context, m map[string]any) (string, error) {
+	if tpl.Context.IsInDeferred.Get(ctx) {
+		return "", fmt.Errorf("SearchOptions.SetMeta cannot be used inside templates.Defer")
+	}
+	var raw json.RawMessage
+	if len(m) > 0 {
+		b, err := json.Marshal(m)
+		if err != nil {
+			return "", fmt.Errorf("SearchOptions.SetMeta: %w", err)
+		}
+		raw = b
+	}
+	o.mu.Lock()
+	changed := !bytes.Equal(o.prevMeta, raw)
+	o.meta = raw
+	o.mu.Unlock()
+	if changed && o.s.h.BuildState.IsRebuild() && o.s.Conf.FastRenderMode() {
+		o.s.searchState.dirty.Store(true)
+	}
+	return "", nil
+}
+
+func (o *pageSearchOptions) getMeta() json.RawMessage {
+	if o == nil {
+		return nil
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.meta
+}
+
+func (o *pageSearchOptions) clearMeta() {
+	if o == nil {
+		return
+	}
+	o.mu.Lock()
+	o.meta = nil
+	o.mu.Unlock()
+}
+
+func (po *pageOutput) resolveSearchMeta() json.RawMessage {
+	if po == nil || po.searchOpts == nil {
+		return nil
+	}
+	if po.renderState > 0 && !po.searchOpts.once.Done() {
+		po.searchOpts.clearMeta()
+		return nil
+	}
+	return po.searchOpts.getMeta()
+}
+
+func (p *pageState) SearchOptions(ctx context.Context) (page.SearchOptions, error) {
+	if tpl.Context.IsInDeferred.Get(ctx) {
+		return nil, fmt.Errorf("Page.SearchOptions cannot be used inside templates.Defer")
+	}
+	if p.pageOutput == nil || p.pageOutput.searchOpts == nil {
+		return nil, nil
+	}
+	cfg := p.s.conf.Search
+	if p.m.isStandalone() || p.m.noLink() || !cfg.MatchesPage(p.Kind(), p.Path(), p.s.Conf.Environment(), p.s.siteVector) {
+		return nil, nil
+	}
+	return p.pageOutput.searchOpts.get(), nil
+}
 
 type siteSearchState struct {
 	mu               sync.Mutex
@@ -195,7 +289,8 @@ func (s *Site) indexSearch(infol logg.LevelLogger) error {
 				return radix.WalkContinue, nil
 			}
 			activeKeys[p.Path()] = struct{}{}
-			if !incremental || !p.pageOutput.searchIndexed || store.NeedsUpdate(p.Path(), p.RelPermalink(), buildPageCrumbs(p)) {
+			meta := p.pageOutput.resolveSearchMeta()
+			if !incremental || !p.pageOutput.searchIndexed || store.NeedsUpdate(p.Path(), p.RelPermalink(), buildPageCrumbs(p), meta) {
 				pagesToIndex = append(pagesToIndex, p)
 			}
 			return radix.WalkContinue, nil
@@ -322,6 +417,7 @@ func extractSearchPageInput(ctx context.Context, p *pageState, cfg search.Config
 		Description: p.Description(),
 		Keywords:    p.Keywords(),
 		Crumbs:      buildPageCrumbs(p),
+		Meta:        p.pageOutput.searchOpts.getMeta(),
 	}
 
 	if cfg.Fields["summary"] > 0 || in.Description == "" {
