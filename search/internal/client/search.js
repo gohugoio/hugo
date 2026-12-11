@@ -218,8 +218,11 @@ export function createSearch(opts = {}) {
 	let initPromise = null;
 	let facetsData = null;
 	let facetsPromise = null;
+	let pageFacets = null;
+	let pageFacetsPromise = null;
 	const chunkCache = new Map(); // filename -> Promise<{w, p}>
 	const bucketCache = new Map(); // bucketIdx -> Promise<records[]>
+	const metaBucketCache = new Map(); // bucketIdx -> Promise<(object|null)[]>
 
 	async function init() {
 		if (meta) return meta;
@@ -258,14 +261,19 @@ export function createSearch(opts = {}) {
 		return facetsPromise;
 	}
 
+	function setOwn(obj, key, value) {
+		Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true });
+	}
+
 	async function filters() {
 		const raw = await ensureFacets();
 		const counts = {};
 		for (const [name, vals] of Object.entries(raw)) {
-			counts[name] = {};
+			const fm = {};
 			for (const [val, deltas] of Object.entries(vals)) {
-				counts[name][val] = deltas.length;
+				setOwn(fm, val, deltas.length);
 			}
+			setOwn(counts, name, fm);
 		}
 		return counts;
 	}
@@ -322,6 +330,95 @@ export function createSearch(opts = {}) {
 		return bucket[recId % size];
 	}
 
+	function loadMetaBucket(bucketIdx) {
+		let p = metaBucketCache.get(bucketIdx);
+		if (!p) {
+			p = fetchJSON(meta.metaBuckets[bucketIdx]);
+			metaBucketCache.set(bucketIdx, p);
+		}
+		return p;
+	}
+
+	async function getPageMeta(pageId) {
+		if (meta.meta) return meta.meta[pageId] ?? null;
+		if (!meta.metaBuckets) return null;
+		const size = meta.metaBucketSize;
+		const bIdx = Math.floor(pageId / size);
+		const bucket = await loadMetaBucket(bIdx);
+		return bucket[pageId % size] ?? null;
+	}
+
+	async function ensurePageFacets() {
+		if (pageFacets) return pageFacets;
+		if (!meta.facets && !meta.facetsFile) return null;
+		if (!pageFacetsPromise) {
+			pageFacetsPromise = ensureFacets().then((raw) => {
+				const byPage = new Array(meta.pages.length);
+				for (const [name, vals] of Object.entries(raw)) {
+					for (const [val, deltas] of Object.entries(vals)) {
+						for (const pid of decodeDeltas(deltas)) {
+							let pf = byPage[pid];
+							if (!pf) {
+								pf = new Map();
+								byPage[pid] = pf;
+							}
+							let arr = pf.get(name);
+							if (!arr) {
+								arr = [];
+								pf.set(name, arr);
+							}
+							arr.push(val);
+						}
+					}
+				}
+				pageFacets = byPage;
+				return byPage;
+			});
+		}
+		return pageFacetsPromise;
+	}
+
+	async function getPageFacets(pageId) {
+		const byPage = await ensurePageFacets();
+		const pf = byPage?.[pageId];
+		if (!pf) return null;
+		const copy = {};
+		for (const [k, v] of pf) setOwn(copy, k, [...v]);
+		return copy;
+	}
+
+	async function countFacets(pageIds) {
+		const byPage = await ensurePageFacets();
+		if (!byPage) return null;
+		const counts = new Map();
+		for (const pid of pageIds) {
+			const pf = byPage[pid];
+			if (!pf) continue;
+			for (const [name, vals] of pf) {
+				let fm = counts.get(name);
+				if (!fm) {
+					fm = new Map();
+					counts.set(name, fm);
+				}
+				for (let i = 0; i < vals.length; i++) {
+					const v = vals[i];
+					fm.set(v, (fm.get(v) ?? 0) + 1);
+				}
+			}
+		}
+		const out = {};
+		for (const [name, fm] of counts) {
+			const obj = {};
+			for (const [v, n] of fm) setOwn(obj, v, n);
+			setOwn(out, name, obj);
+		}
+		return out;
+	}
+
+	function emptyResult() {
+		return meta.facets || meta.facetsFile ? { total: 0, results: [], facets: {} } : { total: 0, results: [] };
+	}
+
 	// Iterates a flat posting list without allocating decoded wrapper objects.
 	function scanPostings(flat, hasPos, allowedPages, onEntry) {
 		let i = 0;
@@ -357,25 +454,47 @@ export function createSearch(opts = {}) {
 		const raw = await ensureFacets();
 		let allowed = null;
 		for (const [facet, val] of entries) {
-			const vals = Array.isArray(val) ? val : [val];
-			const fm = raw[facet.toLowerCase()] ?? {};
-			const union = new Set();
-			for (const v of vals) {
-				const deltas = fm[v];
-				if (deltas) {
-					for (const pid of decodeDeltas(deltas)) union.add(pid);
+			const key = facet.toLowerCase();
+			const fm = Object.hasOwn(raw, key) ? raw[key] : null;
+			const hasNested = Array.isArray(val) && val.some(Array.isArray);
+			const groups = hasNested ? val.map((g) => (Array.isArray(g) ? g : [g])) : [Array.isArray(val) ? val : [val]];
+			for (const group of groups) {
+				const union = new Set();
+				for (const v of group) {
+					const deltas = fm && Object.hasOwn(fm, v) ? fm[v] : null;
+					if (deltas) {
+						for (const pid of decodeDeltas(deltas)) union.add(pid);
+					}
 				}
-			}
-			if (allowed === null) {
-				allowed = union;
-			} else {
-				for (const pid of allowed) {
-					if (!union.has(pid)) allowed.delete(pid);
+				if (allowed === null) {
+					allowed = union;
+				} else {
+					for (const pid of allowed) {
+						if (!union.has(pid)) allowed.delete(pid);
+					}
 				}
+				if (allowed.size === 0) return allowed;
 			}
-			if (allowed.size === 0) return allowed;
 		}
 		return allowed;
+	}
+
+	function scorePages(allowedPages) {
+		const scored = [];
+		for (let r = 0; r < meta.lens.length; r++) {
+			if (!allowedPages || allowedPages.has(pageIdOf(r))) scored.push([r, 1.0]);
+		}
+		return scored;
+	}
+
+	async function list(listOpts = {}) {
+		await init();
+		const limit = listOpts.limit ?? 20;
+		const offset = listOpts.offset ?? 0;
+		const groupByPage = Boolean(listOpts.groupByPage);
+		const allowedPages = await buildAllowedPages(listOpts.filters);
+		if (allowedPages && allowedPages.size === 0) return emptyResult();
+		return paginateResults(scorePages(allowedPages), offset, limit, groupByPage);
 	}
 
 	async function search(query, searchOpts = {}) {
@@ -387,15 +506,10 @@ export function createSearch(opts = {}) {
 		const allowedPages = await buildAllowedPages(searchOpts.filters);
 
 		if (!terms.length) {
-			if (!allowedPages) return { total: 0, results: [] };
-			// Filter-only browse when query is empty.
-			const scored = [];
-			for (let r = 0; r < meta.lens.length; r++) {
-				if (allowedPages.has(pageIdOf(r))) scored.push([r, 1.0]);
-			}
-			return paginateResults(scored, offset, limit, groupByPage);
+			if (!allowedPages || allowedPages.size === 0) return emptyResult();
+			return paginateResults(scorePages(allowedPages), offset, limit, groupByPage);
 		}
-		if (allowedPages && allowedPages.size === 0) return { total: 0, results: [] };
+		if (allowedPages && allowedPages.size === 0) return emptyResult();
 
 		// Deduplicate query terms while preserving order.
 		const uniqueTerms = [...new Set(terms)];
@@ -411,7 +525,7 @@ export function createSearch(opts = {}) {
 		for (const f of chunkFiles) loadedMap.set(f, await chunkCache.get(f));
 
 		const totalRecs = meta.lens.length;
-		if (totalRecs === 0) return { total: 0, results: [] };
+		if (totalRecs === 0) return emptyResult();
 		const avgLen = meta.avgLen || 1;
 		const hasPos = Boolean(meta.positions);
 		const hasStemmer = Boolean(meta.analyzer) && !meta.analyzer.startsWith('none:');
@@ -494,7 +608,7 @@ export function createSearch(opts = {}) {
 				}
 			}
 
-			if (!matchedWords.length) return { total: 0, results: [] };
+			if (!matchedWords.length) return emptyResult();
 
 			// Aggregate per record for this query term.
 			// Only the highest-weighted field match gets the field boost; additional occurrences
@@ -523,7 +637,7 @@ export function createSearch(opts = {}) {
 				});
 			}
 
-			if (!perRec.size) return { total: 0, results: [] };
+			if (!perRec.size) return emptyResult();
 
 			const df = perRec.size;
 			const idf = Math.log((totalRecs - df + 0.5) / (df + 0.5) + 1.0);
@@ -690,8 +804,14 @@ export function createSearch(opts = {}) {
 	async function paginateResults(scored, offset, limit, groupByPage) {
 		if (!groupByPage) {
 			const pageSlice = scored.slice(offset, offset + limit);
-			const results = await Promise.all(pageSlice.map(([recId, score]) => hydrate(recId, score)));
-			return { total: scored.length, results };
+			const seenPages = meta.facets || meta.facetsFile ? new Set(scored.map(([recId]) => pageIdOf(recId))) : null;
+			const [results, facets] = await Promise.all([
+				Promise.all(pageSlice.map(([recId, score]) => hydrate(recId, score))),
+				seenPages ? countFacets(seenPages) : null,
+			]);
+			const out = { total: scored.length, results };
+			if (facets != null) out.facets = facets;
+			return out;
 		}
 
 		const byPage = new Map();
@@ -709,29 +829,45 @@ export function createSearch(opts = {}) {
 		}
 
 		const groupSlice = groups.slice(offset, offset + limit);
-		const results = await Promise.all(
-			groupSlice.map(async (g) => {
-				const [pageUrl, pageCrumbs] = meta.pages[g.pageId];
-				const hits = await Promise.all(g.entries.map(([recId, score]) => hydrate(recId, score)));
-				return {
-					pageId: g.pageId,
-					url: pageUrl,
-					hierarchy: [...pageCrumbs],
-					score: g.score,
-					hits,
-				};
-			}),
-		);
-		return { total: groups.length, results };
+		const [results, facets] = await Promise.all([
+			Promise.all(
+				groupSlice.map(async (g) => {
+					const [pageUrl, pageCrumbs] = meta.pages[g.pageId];
+					const [hits, pageMeta, pf] = await Promise.all([
+						Promise.all(g.entries.map(([recId, score]) => hydrate(recId, score))),
+						getPageMeta(g.pageId),
+						getPageFacets(g.pageId),
+					]);
+					const group = {
+						pageId: g.pageId,
+						url: pageUrl,
+						hierarchy: [...pageCrumbs],
+						score: g.score,
+						hits,
+					};
+					if (pageMeta != null) group.meta = pageMeta;
+					if (pf != null) group.facets = pf;
+					return group;
+				}),
+			),
+			countFacets(byPage.keys()),
+		]);
+		const out = { total: groups.length, results };
+		if (facets != null) out.facets = facets;
+		return out;
 	}
 
 	async function hydrate(recId, score) {
 		const pageId = pageIdOf(recId);
 		const [pageUrl, pageCrumbs] = meta.pages[pageId];
-		const [anchor, localCrumbs, title, snippet] = await getRecord(recId);
+		const [[anchor, localCrumbs, title, snippet], pageMeta, pf] = await Promise.all([
+			getRecord(recId),
+			getPageMeta(pageId),
+			getPageFacets(pageId),
+		]);
 		const url = anchor ? `${pageUrl}#${anchor}` : pageUrl;
 		const hierarchy = localCrumbs.length ? [...pageCrumbs, ...localCrumbs] : [...pageCrumbs];
-		return {
+		const res = {
 			id: recId,
 			pageId,
 			url,
@@ -744,11 +880,15 @@ export function createSearch(opts = {}) {
 			snippet,
 			score,
 		};
+		if (pageMeta != null) res.meta = pageMeta;
+		if (pf != null) res.facets = pf;
+		return res;
 	}
 
 	return {
 		init,
 		search,
+		list,
 		filters,
 		normalize,
 		tokenize,

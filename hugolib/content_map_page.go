@@ -1088,7 +1088,10 @@ func (h *HugoSites) resolveAndResetDependententPageOutputs(ctx context.Context, 
 			if po.pco != nil {
 				po.pco.Reset() // Will invalidate content cache.
 			}
-			po.searchIndexed = false
+			if po.searchIndexed {
+				po.searchIndexed = false
+				po.p.s.searchState.invalidated.Store(true)
+			}
 		}
 
 		po.renderState = 0
@@ -1107,7 +1110,7 @@ func (h *HugoSites) resolveAndResetDependententPageOutputs(ctx context.Context, 
 	g := rungroup.Run(ctx, rungroup.Config[*pageState]{
 		NumWorkers: h.numWorkers,
 		Handle: func(ctx context.Context, p *pageState) error {
-			if !p.isRenderedAny() {
+			if !p.isRenderedAny() && !p.isSearchIndexedAny() {
 				// This needs no reset, so no need to check it.
 				return nil
 			}
@@ -1125,8 +1128,18 @@ func (h *HugoSites) resolveAndResetDependententPageOutputs(ctx context.Context, 
 				}
 			}
 			// Then do a more fine grained reset for each output format.
-		OUTPUTS:
 			for _, po := range p.pageOutputs {
+				if po.searchIndexed && po.dependencyManagerSearch != nil {
+					for _, id := range changes {
+						checkedCounter.Add(1)
+						if r := depsFinder.Contains(id, po.dependencyManagerSearch, 50); r > identity.FinderFoundOneOfManyRepetition {
+							po.searchIndexed = false
+							po.p.s.searchState.dirty.Store(true)
+							po.p.s.searchState.invalidated.Store(true)
+							break
+						}
+					}
+				}
 				if !po.isRendered() {
 					continue
 				}
@@ -1136,7 +1149,7 @@ func (h *HugoSites) resolveAndResetDependententPageOutputs(ctx context.Context, 
 					if r := depsFinder.Contains(id, po.dependencyManagerOutput, 50); r > identity.FinderFoundOneOfManyRepetition {
 						// Note that dependencyManagerOutput is not used when rendering content, so don't reset that.
 						resetPo(po, false, r)
-						continue OUTPUTS
+						break
 					}
 				}
 			}
@@ -1147,7 +1160,7 @@ func (h *HugoSites) resolveAndResetDependententPageOutputs(ctx context.Context, 
 	h.withPage(func(s string, p *pageState) bool {
 		var needToCheck bool
 		for _, po := range p.pageOutputs {
-			if po.isRendered() {
+			if po.isRendered() || po.searchIndexed {
 				needToCheck = true
 				break
 			}

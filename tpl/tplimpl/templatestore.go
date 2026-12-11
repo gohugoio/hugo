@@ -67,6 +67,7 @@ const (
 	CategoryMarkup
 	CategoryShortcode
 	CategoryPartial
+	CategoryBuild
 	// Internal categories
 	CategoryServer
 	CategoryHugo
@@ -521,6 +522,22 @@ func (t *TemplateStore) ExecuteWithContext(ctx context.Context, ti *TemplInfo, w
 	return t.ExecuteWithContextAndKey(ctx, "", ti, wr, data)
 }
 
+// ExecuteWithReturn executes ti and returns any value produced by the return keyword.
+func (t *TemplateStore) ExecuteWithReturn(ctx context.Context, ti *TemplInfo, wr io.Writer, data any) (any, error) {
+	err := t.ExecuteWithContext(ctx, ti, wr, data)
+	if err == nil {
+		return nil, nil
+	}
+	var rerr *texttemplate.ReturnError
+	if errors.As(err, &rerr) {
+		if !rerr.HasValue {
+			return nil, nil
+		}
+		return rerr.Value, nil
+	}
+	return nil, err
+}
+
 func (t *TemplateStore) ExecuteWithContextAndKey(ctx context.Context, key string, ti *TemplInfo, wr io.Writer, data any) error {
 	defer func() {
 		ti.executionCounter.Add(1)
@@ -556,9 +573,9 @@ func (t *TemplateStore) ExecuteWithContextAndKey(ctx context.Context, key string
 
 	execErr := t.storeSite.executer.ExecuteWithContext(ctx, ti, wr, data)
 	if execErr != nil {
-		if ti.category == CategoryPartial {
+		if ti.category == CategoryPartial || ti.category == CategoryBuild {
 			if _, ok := execErr.(*texttemplate.ReturnError); ok {
-				// The return sentinel, handled by the partial caller.
+				// The return sentinel, handled by the caller.
 				return execErr
 			}
 		}
@@ -1993,6 +2010,8 @@ func (s *TemplateStore) toKeyCategoryAndDescriptor(p *paths.Path, fi hugofs.File
 		category = CategoryPartial
 	case paths.TypeMarkup:
 		category = CategoryMarkup
+	case paths.TypeBuild:
+		category = CategoryBuild
 	}
 
 	if category == 0 {
@@ -2057,6 +2076,11 @@ func (s *TemplateStore) toKeyCategoryAndDescriptor(p *paths.Path, fi hugofs.File
 			d.Variant1 = v[:hyphenIdx]
 			d.Variant2 = v[hyphenIdx+1:]
 		}
+	}
+
+	if category == CategoryBuild {
+		k1 = strings.TrimSuffix(k1, "/_build")
+		d.Variant1, d.Variant2, _ = strings.Cut(nameNoIdentifier, "-")
 	}
 
 	return k1, k2, category, d, vactorStore, nil

@@ -15,9 +15,11 @@ package hugolib
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"html"
 	"html/template"
+	"io"
 	"path"
 	"path/filepath"
 	"strings"
@@ -40,9 +42,66 @@ import (
 	"github.com/gohugoio/hugo/resources/resource"
 	"github.com/gohugoio/hugo/search"
 	"github.com/gohugoio/hugo/tpl"
+	"github.com/gohugoio/hugo/tpl/tplimpl"
 	"github.com/spf13/cast"
 	"golang.org/x/sync/errgroup"
 )
+
+type searchDependencyProvider struct {
+	m identity.Manager
+}
+
+func (p searchDependencyProvider) GetDependencyManagerForScope(int) identity.Manager {
+	return p.m
+}
+
+func (p searchDependencyProvider) GetDependencyManagerForScopesAll() []identity.Manager {
+	return []identity.Manager{p.m}
+}
+
+func extractSearchMeta(ctx context.Context, p *pageState) (json.RawMessage, error) {
+	base, d := p.pageOutput.GetInternalTemplateBasePathAndDescriptor()
+	d.Variant1 = "search"
+	d.Variant2 = "meta"
+	ti := p.s.TemplateStore.LookupPagesLayout(tplimpl.TemplateQuery{
+		Path:     base,
+		Category: tplimpl.CategoryBuild,
+		Desc:     d,
+		Sites:    p.s.siteVector,
+	})
+	dm := p.pageOutput.dependencyManagerSearch
+	if dm != nil {
+		dm.Reset()
+	}
+	if ti == nil {
+		return nil, nil
+	}
+	if dm != nil {
+		dm.AddIdentity(ti)
+		ctx = tpl.Context.DependencyManagerScopedProvider.Set(ctx, searchDependencyProvider{m: dm})
+	}
+	ctx = p.s.TemplateStore.PrepareTopLevelRenderCtx(ctx, p)
+
+	val, err := p.s.TemplateStore.ExecuteWithReturn(ctx, ti, io.Discard, p)
+	if err != nil {
+		return nil, err
+	}
+	if val == nil {
+		return nil, nil
+	}
+	m, ok := val.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("search-meta build hook must return a map, got %T", val)
+	}
+	if len(m) == 0 {
+		return nil, nil
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return nil, fmt.Errorf("search-meta build hook: %w", err)
+	}
+	return b, nil
+}
 
 type siteSearchState struct {
 	mu               sync.Mutex
@@ -52,6 +111,7 @@ type siteSearchState struct {
 	clientErr        error
 	initialized      bool
 	dirty            atomic.Bool
+	invalidated      atomic.Bool
 	lastIndexedCount int // Number of pages indexed in the most recent indexSearch call (used in tests).
 }
 
@@ -64,6 +124,19 @@ func (h *HugoSites) HasDirtySearchIndex(requestURI string) bool {
 		}
 	}
 	return false
+}
+
+// HasDeferredSearchChanges reports whether any site had indexed search pages
+// invalidated in the last rebuild while indexing is deferred in fast-render mode,
+// clearing the per-rebuild flag.
+func (h *HugoSites) HasDeferredSearchChanges() bool {
+	var changed bool
+	for s := range h.allSites(nil) {
+		if s.conf.Search.Enable && s.searchState.invalidated.Swap(false) && s.searchState.dirty.Load() {
+			changed = true
+		}
+	}
+	return changed
 }
 
 // searchDimensionPrefixes computes the publish file path prefix and URL link
@@ -227,28 +300,25 @@ func (s *Site) indexSearch(infol logg.LevelLogger) error {
 		numWorkers := min(config.GetNumWorkerMultiplier(), len(pagesToIndex))
 		analyzer := store.Analyzer()
 		schema := store.Schema()
-		jobs := make(chan int, numWorkers*2)
-		var g errgroup.Group
+		g, gctx := errgroup.WithContext(context.Background())
+		g.SetLimit(numWorkers)
 
-		for range numWorkers {
+		for idx, p := range pagesToIndex {
+			if gctx.Err() != nil {
+				break
+			}
 			g.Go(func() error {
-				bg := context.Background()
-				for idx := range jobs {
-					p := pagesToIndex[idx]
-					in, err := extractSearchPageInput(bg, p, cfg)
-					if err != nil {
-						return p.errorf(err, "failed to extract search content")
-					}
-					indexed[idx] = search.IndexPage(cfg, analyzer, schema, in)
+				if gctx.Err() != nil {
+					return nil
 				}
+				in, err := extractSearchPageInput(gctx, p, cfg)
+				if err != nil {
+					return p.errorf(err, "failed to extract search content")
+				}
+				indexed[idx] = search.IndexPage(cfg, analyzer, schema, in)
 				return nil
 			})
 		}
-
-		for i := range pagesToIndex {
-			jobs <- i
-		}
-		close(jobs)
 
 		if err := g.Wait(); err != nil {
 			return err
@@ -314,6 +384,11 @@ func (s *Site) indexSearch(infol logg.LevelLogger) error {
 }
 
 func extractSearchPageInput(ctx context.Context, p *pageState, cfg search.Config) (search.PageInput, error) {
+	meta, err := extractSearchMeta(ctx, p)
+	if err != nil {
+		return search.PageInput{}, err
+	}
+
 	in := search.PageInput{
 		Key:         p.Path(),
 		URL:         p.RelPermalink(),
@@ -322,6 +397,7 @@ func extractSearchPageInput(ctx context.Context, p *pageState, cfg search.Config
 		Description: p.Description(),
 		Keywords:    p.Keywords(),
 		Crumbs:      buildPageCrumbs(p),
+		Meta:        meta,
 	}
 
 	if cfg.Fields["summary"] > 0 || in.Description == "" {

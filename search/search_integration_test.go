@@ -15,6 +15,7 @@ package search_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -1037,5 +1038,478 @@ Available output modes.
 		const rDeep3 = await s.search('renderstring modes display');
 		assert.equal(rDeep3.total, 1);
 		assert.equal(rDeep3.results[0].url, '/methods/renderstring/#display');
+	`)
+}
+
+// See issue 15746.
+func TestSearchMeta(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+fragments = true
+[outputs]
+home = ["html", "rss"]
+page = ["html", "rss"]
+-- content/themes/theme-a.md --
+---
+title: "Theme Alpha"
+params:
+  thumb: "/img/alpha.webp"
+  stars: 42
+---
+Great portfolio theme with zephyr.
+
+## Features
+
+Responsive layout with zephyr.
+-- content/blog/post-a.md --
+---
+title: "Blog Post"
+params:
+  author: "Alice"
+---
+Blog post with zephyr.
+-- content/plain.md --
+---
+title: "Plain Page"
+---
+No custom metadata here, just zephyr.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/page.xml --
+RSS
+-- layouts/list.html --
+{{ .Title }}
+-- layouts/list.xml --
+RSS_LIST
+-- layouts/_build/search-meta.html --
+{{- with .Params.author -}}
+  {{- return (dict "author" .) -}}
+{{- end -}}
+-- layouts/themes/_build/search-meta.html --
+{{- with .Params.thumb -}}
+  {{- return (dict "thumb" . "stars" $.Params.stars) -}}
+{{- end -}}
+`
+	b := hugolib.Test(t, files)
+
+	// Metadata is stored once per page, not duplicated per fragment.
+	metaJSON := b.FileContent("public/_search/meta.json")
+	b.Assert(strings.Count(metaJSON, `"/img/alpha.webp"`), qt.Equals, 1)
+
+	b.RunPublishedSearchJS("public/_search", `
+		const r = await s.search('zephyr');
+		assert.equal(r.total, 4);
+		assert.equal(r.facets, undefined);
+
+		const themePage = r.results.find((x) => x.url === '/themes/theme-a/');
+		const themeFrag = r.results.find((x) => x.url === '/themes/theme-a/#features');
+		const blogPage = r.results.find((x) => x.url === '/blog/post-a/');
+		const plain = r.results.find((x) => x.url === '/plain/');
+
+		assert.deepEqual(themePage.meta, { stars: 42, thumb: '/img/alpha.webp' });
+		assert.deepEqual(themeFrag.meta, { stars: 42, thumb: '/img/alpha.webp' });
+		assert.deepEqual(blogPage.meta, { author: 'Alice' });
+		assert.equal(plain.meta, undefined);
+
+		const grouped = await s.search('zephyr', { groupByPage: true });
+		assert.equal(grouped.total, 3);
+		const themeGroup = grouped.results.find((g) => g.url === '/themes/theme-a/');
+		const plainGroup = grouped.results.find((g) => g.url === '/plain/');
+		assert.deepEqual(themeGroup.meta, { stars: 42, thumb: '/img/alpha.webp' });
+		assert.equal(plainGroup.meta, undefined);
+	`)
+}
+
+// See issue 15746.
+func TestSearchMetaInvalidReturnError(t *testing.T) {
+	t.Parallel()
+
+	var sb strings.Builder
+	sb.WriteString(`-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+-- layouts/home.html --
+Home
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/list.html --
+List
+-- layouts/_build/search-meta.html --
+{{ return "not-a-map" }}
+`)
+	// Include enough pages to exceed worker concurrency so a failing hook cannot deadlock.
+	for i := range 40 {
+		fmt.Fprintf(&sb, "-- content/p%02d.md --\n---\ntitle: \"Page %02d\"\n---\nHello.\n", i, i)
+	}
+	b, err := hugolib.TestE(t, sb.String())
+	b.Assert(err, qt.Not(qt.IsNil))
+	b.Assert(err.Error(), qt.Contains, "search-meta build hook must return a map")
+}
+
+// See issue 15746.
+func TestSearchMetaRebuild(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+-- content/p1.md --
+---
+title: "One"
+---
+Unique zephyr content.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+<article>{{ .Content }}</article>
+-- layouts/list.html --
+{{ .Title }}
+-- layouts/_partials/meta-ver.html --
+{{ return "v1" }}
+-- layouts/_build/search-meta.page.html --
+{{ return (dict "ver" (partial "meta-ver.html" .)) }}
+`
+	b := hugolib.TestRunning(t, files)
+
+	b.AssertFileContent("public/_search/meta.json", `"ver":"v1"`)
+
+	// Unrelated layout edit does not re-index search.
+	b.EditFileReplaceAll("layouts/page.html", "<article>", "<main>").Build()
+	b.Assert(b.SiteHelper("", "", "").SearchLastIndexedCount(), qt.Equals, 0)
+	b.AssertFileContent("public/_search/meta.json", `"ver":"v1"`)
+
+	// Editing a partial used by search-meta triggers re-indexing and updates meta.json.
+	b.EditFileReplaceAll("layouts/_partials/meta-ver.html", `"v1"`, `"v2"`).Build()
+	b.Assert(b.SiteHelper("", "", "").SearchLastIndexedCount(), qt.Equals, 1)
+	b.AssertFileContent("public/_search/meta.json", `"ver":"v2"`)
+
+	// Editing search-meta directly triggers re-indexing and updates meta.json.
+	b.EditFileReplaceAll("layouts/_build/search-meta.page.html", `"ver"`, `"version"`).Build()
+	b.Assert(b.SiteHelper("", "", "").SearchLastIndexedCount(), qt.Equals, 1)
+	b.AssertFileContent("public/_search/meta.json", `"version":"v2"`)
+
+	// Clearing search-meta removes meta from the search index.
+	b.EditFiles("layouts/_build/search-meta.page.html", "").Build()
+	b.Assert(b.SiteHelper("", "", "").SearchLastIndexedCount(), qt.Equals, 1)
+	b.Assert(b.FileContent("public/_search/meta.json"), qt.Not(qt.Contains), `"meta"`)
+
+	// Adding a more specific search-meta hook (Kind + OutputFormat) while running populates meta.
+	b.AddFiles("layouts/_build/search-meta.page.html.html", `{{ return (dict "ver" "v3") }}`).Build()
+	b.AssertFileContent("public/_search/meta.json", `"ver":"v3"`)
+}
+
+// See issue 15746.
+func TestSearchMetaRebuildFastRenderMode(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+-- content/p1.md --
+---
+title: "One"
+params:
+  badge: "featured"
+---
+Unique zebra content.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+-- layouts/_build/search-meta.page.html --
+{{ return (dict "badge" .Params.badge "size" 384) }}
+`
+	b := hugolib.TestRunning(t, files, func(cfg *hugolib.IntegrationTestConfig) {
+		cfg.FastRenderMode = true
+	})
+
+	b.AssertFileContent("public/_search/meta.json", `"badge":"featured"`, `"size":384`)
+
+	// Editing search-meta in FastRenderMode marks deferred search changes for livereload
+	// and updates meta on lazy search flush without visiting p1.
+	b.EditFileReplaceAll("layouts/_build/search-meta.page.html", "384", "512").Build()
+	b.Assert(b.H.HasDirtySearchIndex("/_search/meta.json"), qt.IsTrue)
+	b.Assert(b.H.HasDeferredSearchChanges(), qt.IsTrue)
+	b.Assert(b.H.HasDeferredSearchChanges(), qt.IsFalse)
+	b.Assert(b.H.Build(hugolib.BuildCfg{PartialReRender: true, IndexSearch: true}), qt.IsNil)
+	b.AssertFileContent("public/_search/meta.json", `"badge":"featured"`, `"size":512`)
+
+	// Unrelated layout edit does not report deferred search changes.
+	b.EditFileReplaceAll("layouts/page.html", "{{ .Content }}", "<main>{{ .Content }}</main>").Build()
+	b.Assert(b.H.HasDeferredSearchChanges(), qt.IsFalse)
+
+	// Editing content + front matter without visiting p1 updates both content and meta on lazy flush.
+	b.EditFileReplaceAll("content/p1.md", "featured", "new").EditFileReplaceAll("content/p1.md", "zebra", "giraffe").Build()
+	b.Assert(b.H.Build(hugolib.BuildCfg{PartialReRender: true, IndexSearch: true}), qt.IsNil)
+	b.AssertFileContent("public/_search/meta.json", "giraff", `"badge":"new"`, `"size":512`)
+}
+
+// See issue 15746.
+func TestSearchMetaBuckets(t *testing.T) {
+	t.Parallel()
+
+	var sb strings.Builder
+	sb.WriteString(`-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+-- layouts/_build/search-meta.page.html --
+{{ return (dict "id" .Title "pad" .Params.pad) }}
+`)
+	pad := strings.Repeat("x", 600)
+	for i := range 35 {
+		fmt.Fprintf(&sb, "-- content/p%02d.md --\n---\ntitle: \"Page %02d\"\npad: %q\n---\nUnique token%02d here.\n", i, i, pad, i)
+	}
+
+	b := hugolib.Test(t, sb.String())
+
+	// Total metadata > 16 KiB forces external meta buckets (m_*.json).
+	b.AssertFileContent("public/_search/meta.json", `"metaBuckets":[`, `"metaBucketSize":250`)
+
+	b.RunPublishedSearchJS("public/_search", `
+		const r = await s.search('token17');
+		assert.equal(r.total, 1);
+		assert.equal(r.results[0].url, '/p17/');
+		assert.equal(r.results[0].meta.id, 'Page 17');
+		assert.equal(r.results[0].meta.pad.length, 600);
+	`)
+}
+
+func TestSearchFacetFiltersAndList(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+fragments = true
+facets = ["tags", "tier"]
+[[search.includes]]
+kind = "page"
+-- content/t1.md --
+---
+title: "Theme One"
+tags: ["blog", "dark"]
+tier: "pro"
+---
+Common zephyr body.
+
+## Setup
+
+Zephyr setup instructions.
+-- content/t2.md --
+---
+title: "Theme Two"
+tags: ["blog", "light"]
+tier: "free"
+---
+Common zephyr body.
+-- content/t3.md --
+---
+title: "Theme Three"
+tags: ["portfolio", "dark"]
+tier: "free"
+---
+Common zephyr body.
+-- content/t4.md --
+---
+title: "Theme Four"
+tags: ["portfolio", "minimal"]
+tier: "pro"
+---
+Common zephyr body.
+-- content/t5.md --
+---
+title: "Plain Theme"
+---
+Common zephyr body with no facets.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+-- layouts/_build/search-meta.page.html --
+{{ return (dict "name" .Title) }}
+`
+	b := hugolib.Test(t, files)
+
+	b.RunPublishedSearchJS("public/_search", `
+		const urls = (res) => res.results.map((r) => r.url).sort();
+
+		// Empty search without filters still returns empty (with empty facets map).
+		const empty = await s.search('');
+		assert.equal(empty.total, 0);
+		assert.deepEqual(empty.results, []);
+		assert.deepEqual(empty.facets, {});
+
+		// list() without query returns all records (6 records: t1 + t1#setup + t2..t5).
+		// res.facets deduplicates fragments (t1 counted once, not twice) and covers all matches even when paginated.
+		const allRecs = await s.list({ limit: 1 });
+		assert.equal(allRecs.total, 6);
+		assert.equal(allRecs.results.length, 1);
+		assert.deepEqual(allRecs.facets, {
+			tags: { blog: 2, dark: 2, light: 1, minimal: 1, portfolio: 2 },
+			tier: { free: 2, pro: 2 },
+		});
+		const allRecsFull = await s.list();
+		assert.equal(allRecsFull.results.length, 6);
+		const emptyFilterList = await s.list({ filters: { tags: [] } });
+		assert.equal(emptyFilterList.total, 6);
+
+		// list() with groupByPage and pagination.
+		const p1 = await s.list({ groupByPage: true, limit: 2, offset: 0 });
+		const p2 = await s.list({ groupByPage: true, limit: 2, offset: 2 });
+		assert.equal(p1.total, 5);
+		assert.equal(p1.results.length, 2);
+		assert.equal(p2.results.length, 2);
+		assert.deepEqual(p1.facets, allRecs.facets);
+		assert.equal(p1.results[0].url, '/t1/');
+		assert.deepEqual(p1.results[0].facets, { tags: ['blog', 'dark'], tier: ['pro'] });
+		assert.deepEqual(p1.results[0].meta, { name: 'Theme One' });
+		assert.equal(p1.results[0].hits.length, 2);
+		assert.deepEqual(p1.results[0].hits[0].facets, { tags: ['blog', 'dark'], tier: ['pro'] });
+		assert.deepEqual(p1.results[0].hits[1].facets, { tags: ['blog', 'dark'], tier: ['pro'] });
+
+		// Mutating returned facets must not corrupt cached reverse index.
+		p1.results[0].facets.tags.push('mutated');
+		const recheck = await s.list({ filters: { tags: [['blog'], ['dark']] }, groupByPage: true });
+		assert.deepEqual(recheck.results[0].facets.tags, ['blog', 'dark']);
+		assert.deepEqual(recheck.facets, { tags: { blog: 1, dark: 1 }, tier: { pro: 1 } });
+
+		// Page with no facets omits result.facets.
+		const plain = allRecsFull.results.find((r) => r.url === '/t5/');
+		assert.equal(plain.facets, undefined);
+
+		// 1D array: OR within facet.
+		const orRes = await s.list({ filters: { tags: ['dark', 'minimal'] }, groupByPage: true });
+		assert.deepEqual(urls(orRes), ['/t1/', '/t3/', '/t4/']);
+		assert.deepEqual(orRes.facets, {
+			tags: { blog: 1, dark: 2, minimal: 1, portfolio: 2 },
+			tier: { free: 1, pro: 2 },
+		});
+
+		// 2D array: AND across single-item groups.
+		const andRes = await s.list({ filters: { tags: [['blog'], ['dark']] }, groupByPage: true });
+		assert.deepEqual(urls(andRes), ['/t1/']);
+
+		// 2D array: (blog OR portfolio) AND (dark OR minimal).
+		const cnfRes = await s.list({ filters: { tags: [['blog', 'portfolio'], ['dark', 'minimal']] }, groupByPage: true });
+		assert.deepEqual(urls(cnfRes), ['/t1/', '/t3/', '/t4/']);
+
+		// 2D array with mixed string element: (blog OR portfolio) AND dark.
+		const mixedRes = await s.list({ filters: { tags: [['blog', 'portfolio'], 'dark'] }, groupByPage: true });
+		assert.deepEqual(urls(mixedRes), ['/t1/', '/t3/']);
+
+		// 2D array combined with second facet key and search query.
+		const comboRes = await s.search('zephyr', {
+			filters: { tags: [['blog', 'portfolio'], 'dark'], tier: 'free' },
+			groupByPage: true,
+		});
+		assert.deepEqual(urls(comboRes), ['/t3/']);
+		assert.deepEqual(comboRes.results[0].facets, { tags: ['dark', 'portfolio'], tier: ['free'] });
+		assert.deepEqual(comboRes.facets, { tags: { dark: 1, portfolio: 1 }, tier: { free: 1 } });
+
+		// Non-matching AND and empty inner group both return empty.
+		const noMatch = await s.list({ filters: { tags: [['blog'], ['minimal']] } });
+		assert.equal(noMatch.total, 0);
+		assert.deepEqual(noMatch.facets, {});
+		const emptyInner = await s.list({ filters: { tags: [['blog'], []] } });
+		assert.equal(emptyInner.total, 0);
+		assert.deepEqual(emptyInner.facets, {});
+	`)
+}
+
+func TestSearchFacetPrototypeKeys(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+facets = ["constructor", "__proto__", "tags"]
+[[search.includes]]
+kind = "page"
+-- content/p1.md --
+---
+title: "One"
+params:
+  constructor: ["alpha"]
+  __proto__: ["beta"]
+  tags: ["constructor", "__proto__"]
+---
+Unique zephyr one.
+-- content/p2.md --
+---
+title: "Two"
+params:
+  tags: ["constructor"]
+---
+Unique zephyr two.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+`
+	b := hugolib.Test(t, files)
+
+	b.RunPublishedSearchJS("public/_search", `
+		const f = await s.filters();
+		assert.equal(Object.hasOwn(f, 'constructor'), true);
+		assert.equal(Object.hasOwn(f, '__proto__'), true);
+		assert.equal(f.constructor.alpha, 1);
+		assert.equal(f['__proto__'].beta, 1);
+		assert.equal(f.tags.constructor, 2);
+		assert.equal(Object.hasOwn(f.tags, '__proto__'), true);
+		assert.equal(f.tags['__proto__'], 1);
+
+		const r = await s.list();
+		assert.equal(r.total, 2);
+		assert.equal(r.facets.tags.constructor, 2);
+		assert.equal(Object.hasOwn(r.facets.tags, '__proto__'), true);
+		assert.equal(r.facets.tags['__proto__'], 1);
+		assert.equal(Object.hasOwn(r.facets, 'constructor'), true);
+		assert.equal(r.facets.constructor.alpha, 1);
+		assert.equal(Object.hasOwn(r.facets, '__proto__'), true);
+		assert.equal(r.facets['__proto__'].beta, 1);
+
+		const p1 = r.results.find((x) => x.url === '/p1/');
+		assert.equal(Object.hasOwn(p1.facets, 'constructor'), true);
+		assert.deepEqual(p1.facets.constructor, ['alpha']);
+		assert.equal(Object.hasOwn(p1.facets, '__proto__'), true);
+		assert.deepEqual(p1.facets['__proto__'], ['beta']);
+		assert.deepEqual(p1.facets.tags, ['__proto__', 'constructor']);
+
+		// Filtering on inherited Object.prototype names must not match nonexistent keys.
+		const filtered = await s.list({ filters: { tags: [['constructor'], ['__proto__']] } });
+		assert.equal(filtered.total, 1);
+		assert.equal(filtered.results[0].url, '/p1/');
+
+		const missing = await s.list({ filters: { tags: ['toString'] } });
+		assert.equal(missing.total, 0);
 	`)
 }
