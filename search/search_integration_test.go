@@ -11,19 +11,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package hugolib
+package search_test
 
 import (
 	"fmt"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
-	"github.com/gohugoio/hugo/common/loggers"
-	"github.com/spf13/afero"
+	"github.com/gohugoio/hugo/hugolib"
 )
 
 // See issue 15517.
@@ -43,7 +38,7 @@ Body text.
 -- layouts/page.html --
 {{ .Content }}
 `
-	b := Test(t, files)
+	b := hugolib.Test(t, files)
 	b.AssertFileContent("public/index.html", "DISABLED")
 	b.AssertFileExists("public/_search/meta.json", false)
 	b.AssertFileExists("public/_search/client.js", false)
@@ -76,7 +71,7 @@ Unrelated gardening advice.
 -- layouts/list.html --
 {{ .Title }}
 `
-	b := Test(t, files)
+	b := hugolib.Test(t, files)
 
 	b.AssertFileContent("public/index.html", "CLIENT:/_search/client.")
 	b.AssertFileExists("public/_search/meta.json", true)
@@ -88,7 +83,7 @@ Unrelated gardening advice.
 	)
 
 	// Verify the published client JS can actually search the published index.
-	runPublishedSearchJS(t, b, "public/_search", `
+	b.RunPublishedSearchJS("public/_search", `
 		const r = await s.search('tailwind');
 		assert.equal(r.total, 1);
 		assert.equal(r.results[0].url, '/posts/webpack/');
@@ -145,7 +140,7 @@ Top secret display value.
 -- layouts/list.html --
 {{ .Content }}
 `
-	b := Test(t, files)
+	b := hugolib.Test(t, files)
 
 	b.AssertFileExists("public/_search/meta.json", true)
 	b.AssertFileContent("public/_search/meta.json",
@@ -155,7 +150,7 @@ Top secret display value.
 	b.AssertFileContentExact("public/_search/meta.json", b.FileContent("public/_search/meta.json"))
 	b.Assert(b.FileContent("public/_search/meta.json"), qt.Not(qt.Contains), "/secret/hidden/")
 
-	runPublishedSearchJS(t, b, "public/_search", `
+	b.RunPublishedSearchJS("public/_search", `
 		const r = await s.search('display');
 		assert.equal(r.total, 1);
 		assert.equal(r.results[0].url, '/methods/page/renderstring/#display');
@@ -220,7 +215,7 @@ Nuclear launch codes.
 -- layouts/list.html --
 {{ .Title }}
 `
-	b := Test(t, files)
+	b := hugolib.Test(t, files)
 
 	// Guest EN at root, Guest DE under /de, Topsecret EN under /topsecret, Topsecret DE under /topsecret/de.
 	b.AssertFileContent("public/index.html", "CLIENT:/_search/client.js")
@@ -271,7 +266,7 @@ Texte français.
 -- layouts/list.html --
 {{ .Title }}
 `
-	b := Test(t, files)
+	b := hugolib.Test(t, files)
 
 	b.AssertFileContent("public/en/index.html", "CLIENT:/docs/_search/client.js")
 	b.AssertFileContent("public/fr/index.html", "CLIENT:/_search/client.js")
@@ -313,16 +308,16 @@ Third page penguin.
 -- layouts/list.html --
 {{ .Title }}
 `
-	b := TestRunning(t, files)
+	b := hugolib.TestRunning(t, files)
 
 	clientBefore := b.FileContent("public/index.html")
 	b.AssertFileContent("public/_search/meta.json", "zebra", "flamingo", "penguin")
-	b.Assert(b.H.Sites[0].searchState.lastIndexedCount, qt.Equals, 4) // home + p1 + p2 + p3
+	b.Assert(b.SiteHelper("", "", "").SearchLastIndexedCount(), qt.Equals, 4) // home + p1 + p2 + p3
 
 	// Edit p1 and verify only p1 is incrementally re-indexed while client.js fingerprint is unchanged.
 	b.EditFileReplaceAll("content/p1.md", "zebra", "giraffe").Build()
 
-	b.Assert(b.H.Sites[0].searchState.lastIndexedCount, qt.Equals, 1)
+	b.Assert(b.SiteHelper("", "", "").SearchLastIndexedCount(), qt.Equals, 1)
 	b.Assert(b.FileContent("public/index.html"), qt.Equals, clientBefore)
 	metaAfterEdit := b.FileContent("public/_search/meta.json")
 	b.Assert(metaAfterEdit, qt.Contains, "giraff")
@@ -332,11 +327,11 @@ Third page penguin.
 
 	// Layout-only edit should skip re-indexing completely.
 	b.EditFileReplaceAll("layouts/page.html", "{{ .Content }}", "<main>{{ .Content }}</main>").Build()
-	b.Assert(b.H.Sites[0].searchState.lastIndexedCount, qt.Equals, 0)
+	b.Assert(b.SiteHelper("", "", "").SearchLastIndexedCount(), qt.Equals, 0)
 
 	// Remove p2 and verify it disappears from meta.json while untouched pages stay indexed.
 	b.RemoveFiles("content/p2.md").Build()
-	b.Assert(b.H.Sites[0].searchState.lastIndexedCount < 3, qt.IsTrue)
+	b.Assert(b.SiteHelper("", "", "").SearchLastIndexedCount() < 3, qt.IsTrue)
 	metaAfterDelete := b.FileContent("public/_search/meta.json")
 	b.Assert(metaAfterDelete, qt.Not(qt.Contains), "flamingo")
 	b.Assert(metaAfterDelete, qt.Contains, "giraff")
@@ -380,7 +375,7 @@ Home: {{ .Title }}
 -- layouts/list.html --
 List: {{ .Title }}
 `
-	b := TestRunning(t, files, func(cfg *IntegrationTestConfig) {
+	b := hugolib.TestRunning(t, files, func(cfg *hugolib.IntegrationTestConfig) {
 		cfg.FastRenderMode = true
 	})
 
@@ -402,15 +397,15 @@ List: {{ .Title }}
 	b.AssertFileContent("public/fr/_search/meta.json", "licorn")
 
 	// Normal navigation partial re-render does not flush search index.
-	b.Assert(b.H.Build(BuildCfg{PartialReRender: true}), qt.IsNil)
+	b.Assert(b.H.Build(hugolib.BuildCfg{PartialReRender: true}), qt.IsNil)
 	b.Assert(b.H.HasDirtySearchIndex("/_search/manifest.json"), qt.IsTrue)
 
 	// Lazy search flush shifts each site to its HTML output format and indexes dirty pages.
-	b.Assert(b.H.Build(BuildCfg{PartialReRender: true, IndexSearch: true}), qt.IsNil)
+	b.Assert(b.H.Build(hugolib.BuildCfg{PartialReRender: true, IndexSearch: true}), qt.IsNil)
 	b.Assert(b.H.HasDirtySearchIndex("/_search/manifest.json"), qt.IsFalse)
 	b.Assert(b.H.HasDirtySearchIndex("/fr/_search/manifest.json"), qt.IsFalse)
-	b.Assert(b.H.Sites[0].searchState.lastIndexedCount, qt.Equals, 1)
-	b.Assert(b.H.Sites[1].searchState.lastIndexedCount, qt.Equals, 1)
+	b.Assert(b.SiteHelper("en", "", "").SearchLastIndexedCount(), qt.Equals, 1)
+	b.Assert(b.SiteHelper("fr", "", "").SearchLastIndexedCount(), qt.Equals, 1)
 
 	enMeta := b.FileContent("public/_search/meta.json")
 	b.Assert(enMeta, qt.Contains, "giraff")
@@ -450,7 +445,7 @@ Details here.
 -- layouts/list.html --
 {{ .Title }}
 `
-	b := Test(t, files)
+	b := hugolib.Test(t, files)
 
 	// Theme's fragments=true and facets=["tags"] should be merged with project's enable=true.
 	b.AssertFileContent("public/_search/meta.json", `"subsection"`, `"facets":{"tags":{"go":[0]}}`)
@@ -484,13 +479,13 @@ Kiwi lemon mango nectarine orange papaya quince raspberry strawberry tangerine w
 `
 
 	// Development server uses sequential chunk names (c_0.json).
-	bDev := TestRunning(t, files, func(cfg *IntegrationTestConfig) {
+	bDev := hugolib.TestRunning(t, files, func(cfg *hugolib.IntegrationTestConfig) {
 		cfg.Environ = []string{"HUGO_ENVIRONMENT=development"}
 	})
 	bDev.AssertFileContent("public/_search/meta.json", `"c_0.json"`)
 
 	// Production server (e.g. hugo server -e production) uses content-hashed chunk names.
-	bProd := TestRunning(t, files, func(cfg *IntegrationTestConfig) {
+	bProd := hugolib.TestRunning(t, files, func(cfg *hugolib.IntegrationTestConfig) {
 		cfg.Environ = []string{"HUGO_ENVIRONMENT=production"}
 	})
 	prodMeta := bProd.FileContent("public/_search/meta.json")
@@ -529,7 +524,7 @@ title: "No Desc"
 -- layouts/list.html --
 {{ .Title }}
 `
-	b := Test(t, files)
+	b := hugolib.Test(t, files)
 
 	meta := b.FileContent("public/_search/meta.json")
 	b.Assert(meta, qt.Contains, `"Executes the given template."`)
@@ -582,11 +577,11 @@ Lorem ipsum dolor.
 -- layouts/list.html --
 {{ .Title }}
 `, tc.fields)
-			b := Test(t, files)
+			b := hugolib.Test(t, files)
 
 			b.AssertFileContent("public/_search/meta.json", tc.wantSchema)
 
-			runPublishedSearchJS(t, b, "public/_search", `
+			b.RunPublishedSearchJS("public/_search", `
 				const r = await s.search('zephyr');
 				assert.equal(r.total, 2);
 				assert.equal(r.results[0].url, '/b/');
@@ -635,11 +630,11 @@ Lorem zephyr dolor.
 -- layouts/list.html --
 {{ .Title }}
 `
-		b := Test(t, files)
+		b := hugolib.Test(t, files)
 
 		b.AssertFileContent("public/_search/meta.json", `"fields":["content","description","summary"],"weights":[1,0.4,0.8]`)
 
-		runPublishedSearchJS(t, b, "public/_search", `
+		b.RunPublishedSearchJS("public/_search", `
 			const r = await s.search('zephyr');
 			assert.equal(r.total, 3);
 			assert.deepEqual(r.results.map((x) => x.url), ['/c/', '/b/', '/a/']);
@@ -681,11 +676,11 @@ Lorem ipsum dolor.
 -- layouts/list.html --
 {{ .Title }}
 `
-		b := Test(t, files)
+		b := hugolib.Test(t, files)
 
 		b.AssertFileContent("public/_search/meta.json", `"fields":["content","summary"],"weights":[1,2]`)
 
-		runPublishedSearchJS(t, b, "public/_search", `
+		b.RunPublishedSearchJS("public/_search", `
 			const r = await s.search('zephyr');
 			assert.equal(r.total, 2);
 			assert.equal(r.results[0].url, '/b/');
@@ -724,11 +719,11 @@ summary: "zephyr lorem"
 -- layouts/list.html --
 {{ .Title }}
 `
-		b := Test(t, files)
+		b := hugolib.Test(t, files)
 
 		b.AssertFileContent("public/_search/meta.json", `"fields":["description","summary"],"weights":[1,4]`)
 
-		runPublishedSearchJS(t, b, "public/_search", `
+		b.RunPublishedSearchJS("public/_search", `
 			const r = await s.search('zephyr');
 			assert.equal(r.total, 2);
 			assert.equal(r.results[0].url, '/b/');
@@ -784,9 +779,9 @@ Another mention of zephyr.
 -- layouts/list.html --
 {{ .Title }}
 `
-	b := Test(t, files)
+	b := hugolib.Test(t, files)
 
-	runPublishedSearchJS(t, b, "public/_search", `
+	b.RunPublishedSearchJS("public/_search", `
 		// Ungrouped: 5 records from /long/ + 1 from /short1/ + 1 from /short2/ = 7.
 		const plain = await s.search('zephyr');
 		assert.equal(plain.total, 7);
@@ -851,9 +846,9 @@ Also mentions hand, foot, and dog.
 -- layouts/list.html --
 {{ .Title }}
 `
-	b := Test(t, files)
+	b := hugolib.Test(t, files)
 
-	runPublishedSearchJS(t, b, "public/_search", `
+	b.RunPublishedSearchJS("public/_search", `
 		// Every prefix while typing a stemmed word should keep returning results.
 		for (const word of ['collection', 'configuration', 'organization']) {
 			for (let len = 3; len <= word.length; len++) {
@@ -911,9 +906,9 @@ Fragment body with delta.
 -- layouts/list.html --
 {{ .Title }}
 `
-	b := Test(t, files)
+	b := hugolib.Test(t, files)
 
-	runPublishedSearchJS(t, b, "public/_search", `
+	b.RunPublishedSearchJS("public/_search", `
 		// Page match prefers explicit description over intro body.
 		const rPage = await s.search('alpha');
 		assert.equal(rPage.total, 1);
@@ -937,129 +932,4 @@ Fragment body with delta.
 		assert.equal(rNoDescFrag.results[0].url, '/no-desc/#details');
 		assert.equal(rNoDescFrag.results[0].snippet, 'Fragment body with delta.');
 	`)
-}
-
-// runPublishedSearchJS copies the published search directory to a temp dir and
-// executes assertions against the published client.js in Node (skipped if node is absent).
-func runPublishedSearchJS(t *testing.T, b *IntegrationTestBuilder, pubSearchDir, jsBody string) {
-	t.Helper()
-	nodeBin, err := exec.LookPath("node")
-	if err != nil {
-		return
-	}
-	tmpDir := t.TempDir()
-
-	// Copy all files from PublishFs under pubSearchDir (stripping leading "public/").
-	fsDir := pubSearchDir
-	if len(fsDir) > 7 && fsDir[:7] == "public/" {
-		fsDir = fsDir[7:]
-	}
-	entries, err := afero.ReadDir(b.H.Fs.PublishDir, fsDir)
-	b.Assert(err, qt.IsNil)
-	var clientFile string
-	for _, e := range entries {
-		if e.IsDir() {
-			continue
-		}
-		data, err := afero.ReadFile(b.H.Fs.PublishDir, filepath.Join(fsDir, e.Name()))
-		b.Assert(err, qt.IsNil)
-		name := e.Name()
-		if filepath.Ext(name) == ".js" {
-			name = "client.mjs"
-			clientFile = name
-		}
-		b.Assert(os.WriteFile(filepath.Join(tmpDir, name), data, 0o644), qt.IsNil)
-	}
-	b.Assert(clientFile, qt.Not(qt.Equals), "")
-
-	script := `
-import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { createSearch } from './client.mjs';
-const dir = process.argv[2];
-const s = createSearch({
-	fetchJSON: async (p) => JSON.parse(readFileSync(join(dir, p), 'utf8')),
-});
-await s.init();
-` + jsBody
-
-	runFile := filepath.Join(tmpDir, "run.mjs")
-	b.Assert(os.WriteFile(runFile, []byte(script), 0o644), qt.IsNil)
-
-	cmd := exec.Command(nodeBin, runFile, tmpDir)
-	out, err := cmd.CombinedOutput()
-	b.Assert(err, qt.IsNil, qt.Commentf("node output:\n%s", string(out)))
-}
-
-func BenchmarkIndexSearch(b *testing.B) {
-	const numPages = 200
-
-	topics := []string{"templates", "shortcodes", "taxonomies", "menus", "multilingual", "modules", "assets", "markdown", "pagination", "configuration"}
-
-	buildFiles := func(fragments bool) string {
-		var sb strings.Builder
-		fmt.Fprintf(&sb, `-- hugo.toml --
-baseURL = "https://example.org/"
-disableKinds = ["rss", "sitemap", "taxonomy", "term"]
-[search]
-enable = true
-fragments = %t
--- layouts/all.html --
-{{ .Title }}
-{{ .Content }}
-`, fragments)
-		for i := range numPages {
-			sec := i % 5
-			t1 := topics[i%len(topics)]
-			t2 := topics[(i*3+1)%len(topics)]
-			fmt.Fprintf(&sb, `-- content/section%d/page%d.md --
-+++
-title = "Guide to %s and %s %d"
-description = "Learn how to configure %s and %s in Hugo projects."
-keywords = ["%s", "%s", "hugo"]
-+++
-
-Hugo provides built-in support for %s when building static sites with %s.
-
-## Overview
-
-Use %s to organize content and templates across section %d and page %d.
-Each page can combine front matter parameters, render hooks, and custom shortcodes.
-
-## Examples
-
-Configure %s in your project configuration file to control output formats,
-permalinks, caching, and client-side search indexing for %s.
-`, sec, i, t1, t2, i, t1, t2, t1, t2, t1, t2, t1, sec, i, t2, t1)
-		}
-		return sb.String()
-	}
-
-	infol := loggers.NewDefault().Info()
-
-	for _, tc := range []struct {
-		name      string
-		fragments bool
-	}{
-		{"Page", false},
-		{"Fragments", true},
-	} {
-		b.Run(tc.name, func(b *testing.B) {
-			h := Test(b, buildFiles(tc.fragments)).H
-
-			for b.Loop() {
-				for _, s := range h.Sites {
-					s.searchState = &siteSearchState{}
-					if err := s.indexSearch(infol); err != nil {
-						b.Fatal(err)
-					}
-				}
-			}
-
-			if got := h.Sites[0].searchState.lastIndexedCount; got < numPages {
-				b.Fatalf("expected at least %d indexed pages, got %d", numPages, got)
-			}
-		})
-	}
 }

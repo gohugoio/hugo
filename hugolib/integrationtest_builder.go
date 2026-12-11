@@ -9,6 +9,7 @@ import (
 	"io"
 	"math/rand"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -327,6 +328,12 @@ func (s *IntegrationTestSiteHelper) DimensionNames() types.Strings3 {
 		s.S.Version().Name(),
 		s.S.Role().Name(),
 	}
+}
+
+func (s *IntegrationTestSiteHelper) SearchLastIndexedCount() int {
+	s.S.searchState.mu.Lock()
+	defer s.S.searchState.mu.Unlock()
+	return s.S.searchState.lastIndexedCount
 }
 
 type lockingBuffer struct {
@@ -659,6 +666,55 @@ func (s *IntegrationTestBuilder) AssertRenderCountPageBetween(from, to int) {
 	s.Helper()
 	i := int(s.counters.pageRenderCounter.Load())
 	s.Assert(i >= from && i <= to, qt.IsTrue)
+}
+
+// RunPublishedSearchJS copies the published search directory to a temp dir and
+// executes assertions against the published client.js in Node (skipped if node is absent).
+func (s *IntegrationTestBuilder) RunPublishedSearchJS(pubSearchDir, jsBody string) {
+	s.Helper()
+	nodeBin, err := exec.LookPath("node")
+	if err != nil {
+		return
+	}
+	tmpDir := s.TempDir()
+
+	fsDir := strings.TrimPrefix(pubSearchDir, "public/")
+	entries, err := afero.ReadDir(s.H.Fs.PublishDir, fsDir)
+	s.Assert(err, qt.IsNil)
+	var clientFile string
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		data, err := afero.ReadFile(s.H.Fs.PublishDir, filepath.Join(fsDir, e.Name()))
+		s.Assert(err, qt.IsNil)
+		name := e.Name()
+		if filepath.Ext(name) == ".js" {
+			name = "client.mjs"
+			clientFile = name
+		}
+		s.Assert(os.WriteFile(filepath.Join(tmpDir, name), data, 0o644), qt.IsNil)
+	}
+	s.Assert(clientFile, qt.Not(qt.Equals), "")
+
+	script := `
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createSearch } from './client.mjs';
+const dir = process.argv[2];
+const s = createSearch({
+	fetchJSON: async (p) => JSON.parse(readFileSync(join(dir, p), 'utf8')),
+});
+await s.init();
+` + jsBody
+
+	runFile := filepath.Join(tmpDir, "run.mjs")
+	s.Assert(os.WriteFile(runFile, []byte(script), 0o644), qt.IsNil)
+
+	cmd := exec.Command(nodeBin, runFile, tmpDir)
+	out, err := cmd.CombinedOutput()
+	s.Assert(err, qt.IsNil, qt.Commentf("node output:\n%s", string(out)))
 }
 
 func (s *IntegrationTestBuilder) Build() *IntegrationTestBuilder {
