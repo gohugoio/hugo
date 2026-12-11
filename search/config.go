@@ -36,6 +36,7 @@ const (
 
 var defaultFields = map[string]float64{
 	"title":       5.0,
+	"headings":    3.0,
 	"keywords":    3.0,
 	"summary":     2.0,
 	"description": 2.0,

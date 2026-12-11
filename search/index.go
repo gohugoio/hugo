@@ -101,7 +101,7 @@ type FieldSchema struct {
 }
 
 func buildFieldSchema(cfg Config) FieldSchema {
-	names := make([]string, 0, len(cfg.Fields)+1)
+	names := make([]string, 0, len(cfg.Fields))
 	var base float64
 	for k, w := range cfg.Fields {
 		if w > 0 {
@@ -113,12 +113,6 @@ func buildFieldSchema(cfg Config) FieldSchema {
 	}
 	if w := cfg.Fields["content"]; w > 0 {
 		base = w
-	}
-	// Add an implicit "headings" boost field when indexing HTML content.
-	if cfg.HasContentField() {
-		if _, ok := cfg.Fields["headings"]; !ok {
-			names = append(names, "headings")
-		}
 	}
 	sort.Strings(names)
 	// Put "title" first if present so bit 0 is predictable.
@@ -141,16 +135,7 @@ func buildFieldSchema(cfg Config) FieldSchema {
 	weights := make([]float64, len(names))
 	index := make(map[string]int, len(names))
 	for i, n := range names {
-		w := cfg.Fields[n]
-		if n == "headings" && w == 0 {
-			w = 3.0
-			if tw := cfg.Fields["title"]; tw > 0 {
-				w = max(1.0, min(w, norm(tw)))
-			}
-		} else {
-			w = norm(w)
-		}
-		weights[i] = w
+		weights[i] = norm(cfg.Fields[n])
 		index[n] = i
 	}
 	return FieldSchema{Names: names, Weights: weights, Index: index}
@@ -239,6 +224,13 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 		sections = ExtractHTML(in.ContentHTML, cfg.Fragments)
 	}
 
+	// Fold extracted HTML headings into "content" when "headings" is not configured
+	// so heading text stays searchable at body weight instead of disappearing.
+	headingField := "headings"
+	if _, ok := schema.Index["headings"]; !ok {
+		headingField = "content"
+	}
+
 	if !cfg.Fragments || len(sections) == 0 {
 		est := 16
 		if len(sections) > 0 {
@@ -263,7 +255,7 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 		}
 		if len(sections) > 0 {
 			s := sections[0]
-			addFieldTokens(&rec, "headings", s.Headings, &pos)
+			addFieldTokens(&rec, headingField, s.Headings, &pos)
 			addFieldTokens(&rec, "content", s.Body, &pos)
 			if rec.snippet == "" {
 				rec.snippet = makeSnippet(s.Body, maxSnippetRunes)
@@ -321,7 +313,7 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 		addFieldTokens(&introRec, k, v, &pos)
 	}
 	if intro != nil {
-		addFieldTokens(&introRec, "headings", intro.Headings, &pos)
+		addFieldTokens(&introRec, headingField, intro.Headings, &pos)
 		addFieldTokens(&introRec, "content", intro.Body, &pos)
 	}
 	if introRec.wordCount > 0 {
@@ -338,7 +330,11 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 		}
 		rec := newBaseRecord(sec.Anchor, sec.Title, snip, sec.LocalCrumbs, len(sec.Body)/8+16)
 		rpos := 0
-		rec.titleLen = addFieldTokens(&rec, "title", sec.Title, &rpos)
+		if _, ok := schema.Index["title"]; ok {
+			rec.titleLen = addFieldTokens(&rec, "title", sec.Title, &rpos)
+		} else {
+			addFieldTokens(&rec, headingField, sec.Title, &rpos)
+		}
 		if in.Title != "" && in.Title != sec.Title {
 			addFieldTokens(&rec, "headings", in.Title, &rpos)
 		}
@@ -347,7 +343,7 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 				addFieldTokens(&rec, "headings", c, &rpos)
 			}
 		}
-		addFieldTokens(&rec, "headings", sec.Headings, &rpos)
+		addFieldTokens(&rec, headingField, sec.Headings, &rpos)
 		addFieldTokens(&rec, "content", sec.Body, &rpos)
 		if rec.wordCount > 0 {
 			ip.Records = append(ip.Records, rec)
