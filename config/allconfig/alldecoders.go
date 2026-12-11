@@ -99,6 +99,9 @@ var allDecoderSetups = map[string]decodeWeight{
 			if _, found := m["hint"]; found {
 				hugo.DeprecateWithLogger("project config key imaging.hint", "Set the hint per format instead with imaging.webp.hint and/or imaging.avif.hint.", "v0.163.0", p.logger.Logger())
 			}
+			if _, found := m["exif"]; found {
+				hugo.DeprecateWithLogger("project config key imaging.exif", "Use imaging.meta instead, see https://gohugo.io/configuration/imaging/#meta", "v0.173.0", p.logger.Logger())
+			}
 			var err error
 			p.c.Imaging, err = images.DecodeConfig(m)
 			return err

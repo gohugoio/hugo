@@ -14,12 +14,36 @@
 package images
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
 )
+
+func TestDecodeConfigMarshalJSONOmitsDeprecatedKeys(t *testing.T) {
+	c := qt.New(t)
+
+	imagingConfig, err := DecodeConfig(map[string]any{
+		"exif": map[string]any{"disableDate": true},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(imagingConfig.Config.Imaging.Exif.DisableDate, qt.IsTrue)
+
+	b, err := json.Marshal(imagingConfig)
+	c.Assert(err, qt.IsNil)
+
+	var m map[string]any
+	c.Assert(json.Unmarshal(b, &m), qt.IsNil)
+
+	for _, k := range []string{"Exif", "Quality", "Compression", "Hint"} {
+		_, found := m[k]
+		c.Assert(found, qt.IsFalse, qt.Commentf("key %q", k))
+	}
+	_, found := m["Meta"]
+	c.Assert(found, qt.IsTrue)
+}
 
 func TestDecodeConfig(t *testing.T) {
 	c := qt.New(t)
