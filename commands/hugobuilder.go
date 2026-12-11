@@ -1062,6 +1062,7 @@ func (c *hugoBuilder) handleEvents(watcher *watcher.Batcher,
 			}
 
 			changed := c.changeDetector.changed()
+			searchChanged := h.HasDeferredSearchChanges()
 			if c.changeDetector != nil {
 				if len(changed) >= 10 {
 					lrl.Logf("build changed %d files", len(changed))
@@ -1069,6 +1070,10 @@ func (c *hugoBuilder) handleEvents(watcher *watcher.Batcher,
 					lrl.Logf("build changed %d files: %q", len(changed), changed)
 				}
 				if len(changed) == 0 {
+					if searchChanged {
+						lrl.Logf("search index changed, force refresh")
+						livereload.ForceRefresh()
+					}
 					// Nothing has changed.
 					return
 				}
@@ -1108,7 +1113,10 @@ func (c *hugoBuilder) handleEvents(watcher *watcher.Batcher,
 					livereload.ForceRefresh()
 				}
 			} else if len(otherChanges) > 0 || len(cssChanges) > 0 {
-				if len(otherChanges) == 1 {
+				if searchChanged {
+					lrl.Logf("search index changed, force refresh")
+					livereload.ForceRefresh()
+				} else if len(otherChanges) == 1 {
 					// Allow single changes to be refreshed without a full page reload.
 					pathToRefresh := h.PathSpec.RelURL(paths.ToSlashTrimLeading(otherChanges[0]), false)
 					lrl.Logf("refreshing %q", pathToRefresh)
@@ -1124,7 +1132,7 @@ func (c *hugoBuilder) handleEvents(watcher *watcher.Batcher,
 
 			if len(cssChanges) > 0 {
 				// Allow some time for the live reload script to get reconnected.
-				if len(otherChanges) > 0 {
+				if len(otherChanges) > 0 || searchChanged {
 					time.Sleep(200 * time.Millisecond)
 				}
 				for _, ev := range cssChanges {

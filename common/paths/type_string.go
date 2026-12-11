@@ -18,11 +18,12 @@ func _() {
 	_ = x[TypeShortcode-7]
 	_ = x[TypePartial-8]
 	_ = x[TypeBaseof-9]
+	_ = x[TypeBuild-10]
 }
 
-const _Type_name = "TypeFileTypeContentResourceTypeContentSingleTypeLeafTypeBranchTypeContentDataTypeMarkupTypeShortcodeTypePartialTypeBaseof"
+const _Type_name = "TypeFileTypeContentResourceTypeContentSingleTypeLeafTypeBranchTypeContentDataTypeMarkupTypeShortcodeTypePartialTypeBaseofTypeBuild"
 
-var _Type_index = [...]uint8{0, 8, 27, 44, 52, 62, 77, 87, 100, 111, 121}
+var _Type_index = [...]uint8{0, 8, 27, 44, 52, 62, 77, 87, 100, 111, 121, 130}
 
 func (i Type) String() string {
 	if i < 0 || i >= Type(len(_Type_index)-1) {

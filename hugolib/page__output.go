@@ -65,6 +65,11 @@ func newPageOutput(
 		targetPathsProvider,
 	}
 
+	var dependencyManagerSearch identity.Manager
+	if ps.s.conf.Search.Enable && strings.EqualFold(f.Name, ps.s.conf.Search.OutputFormat) {
+		dependencyManagerSearch = ps.s.Conf.NewIdentityManager()
+	}
+
 	po := &pageOutput{
 		p:                       ps,
 		f:                       f,
@@ -76,6 +81,7 @@ func newPageOutput(
 		render:                  render,
 		paginator:               pag,
 		dependencyManagerOutput: ps.s.Conf.NewIdentityManager(),
+		dependencyManagerSearch: dependencyManagerSearch,
 	}
 
 	return po
@@ -110,10 +116,11 @@ type pageOutput struct {
 	pco *pageContentOutput
 
 	dependencyManagerOutput identity.Manager
+	dependencyManagerSearch identity.Manager // Non-nil when search is enabled for this output format.
 
 	renderState   int  // Reset when it needs to be rendered again.
 	renderOnce    bool // To make sure we at least try to render it once.
-	searchIndexed bool // Reset when page content is invalidated.
+	searchIndexed bool // Reset when page content or search hook dependencies are invalidated.
 }
 
 // Aliases returns the aliases as server-relative URLs, including any baseURL path.

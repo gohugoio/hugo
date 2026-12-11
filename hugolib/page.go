@@ -225,6 +225,15 @@ func (ps *pageState) isRenderedAny() bool {
 	return false
 }
 
+func (ps *pageState) isSearchIndexedAny() bool {
+	for _, o := range ps.pageOutputs {
+		if o.searchIndexed {
+			return true
+		}
+	}
+	return false
+}
+
 // Implements contentNode.
 
 func (ps *pageState) forEeachContentNode(f func(v sitesmatrix.Vector, n contentNode) bool) bool {

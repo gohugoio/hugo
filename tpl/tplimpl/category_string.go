@@ -13,13 +13,14 @@ func _() {
 	_ = x[CategoryMarkup-3]
 	_ = x[CategoryShortcode-4]
 	_ = x[CategoryPartial-5]
-	_ = x[CategoryServer-6]
-	_ = x[CategoryHugo-7]
+	_ = x[CategoryBuild-6]
+	_ = x[CategoryServer-7]
+	_ = x[CategoryHugo-8]
 }
 
-const _Category_name = "CategoryLayoutCategoryBaseofCategoryMarkupCategoryShortcodeCategoryPartialCategoryServerCategoryHugo"
+const _Category_name = "CategoryLayoutCategoryBaseofCategoryMarkupCategoryShortcodeCategoryPartialCategoryBuildCategoryServerCategoryHugo"
 
-var _Category_index = [...]uint8{0, 14, 28, 42, 59, 74, 88, 100}
+var _Category_index = [...]uint8{0, 14, 28, 42, 59, 74, 87, 101, 113}
 
 func (i Category) String() string {
 	i -= 1
