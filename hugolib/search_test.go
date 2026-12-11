@@ -691,6 +691,98 @@ summary: "zephyr lorem"
 	})
 }
 
+func TestSearchGroupByPage(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+fragments = true
+facets = ["tags"]
+-- content/long.md --
+---
+title: "Long Guide"
+tags: ["docs"]
+---
+Intro mentioning zephyr.
+
+## First
+Section one with zephyr.
+
+## Second
+Section two with zephyr.
+
+## Third
+Section three with zephyr.
+
+## Fourth
+Section four with zephyr.
+-- content/short1.md --
+---
+title: "Short One"
+tags: ["docs"]
+---
+A single mention of zephyr.
+-- content/short2.md --
+---
+title: "Short Two"
+tags: ["docs"]
+---
+Another mention of zephyr.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+`
+	b := Test(t, files)
+
+	runPublishedSearchJS(t, b, "public/_search", `
+		// Ungrouped: 5 records from /long/ + 1 from /short1/ + 1 from /short2/ = 7.
+		const plain = await s.search('zephyr');
+		assert.equal(plain.total, 7);
+		assert.equal(plain.results.length, 7);
+
+		// Grouped: total, limit, and offset count distinct pages, not records.
+		const all = await s.search('zephyr', { groupByPage: true, limit: 10 });
+		assert.equal(all.total, 3);
+		assert.equal(all.results.length, 3);
+		const longGroup = all.results.find((g) => g.url === '/long/');
+		assert.equal(longGroup.hits.length, 5);
+
+		// Pagination across batches returns each page once with all its hits.
+		const p1 = await s.search('zephyr', { groupByPage: true, limit: 2, offset: 0 });
+		const p2 = await s.search('zephyr', { groupByPage: true, limit: 2, offset: 2 });
+		const p3 = await s.search('zephyr', { groupByPage: true, limit: 2, offset: 3 });
+		assert.equal(p1.total, 3);
+		assert.equal(p1.results.length, 2);
+		assert.equal(p2.total, 3);
+		assert.equal(p2.results.length, 1);
+		assert.equal(p3.total, 3);
+		assert.equal(p3.results.length, 0);
+		assert.deepEqual(
+			[...p1.results, ...p2.results].map((g) => g.url),
+			all.results.map((g) => g.url),
+		);
+		assert.equal(
+			[...p1.results, ...p2.results].find((g) => g.url === '/long/').hits.length,
+			5,
+		);
+
+		// Filter-only browse also counts and paginates by page.
+		const f1 = await s.search('', { filters: { tags: ['docs'] }, groupByPage: true, limit: 2, offset: 0 });
+		const f2 = await s.search('', { filters: { tags: ['docs'] }, groupByPage: true, limit: 2, offset: 2 });
+		assert.equal(f1.total, 3);
+		assert.equal(f1.results.length, 2);
+		assert.equal(f2.total, 3);
+		assert.equal(f2.results.length, 1);
+		assert.equal(new Set([...f1.results, ...f2.results].map((g) => g.url)).size, 3);
+	`)
+}
+
 // runPublishedSearchJS copies the published search directory to a temp dir and
 // executes assertions against the published client.js in Node (skipped if node is absent).
 func runPublishedSearchJS(t *testing.T, b *IntegrationTestBuilder, pubSearchDir, jsBody string) {

@@ -389,13 +389,11 @@ export function createSearch(opts = {}) {
 		if (!terms.length) {
 			if (!allowedPages) return { total: 0, results: [] };
 			// Filter-only browse when query is empty.
-			const ids = [];
+			const scored = [];
 			for (let r = 0; r < meta.lens.length; r++) {
-				if (allowedPages.has(pageIdOf(r))) ids.push(r);
+				if (allowedPages.has(pageIdOf(r))) scored.push([r, 1.0]);
 			}
-			const slice = ids.slice(offset, offset + limit);
-			const recs = await Promise.all(slice.map((r) => hydrate(r, 1.0)));
-			return { total: ids.length, results: groupByPage ? groupResults(recs) : recs };
+			return paginateResults(scored, offset, limit, groupByPage);
 		}
 		if (allowedPages && allowedPages.size === 0) return { total: 0, results: [] };
 
@@ -593,12 +591,45 @@ export function createSearch(opts = {}) {
 		}
 
 		scored.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
-		const pageSlice = scored.slice(offset, offset + limit);
-		const results = await Promise.all(pageSlice.map(([recId, score]) => hydrate(recId, score)));
-		return {
-			total: scored.length,
-			results: groupByPage ? groupResults(results) : results,
-		};
+		return paginateResults(scored, offset, limit, groupByPage);
+	}
+
+	async function paginateResults(scored, offset, limit, groupByPage) {
+		if (!groupByPage) {
+			const pageSlice = scored.slice(offset, offset + limit);
+			const results = await Promise.all(pageSlice.map(([recId, score]) => hydrate(recId, score)));
+			return { total: scored.length, results };
+		}
+
+		const byPage = new Map();
+		const groups = [];
+		for (let i = 0; i < scored.length; i++) {
+			const entry = scored[i];
+			const pageId = pageIdOf(entry[0]);
+			let g = byPage.get(pageId);
+			if (!g) {
+				g = { pageId, score: entry[1], entries: [] };
+				byPage.set(pageId, g);
+				groups.push(g);
+			}
+			g.entries.push(entry);
+		}
+
+		const groupSlice = groups.slice(offset, offset + limit);
+		const results = await Promise.all(
+			groupSlice.map(async (g) => {
+				const [pageUrl, pageCrumbs] = meta.pages[g.pageId];
+				const hits = await Promise.all(g.entries.map(([recId, score]) => hydrate(recId, score)));
+				return {
+					pageId: g.pageId,
+					url: pageUrl,
+					hierarchy: [...pageCrumbs],
+					score: g.score,
+					hits,
+				};
+			}),
+		);
+		return { total: groups.length, results };
 	}
 
 	async function hydrate(recId, score) {
@@ -620,28 +651,6 @@ export function createSearch(opts = {}) {
 			snippet,
 			score,
 		};
-	}
-
-	function groupResults(results) {
-		const byPage = new Map();
-		const out = [];
-		for (const r of results) {
-			let g = byPage.get(r.pageId);
-			if (!g) {
-				const [, pageCrumbs] = meta.pages[r.pageId];
-				g = {
-					pageId: r.pageId,
-					url: r.pageUrl,
-					hierarchy: [...pageCrumbs],
-					score: r.score,
-					hits: [],
-				};
-				byPage.set(r.pageId, g);
-				out.push(g);
-			}
-			g.hits.push(r);
-		}
-		return out;
 	}
 
 	return {
