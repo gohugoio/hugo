@@ -783,6 +783,53 @@ Another mention of zephyr.
 	`)
 }
 
+func TestSearchPartialStemPrefix(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+chunkSize = 64
+-- content/revenue.md --
+---
+title: "Revenue Collection"
+---
+Guide to revenue collection, site configuration, and organization structure.
+Also mentions hand, foot, and dog.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+`
+	b := Test(t, files)
+
+	runPublishedSearchJS(t, b, "public/_search", `
+		// Every prefix while typing a stemmed word should keep returning results.
+		for (const word of ['collection', 'configuration', 'organization']) {
+			for (let len = 3; len <= word.length; len++) {
+				const q = word.slice(0, len);
+				const r = await s.search(q);
+				assert.equal(r.total, 1, 'expected match for prefix ' + q);
+				assert.equal(r.results[0].url, '/revenue/');
+			}
+		}
+
+		const r1 = await s.search('revenue collectio');
+		assert.equal(r1.total, 1);
+		assert.equal(r1.results[0].url, '/revenue/');
+
+		// Short unrelated compound words should not falsely match shorter stems.
+		for (const bad of ['handbag', 'football', 'dogsled']) {
+			const r = await s.search(bad);
+			assert.equal(r.total, 0, 'unexpected match for ' + bad);
+		}
+	`)
+}
+
 // runPublishedSearchJS copies the published search directory to a temp dir and
 // executes assertions against the published client.js in Node (skipped if node is absent).
 func runPublishedSearchJS(t *testing.T, b *IntegrationTestBuilder, pubSearchDir, jsBody string) {
