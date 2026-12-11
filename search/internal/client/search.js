@@ -414,6 +414,7 @@ export function createSearch(opts = {}) {
 		if (totalRecs === 0) return { total: 0, results: [] };
 		const avgLen = meta.avgLen || 1;
 		const hasPos = Boolean(meta.positions);
+		const hasStemmer = Boolean(meta.analyzer) && !meta.analyzer.startsWith('none:');
 		const weights = meta.weights ?? [1];
 		const k1 = 1.2;
 		const b = 0.75;
@@ -467,6 +468,29 @@ export function createSearch(opts = {}) {
 							matchedWords.push([w[idx], p[idx], 0.5]);
 						}
 					}
+				}
+			}
+
+			// Partial-stem fallback for stemmed indexes when typing a word whose
+			// incomplete suffix hasn't stemmed yet (e.g. "collectio" -> "collect").
+			if (!matchedWords.length && hasStemmer && t.length >= 6) {
+				for (let trim = 2; trim <= 4; trim++) {
+					const subLen = t.length - trim;
+					if (subLen < Math.max(4, trim * 2 - 1)) break;
+					const sub = t.slice(0, subLen);
+					const subFiles = chunksForTerm(sub);
+					for (let fi = 0; fi < subFiles.length; fi++) {
+						const f = subFiles[fi];
+						if (!loadedMap.has(f)) loadedMap.set(f, await loadChunk(f));
+						const chunk = loadedMap.get(f);
+						if (!chunk) continue;
+						const { w, p } = chunk;
+						const idx = lowerBound(w, sub);
+						if (idx < w.length && w[idx] === sub) {
+							matchedWords.push([w[idx], p[idx], 0.5]);
+						}
+					}
+					if (matchedWords.length) break;
 				}
 			}
 
