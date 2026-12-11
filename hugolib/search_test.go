@@ -546,10 +546,10 @@ func TestSearchFieldWeights(t *testing.T) {
 		fields     string
 		wantSchema string
 	}{
-		{"sub_one_no_title", "content = 0.4\nsummary = 0.8", `"fields":["content","headings","summary"],"weights":[1,3,2]`},
-		{"above_one_no_title", "content = 4\nsummary = 8", `"fields":["content","headings","summary"],"weights":[1,3,2]`},
-		{"sub_one_with_title", "title = 1\ncontent = 0.4\nsummary = 0.8", `"fields":["title","content","headings","summary"],"weights":[2.5,1,2.5,2]`},
-		{"above_one_with_title", "title = 1\ncontent = 4\nsummary = 8", `"fields":["title","content","headings","summary"],"weights":[0.25,1,1,2]`},
+		{"sub_one_no_title", "content = 0.4\nsummary = 0.8", `"fields":["content","summary"],"weights":[1,2]`},
+		{"above_one_no_title", "content = 4\nsummary = 8", `"fields":["content","summary"],"weights":[1,2]`},
+		{"sub_one_with_title", "title = 1\ncontent = 0.4\nsummary = 0.8", `"fields":["title","content","summary"],"weights":[2.5,1,2]`},
+		{"above_one_with_title", "title = 1\ncontent = 4\nsummary = 8", `"fields":["title","content","summary"],"weights":[0.25,1,2]`},
 	}
 
 	for _, tc := range cases {
@@ -637,7 +637,7 @@ Lorem zephyr dolor.
 `
 		b := Test(t, files)
 
-		b.AssertFileContent("public/_search/meta.json", `"fields":["content","description","headings","summary"],"weights":[1,0.4,3,0.8]`)
+		b.AssertFileContent("public/_search/meta.json", `"fields":["content","description","summary"],"weights":[1,0.4,0.8]`)
 
 		runPublishedSearchJS(t, b, "public/_search", `
 			const r = await s.search('zephyr');
@@ -645,6 +645,52 @@ Lorem zephyr dolor.
 			assert.deepEqual(r.results.map((x) => x.url), ['/c/', '/b/', '/a/']);
 			assert.ok(r.results[0].score > r.results[1].score);
 			assert.ok(r.results[1].score > r.results[2].score);
+		`)
+	})
+
+	t.Run("headings_disabled_folds_into_content", func(t *testing.T) {
+		t.Parallel()
+
+		files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+[search.fields]
+headings = 0
+content = 1
+summary = 2
+-- content/a.md --
+---
+title: "A"
+summary: "Lorem ipsum dolor."
+---
+## Zephyr
+
+Lorem ipsum.
+-- content/b.md --
+---
+title: "B"
+summary: "Lorem zephyr dolor."
+---
+Lorem ipsum dolor.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+`
+		b := Test(t, files)
+
+		b.AssertFileContent("public/_search/meta.json", `"fields":["content","summary"],"weights":[1,2]`)
+
+		runPublishedSearchJS(t, b, "public/_search", `
+			const r = await s.search('zephyr');
+			assert.equal(r.total, 2);
+			assert.equal(r.results[0].url, '/b/');
+			assert.equal(r.results[1].url, '/a/');
+			assert.ok(r.results[0].score > r.results[1].score);
 		`)
 	})
 
