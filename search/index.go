@@ -214,7 +214,8 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 		}
 	}
 
-	pageSnippet := makeSnippet(in.Description, maxSnippetRunes)
+	descSnippet := makeSnippet(in.Description, maxSnippetRunes)
+	pageSnippet := descSnippet
 	if pageSnippet == "" {
 		pageSnippet = makeSnippet(in.Summary, maxSnippetRunes)
 	}
@@ -282,8 +283,8 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 	// Page-level intro record (receives page metadata + pre-heading intro body).
 	// Avoid indexing auto-generated Summary into the intro record when full content
 	// is split into fragments, since Summary spans across sub-sections.
-	introSnip := ""
-	if intro != nil {
+	introSnip := descSnippet
+	if introSnip == "" && intro != nil {
 		introSnip = makeSnippet(intro.Body, maxSnippetRunes)
 	}
 	if introSnip == "" {

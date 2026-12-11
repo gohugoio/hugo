@@ -876,6 +876,69 @@ Also mentions hand, foot, and dog.
 	`)
 }
 
+func TestSearchFragmentSnippets(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+fragments = true
+-- content/with-desc.md --
+---
+title: "With Desc"
+description: "Explicit page description."
+---
+Intro paragraph with alpha.
+
+## Options
+
+Fragment body with beta.
+-- content/no-desc.md --
+---
+title: "No Desc"
+---
+Intro paragraph with gamma.
+
+## Details
+
+Fragment body with delta.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+`
+	b := Test(t, files)
+
+	runPublishedSearchJS(t, b, "public/_search", `
+		// Page match prefers explicit description over intro body.
+		const rPage = await s.search('alpha');
+		assert.equal(rPage.total, 1);
+		assert.equal(rPage.results[0].url, '/with-desc/');
+		assert.equal(rPage.results[0].snippet, 'Explicit page description.');
+
+		// Fragment match prefers the heading's own body over description.
+		const rFrag = await s.search('beta');
+		assert.equal(rFrag.total, 1);
+		assert.equal(rFrag.results[0].url, '/with-desc/#options');
+		assert.equal(rFrag.results[0].snippet, 'Fragment body with beta.');
+
+		// Without description, page match uses intro body and fragment uses heading body.
+		const rNoDescPage = await s.search('gamma');
+		assert.equal(rNoDescPage.total, 1);
+		assert.equal(rNoDescPage.results[0].url, '/no-desc/');
+		assert.equal(rNoDescPage.results[0].snippet, 'Intro paragraph with gamma.');
+
+		const rNoDescFrag = await s.search('delta');
+		assert.equal(rNoDescFrag.total, 1);
+		assert.equal(rNoDescFrag.results[0].url, '/no-desc/#details');
+		assert.equal(rNoDescFrag.results[0].snippet, 'Fragment body with delta.');
+	`)
+}
+
 // runPublishedSearchJS copies the published search directory to a temp dir and
 // executes assertions against the published client.js in Node (skipped if node is absent).
 func runPublishedSearchJS(t *testing.T, b *IntegrationTestBuilder, pubSearchDir, jsBody string) {
