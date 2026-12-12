@@ -394,30 +394,30 @@ func TestLegacyEmbeddedRenderHookEnablement(t *testing.T) {
 		"#KEY_VALUE_LINK", "",
 	)
 	f := replacer.Replace(files)
-	b, _ := hugolib.TestE(t, f)
-	b.AssertLogContains("ERROR deprecated")
+	b, err := hugolib.TestE(t, f, hugolib.TestOptInfo())
+	b.AssertDeprecated(err, "v0.148.0")
 
 	replacer = strings.NewReplacer(
 		"#KEY_VALUE_IMAGE", "enableDefault = true",
 		"#KEY_VALUE_LINK", "",
 	)
 	f = replacer.Replace(files)
-	b, _ = hugolib.TestE(t, f)
-	b.AssertLogContains("ERROR deprecated")
+	b, err = hugolib.TestE(t, f, hugolib.TestOptInfo())
+	b.AssertDeprecated(err, "v0.148.0")
 
 	replacer = strings.NewReplacer(
 		"#KEY_VALUE_IMAGE", "",
 		"#KEY_VALUE_LINK", "enableDefault = false",
 	)
 	f = replacer.Replace(files)
-	b, _ = hugolib.TestE(t, f)
-	b.AssertLogContains("ERROR deprecated")
+	b, err = hugolib.TestE(t, f, hugolib.TestOptInfo())
+	b.AssertDeprecated(err, "v0.148.0")
 
 	replacer = strings.NewReplacer(
 		"#KEY_VALUE_IMAGE", "",
 		"#KEY_VALUE_LINK", "enableDefault = true",
 	)
 	f = replacer.Replace(files)
-	b, _ = hugolib.TestE(t, f)
-	b.AssertLogContains("ERROR deprecated")
+	b, err = hugolib.TestE(t, f, hugolib.TestOptInfo())
+	b.AssertDeprecated(err, "v0.148.0")
 }

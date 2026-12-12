@@ -1618,9 +1618,8 @@ defaultContentLanguageInSubdir = true
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			files := "-- hugo.toml --\n" + defaultConfig + tt.config + tt.layout
-			b, err := TestE(t, files)
-			b.Assert(err, qt.IsNotNil)
-			b.AssertLogMatches("ERROR deprecated")
+			b, err := TestE(t, files, TestOptInfo())
+			b.AssertDeprecated(err, "v0.158.0")
 		})
 	}
 }
