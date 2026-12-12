@@ -19,7 +19,7 @@ import "github.com/gohugoio/hugo/common/version"
 // This should be the only one.
 var CurrentVersion = version.Version{
 	Major:      0,
-	Minor:      172,
-	PatchLevel: 2,
-	Suffix:     "",
+	Minor:      173,
+	PatchLevel: 0,
+	Suffix:     "-DEV",
 }
