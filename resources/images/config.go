@@ -538,7 +538,10 @@ type ImagingConfig struct {
 	// If set, only the first frame of animated images is decoded and processed.
 	FirstFrameOnly bool
 
-	Exif ExifConfig
+	// Deprecated in v0.173.0: use Meta instead.
+	// Still used to configure the deprecated Image.Exif method.
+	Exif ExifConfig `json:"-"`
+
 	Meta MetaConfig
 	Jpeg JpegConfig
 	Webp WebpConfig

@@ -116,6 +116,8 @@ func TestImagingGlobalsDeprecated(t *testing.T) {
 quality = 70
 hint = "picture"
 compression = "lossless"
+[imaging.exif]
+disableDate = true
 -- layouts/home.html --
 Home.
 `
@@ -128,6 +130,7 @@ Home.
 		"project config key imaging.quality was deprecated in Hugo v0.163.0",
 		"project config key imaging.hint was deprecated in Hugo v0.163.0",
 		"project config key imaging.compression was deprecated in Hugo v0.163.0",
+		"project config key imaging.exif was deprecated in Hugo v0.173.0",
 	)
 }
 

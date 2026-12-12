@@ -1451,11 +1451,6 @@ config:
       hint: photo
       quality: 60
     bgColor: ffffff
-    exif:
-      disableDate: false
-      disableLatLong: false
-      excludeFields: GPS|Exif|Exposure[M|P|B]|Contrast|Resolution|Sharp|JPEG|Metering|Sensing|Saturation|ColorSpace|Flash|WhiteBalance
-      includeFields: ''
     firstFrameOnly: false
     jpeg:
       quality: 75
@@ -2246,6 +2241,7 @@ config:
     fields:
       content: 1
       description: 2
+      headings: 3
       keywords: 3
       summary: 2
       title: 5
