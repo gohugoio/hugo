@@ -933,3 +933,109 @@ Fragment body with delta.
 		assert.equal(rNoDescFrag.results[0].snippet, 'Fragment body with delta.');
 	`)
 }
+
+// See issue 15749.
+func TestSearchFragmentAncestorInheritance(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[markup.goldmark.renderer]
+unsafe = true
+[search]
+enable = true
+fragments = true
+[[search.includes]]
+kind = "page"
+-- content/posts/emacs-proxy.md --
+---
+title: "Emacs Proxy"
+---
+Overview of network configuration.
+
+## Socks Proxy
+
+Configure socks tunnel settings.
+
+## System Proxy
+
+Read operating system environment variables.
+
+## URL Proxy Services
+
+Configure per-scheme routing rules.
+-- content/methods/renderstring.md --
+---
+title: "RenderString"
+---
+Renders markup to HTML.
+
+## Options
+
+Configure rendering.
+
+### Rendering
+
+Engine settings.
+
+#### Modes
+
+Available output modes.
+
+<dl>
+  <dt id="display">display</dt>
+  <dd>Valid values are block and inline.</dd>
+</dl>
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+`
+	b := hugolib.Test(t, files)
+
+	b.RunPublishedSearchJS("public/_search", `
+		// Page-title-only query matches only the page record, not its unrelated sections.
+		const rEmacs = await s.search('emacs');
+		assert.equal(rEmacs.total, 1);
+		assert.equal(rEmacs.results[0].url, '/posts/emacs-proxy/');
+
+		const rEmacsGrouped = await s.search('emacs', { groupByPage: true });
+		assert.equal(rEmacsGrouped.total, 1);
+		assert.equal(rEmacsGrouped.results[0].hits.length, 1);
+		assert.equal(rEmacsGrouped.results[0].hits[0].url, '/posts/emacs-proxy/');
+
+		// Multi-term query combining page title + fragment still matches the fragment directly.
+		const rEmacsSocks = await s.search('emacs socks');
+		assert.equal(rEmacsSocks.total, 1);
+		assert.equal(rEmacsSocks.results[0].url, '/posts/emacs-proxy/#socks-proxy');
+
+		// Sibling sections do not inherit terms from each other.
+		const rSiblings = await s.search('socks system');
+		assert.equal(rSiblings.total, 0);
+
+		// Quoted phrase does not falsely span across page title and fragment heading.
+		const rPhrase = await s.search('"emacs socks"');
+		assert.equal(rPhrase.total, 0);
+
+		// Enclosing heading query does not leak into child fragments.
+		const rOptions = await s.search('options');
+		assert.equal(rOptions.total, 1);
+		assert.equal(rOptions.results[0].url, '/methods/renderstring/#options');
+
+		// Deep multi-level ancestor inheritance (depth 4 -> depth 3 -> depth 1 -> depth 0).
+		const rDeep1 = await s.search('renderstring display');
+		assert.equal(rDeep1.total, 1);
+		assert.equal(rDeep1.results[0].url, '/methods/renderstring/#display');
+
+		const rDeep2 = await s.search('renderstring options display');
+		assert.equal(rDeep2.total, 1);
+		assert.equal(rDeep2.results[0].url, '/methods/renderstring/#display');
+
+		const rDeep3 = await s.search('renderstring modes display');
+		assert.equal(rDeep3.total, 1);
+		assert.equal(rDeep3.results[0].url, '/methods/renderstring/#display');
+	`)
+}
