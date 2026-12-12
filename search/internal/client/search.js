@@ -549,44 +549,32 @@ export function createSearch(opts = {}) {
 
 		// Intersect matching records (start from smallest set).
 		termMatches.sort((a, b) => a.size - b.size);
-		const smallest = termMatches[0];
 		const scored = [];
 		const levelWeights = [1.35, 1.1, 1.0, 0.9];
 		const lvls = meta.lvls;
 		const tlens = meta.tlen;
 
-		for (const [recId, baseScore] of smallest) {
+		const scoreRecord = (recId, baseScore) => {
 			let score = baseScore;
-			let ok = true;
-			for (let i = 1; i < termMatches.length; i++) {
-				const s = termMatches[i].get(recId);
-				if (s === undefined) {
-					ok = false;
-					break;
-				}
-				score += s;
-			}
-			if (!ok) continue;
-
 			if (hasPos) {
 				// Enforce quoted exact phrases.
 				for (let pi = 0; pi < phrases.length; pi++) {
 					const pTokens = phrases[pi];
 					const pArrays = pTokens.map((pt) => termPositions.get(pt)?.get(recId) ?? []);
-					if (!hasAdjacentPositions(pArrays)) {
-						ok = false;
-						break;
-					}
+					if (!hasAdjacentPositions(pArrays)) return;
 					score *= 1.25;
 				}
-				if (!ok) continue;
 
 				// Gentle proximity boost for multi-term queries.
 				if (uniqueTerms.length > 1) {
-					const arrays = uniqueTerms.map((t) => termPositions.get(t)?.get(recId) ?? []);
-					const span = minProximitySpan(arrays);
-					if (span <= 5) {
-						score *= 1.0 + 0.25 / Math.max(1, span);
+					const arrays = uniqueTerms
+						.map((t) => termPositions.get(t)?.get(recId) ?? [])
+						.filter((a) => a.length);
+					if (arrays.length > 1) {
+						const span = minProximitySpan(arrays);
+						if (span <= 5) {
+							score *= 1.0 + 0.25 / Math.max(1, span);
+						}
 					}
 				}
 			}
@@ -612,6 +600,87 @@ export function createSearch(opts = {}) {
 			}
 
 			scored.push([recId, score]);
+		};
+
+		if (termMatches.length === 1 || !lvls || !meta.pageOffsets) {
+			const smallest = termMatches[0];
+			for (const [recId, baseScore] of smallest) {
+				let score = baseScore;
+				let ok = true;
+				for (let i = 1; i < termMatches.length; i++) {
+					const s = termMatches[i].get(recId);
+					if (s === undefined) {
+						ok = false;
+						break;
+					}
+					score += s;
+				}
+				if (ok) scoreRecord(recId, score);
+			}
+		} else {
+			// Multi-term fragment search: require every matched fragment to directly match
+			// at least one term, allowing remaining terms to inherit from ancestor records
+			// on the same page (e.g. "RenderString display" matches #display).
+			let candidatePages = new Set();
+			for (const recId of termMatches[0].keys()) candidatePages.add(pageIdOf(recId));
+			for (let i = 1; i < termMatches.length && candidatePages.size; i++) {
+				const nextPages = new Set();
+				for (const recId of termMatches[i].keys()) {
+					const pid = pageIdOf(recId);
+					if (candidatePages.has(pid)) nextPages.add(pid);
+				}
+				candidatePages = nextPages;
+			}
+
+			if (candidatePages.size) {
+				const candidateRecs = new Set();
+				for (let i = 0; i < termMatches.length; i++) {
+					for (const recId of termMatches[i].keys()) {
+						if (candidatePages.has(pageIdOf(recId))) candidateRecs.add(recId);
+					}
+				}
+
+				for (const recId of candidateRecs) {
+					let score = 0;
+					let ok = true;
+					let ancestors = null;
+
+					for (let i = 0; i < termMatches.length; i++) {
+						const direct = termMatches[i].get(recId);
+						if (direct !== undefined) {
+							score += direct;
+							continue;
+						}
+						if (ancestors === null) {
+							ancestors = [];
+							let need = lvls[recId];
+							if (need > 0) {
+								const pageStart = meta.pageOffsets[pageIdOf(recId)];
+								for (let r = recId - 1; r >= pageStart && need > 0; r--) {
+									if (lvls[r] < need) {
+										ancestors.push(r);
+										need = lvls[r];
+									}
+								}
+							}
+						}
+						let inherited;
+						for (let a = 0; a < ancestors.length; a++) {
+							const s = termMatches[i].get(ancestors[a]);
+							if (s !== undefined) {
+								inherited = s;
+								break;
+							}
+						}
+						if (inherited === undefined) {
+							ok = false;
+							break;
+						}
+						score += inherited * 0.85;
+					}
+					if (ok) scoreRecord(recId, score);
+				}
+			}
 		}
 
 		scored.sort((a, b) => b[1] - a[1] || a[0] - b[0]);

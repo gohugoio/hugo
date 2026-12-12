@@ -196,9 +196,6 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 	newBaseRecord := func(anchor, title, snippet string, localCrumbs []string, estTerms int) indexedRecord {
 		clear(termIdx)
 		lvl := len(localCrumbs)
-		if lvl > 3 {
-			lvl = 3
-		}
 		if estTerms < 16 {
 			estTerms = 16
 		} else if estTerms > 256 {
@@ -321,9 +318,8 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 		ip.Records = append(ip.Records, introRec)
 	}
 
-	// Sub-page anchored records.
-	// Index the page title and enclosing section crumbs into headings so queries
-	// combining page + sub-section (e.g. "RenderString display") match the fragment directly.
+	// Sub-page anchored records index only their own heading and body;
+	// multi-term queries inherit matching ancestor context at query time.
 	for _, sec := range subSections {
 		snip := makeSnippet(sec.Body, maxSnippetRunes)
 		if snip == "" {
@@ -335,14 +331,6 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 			rec.titleLen = addFieldTokens(&rec, "title", sec.Title, &rpos)
 		} else {
 			addFieldTokens(&rec, headingField, sec.Title, &rpos)
-		}
-		if in.Title != "" && in.Title != sec.Title {
-			addFieldTokens(&rec, "headings", in.Title, &rpos)
-		}
-		if len(sec.LocalCrumbs) > 1 {
-			for _, c := range sec.LocalCrumbs[:len(sec.LocalCrumbs)-1] {
-				addFieldTokens(&rec, "headings", c, &rpos)
-			}
 		}
 		addFieldTokens(&rec, headingField, sec.Headings, &rpos)
 		addFieldTokens(&rec, "content", sec.Body, &rpos)
