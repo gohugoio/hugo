@@ -758,7 +758,7 @@ func expandShortcodeTokens(
 
 		if escapeInTag && inHTMLTag(source, j) {
 			v := html.UnescapeString(string(newVal))
-			if goldmarkhtml.IsDangerousURL([]byte(strings.TrimSpace(v))) {
+			if isDangerousURL(v) {
 				v = "#ZgotmplZ"
 			}
 			newVal = []byte(html.EscapeString(v))
@@ -798,4 +798,16 @@ func renderShortcodeWithPage(ctx context.Context, h *tplimpl.TemplateStore, tmpl
 		return "", fmt.Errorf("failed to process shortcode: %w", err)
 	}
 	return buffer.String(), nil
+}
+
+// isDangerousURL reports whether s is a dangerous URL after removing
+// ASCII control characters and spaces, which browsers strip or ignore.
+func isDangerousURL(s string) bool {
+	s = strings.Map(func(r rune) rune {
+		if r <= ' ' {
+			return -1
+		}
+		return r
+	}, s)
+	return goldmarkhtml.IsDangerousURL([]byte(s))
 }

@@ -43,7 +43,16 @@ unsafe = UNSAFE
 ---
 title: p1
 foo: "javascript:alert(1)"
+tab: "java\tscript:alert(1)"
+lf: "java\nscript:alert(1)"
+c0: "\u0001javascript:alert(1)"
 ---
+[tab]({{< param tab >}})
+
+[lf]({{< param lf >}})
+
+[c0]({{< param c0 >}})
+
 [d]({{< param foo >}})
 
 ![e]({{< param foo >}})
@@ -69,6 +78,9 @@ title: p2
 		`<b class="text">x</b>`,
 		`<a href="#ZgotmplZ">d</a>`,
 		`<img src="#ZgotmplZ" alt="e">`,
+		`<a href="#ZgotmplZ">tab</a>`,
+		`<a href="#ZgotmplZ">lf</a>`,
+		`<a href="#ZgotmplZ">c0</a>`,
 	)
 
 	b = Test(t, strings.ReplaceAll(files, "UNSAFE", "true"))
