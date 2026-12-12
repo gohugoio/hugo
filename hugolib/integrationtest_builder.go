@@ -27,6 +27,7 @@ import (
 	"github.com/gohugoio/hugo/common/hexec"
 	"github.com/gohugoio/hugo/common/himage"
 	"github.com/gohugoio/hugo/common/hmaps"
+	"github.com/gohugoio/hugo/common/hugo"
 	"github.com/gohugoio/hugo/common/loggers"
 	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/config"
@@ -415,6 +416,23 @@ func (s *IntegrationTestBuilder) AssertLogMatches(expression string) {
 	}
 
 	s.Assert(re.MatchString(s.lastBuildLog), checker, qt.Commentf(s.lastBuildLog))
+}
+
+// AssertDeprecated asserts that a deprecation introduced in version was handled
+// as expected for the current Hugo version: a build error once removed,
+// else no error and a log entry if the log level is enabled.
+// Use this instead of hardcoding the level; see hugo.DeprecationLogLevel.
+func (s *IntegrationTestBuilder) AssertDeprecated(err error, version string) {
+	s.Helper()
+	level := hugo.DeprecationLogLevel(version)
+	if level == logg.LevelError {
+		s.Assert(err, qt.IsNotNil)
+	} else {
+		s.Assert(err, qt.IsNil)
+	}
+	if level >= s.Cfg.LogLevel {
+		s.AssertLogMatches(`(?i)` + level.String() + `\s+deprecated`)
+	}
 }
 
 func (s *IntegrationTestBuilder) AssertFileCount(dirname string, expected int) {
