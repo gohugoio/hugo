@@ -89,6 +89,12 @@ func (h *HugoSites) Build(config BuildCfg, events ...fsnotify.Event) (err error)
 		panic("must have deps")
 	}
 
+	if config.PartialReRender && !h.isRebuild() {
+		// Nothing to re-render yet, e.g. a request in server mode hitting a
+		// fresh HugoSites after a config change. See issue 15756.
+		config.PartialReRender = false
+	}
+
 	if !config.NoBuildLock {
 		unlock, err := h.BaseFs.LockBuild()
 		if err != nil {
