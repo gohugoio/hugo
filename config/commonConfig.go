@@ -389,10 +389,7 @@ func (s *Server) MatchRedirect(pattern string, header http.Header) Redirect {
 				}
 
 				if found {
-					// Replace $1, $2 etc. in To.
-					for i, g := range m[1:] {
-						redir.To = strings.ReplaceAll(redir.To, fmt.Sprintf("$%d", i+1), g)
-					}
+					redir.To = replaceGroupRefs(redir.To, m[1:])
 				}
 			}
 		}
@@ -473,12 +470,7 @@ func (c *CacheBuster) CompileConfig(logger loggers.Logger) error {
 		if !match {
 			return nil
 		}
-		groups := m[1:]
-		currentTarget := target
-		// Replace $1, $2 etc. in target.
-		for i, g := range groups {
-			currentTarget = strings.ReplaceAll(target, fmt.Sprintf("$%d", i+1), g)
-		}
+		currentTarget := replaceGroupRefs(target, m[1:])
 		targetRe, err := regexp.Compile(currentTarget)
 		if err != nil {
 			compileErr = fmt.Errorf("failed to compile cache buster target %q: %w", currentTarget, err)
@@ -496,6 +488,15 @@ func (c *CacheBuster) CompileConfig(logger loggers.Logger) error {
 		}
 	}
 	return compileErr
+}
+
+// replaceGroupRefs replaces $1, $2 etc. in s with the corresponding groups.
+// Iterate in reverse so e.g. $10 isn't treated as $1 followed by 0.
+func replaceGroupRefs(s string, groups []string) string {
+	for i := len(groups) - 1; i >= 0; i-- {
+		s = strings.ReplaceAll(s, fmt.Sprintf("$%d", i+1), groups[i])
+	}
+	return s
 }
 
 func (r Redirect) IsZero() bool {
