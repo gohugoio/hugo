@@ -2589,3 +2589,28 @@ title: "One"
 	b.AssertFileContent("public/posts/tea-pots/one/index.html", "One Edited|")
 	b.AssertFileContent("public/posts/tea-pots/index.html", "Tea pots|")
 }
+
+// A partial re-render on a fresh HugoSites (e.g. after a config change in server mode)
+// must not break the following full build.
+// See issue 15756.
+func TestPartialReRenderBeforeFirstFullBuild(t *testing.T) {
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com"
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "robotsTXT", "404"]
+[params]
+round = 1
+-- content/p1.md --
+---
+title: P1
+---
+-- layouts/all.html --
+{{ .Title }}|{{ site.Params.round }}|
+`
+	b := NewIntegrationTestBuilder(IntegrationTestConfig{T: t, TxtarString: files, Running: true})
+	b.Assert(b.initBuilder(), qt.IsNil)
+	b.Assert(b.H.Build(BuildCfg{PartialReRender: true}), qt.IsNil)
+	b.AssertFileContent("public/p1/index.html", "P1|1|")
+	b.Assert(b.H.Build(BuildCfg{}), qt.IsNil)
+	b.AssertFileContent("public/p1/index.html", "P1|1|")
+}
