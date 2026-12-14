@@ -16,7 +16,10 @@ package hugolib
 import (
 	"context"
 	"fmt"
+	"iter"
+	"maps"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -396,6 +399,38 @@ func (a *allPagesAssembler) doCreatePages(prefix string, depth int) error {
 	}
 
 	var unpackPageMetaSources func(n contentNode) contentNode
+
+	// The nodes may be nested, e.g. a contentNodes with a contentNodesMap, see issue 15764.
+	unpackPageMetaSourcesSeq := func(nodes iter.Seq[contentNode]) contentNodeSeq {
+		return func(yield func(contentNode) bool) {
+			seen := map[*pageMetaSource]struct{}{}
+			var walk func(n contentNode) bool
+			walk = func(n contentNode) bool {
+				switch v := n.(type) {
+				case *pageMetaSource:
+					if _, found := seen[v]; found {
+						return true
+					}
+					seen[v] = struct{}{}
+					return yield(v)
+				case contentNodeSeq:
+					for vv := range v {
+						if !walk(vv) {
+							return false
+						}
+					}
+				default:
+					panic(fmt.Sprintf("unexpected type %T", n))
+				}
+				return true
+			}
+			for n := range nodes {
+				if !walk(unpackPageMetaSources(n)) {
+					return
+				}
+			}
+		}
+	}
 	unpackPageMetaSources = func(n contentNode) contentNode {
 		switch nn := n.(type) {
 		case *pageState:
@@ -404,38 +439,12 @@ func (a *allPagesAssembler) doCreatePages(prefix string, depth int) error {
 			if len(nn) == 0 {
 				return nil
 			}
-			var iter contentNodeSeq = func(yield func(contentNode) bool) {
-				seen := map[*pageMetaSource]struct{}{}
-				for _, v := range nn {
-					vv := unpackPageMetaSources(v)
-					pms := vv.(*pageMetaSource)
-					if _, found := seen[pms]; !found {
-						if !yield(pms) {
-							return
-						}
-						seen[pms] = struct{}{}
-					}
-				}
-			}
-			return iter
+			return unpackPageMetaSourcesSeq(maps.Values(nn))
 		case contentNodes:
 			if len(nn) == 0 {
 				return nil
 			}
-			var iter contentNodeSeq = func(yield func(contentNode) bool) {
-				seen := map[*pageMetaSource]struct{}{}
-				for _, v := range nn {
-					vv := unpackPageMetaSources(v)
-					pms := vv.(*pageMetaSource)
-					if _, found := seen[pms]; !found {
-						if !yield(pms) {
-							return
-						}
-						seen[pms] = struct{}{}
-					}
-				}
-			}
-			return iter
+			return unpackPageMetaSourcesSeq(slices.Values(nn))
 		case *pageMetaSource:
 			return nn
 		default:
