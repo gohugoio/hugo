@@ -2614,3 +2614,53 @@ title: P1
 	b.Assert(b.H.Build(BuildCfg{}), qt.IsNil)
 	b.AssertFileContent("public/p1/index.html", "P1|1|")
 }
+
+// See issue 15764.
+func TestRebuildEditCascadeWithPartialTermPage(t *testing.T) {
+	t.Parallel()
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com"
+disableKinds = ["rss", "sitemap", "robotsTXT", "404"]
+defaultContentLanguage = "en"
+defaultContentLanguageInSubdir = true
+[languages.en]
+weight = 1
+[languages.de]
+weight = 2
+[languages.nn]
+weight = 3
+-- content/_index.en.md --
+---
+title: "Home"
+cascade:
+  params:
+    myparam: "v1"
+---
+-- content/p1.en.md --
+---
+title: "P1"
+tags: ["a"]
+---
+-- content/p1.nn.md --
+---
+title: "P1"
+tags: ["b"]
+---
+-- content/tags/a/_index.en.md --
+---
+title: "Tag A"
+---
+-- content/tags/a/_index.de.md --
+---
+title: "Tag A"
+---
+-- layouts/all.html --
+{{ .Title }}|{{ .Params.myparam }}|
+`
+	b := TestRunning(t, files)
+	b.AssertFileContent("public/en/tags/a/index.html", "Tag A|v1|")
+	b.EditFileReplaceAll("content/_index.en.md", "v1", "v2").EditFileReplaceAll("content/p1.nn.md", `"b"`, `"a"`).Build()
+	b.AssertFileContent("public/en/tags/a/index.html", "Tag A|v2|")
+	b.AssertFileExists("public/nn/tags/a/index.html", true)
+}
