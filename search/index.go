@@ -14,7 +14,6 @@
 package search
 
 import (
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -351,7 +350,7 @@ type Store struct {
 	analyzer    *Analyzer
 	schema      FieldSchema
 	pages       map[string]*IndexedPage
-	lastWritten map[string]string // filename -> hex hash
+	lastWritten map[string]uint64 // filename -> hash
 }
 
 // NewStore creates a Store for a single site/dimension.
@@ -362,7 +361,7 @@ func NewStore(cfg Config, lang string) *Store {
 		analyzer:    NewAnalyzer(lang),
 		schema:      buildFieldSchema(cfg),
 		pages:       make(map[string]*IndexedPage),
-		lastWritten: make(map[string]string),
+		lastWritten: make(map[string]uint64),
 	}
 }
 
@@ -456,9 +455,9 @@ func (s *Store) DiffFiles(out IndexOutput) (toWrite []IndexFile, toRemove []stri
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	next := make(map[string]string, len(out.Files))
+	next := make(map[string]uint64, len(out.Files))
 	for _, f := range out.Files {
-		h := shortHash(f.Data)
+		h := xxhash.Sum64(f.Data)
 		next[f.Name] = h
 		if prev, ok := s.lastWritten[f.Name]; !ok || prev != h {
 			toWrite = append(toWrite, f)
@@ -763,16 +762,7 @@ func buildIndexOutput(cfg Config, lang string, analyzer *Analyzer, schema FieldS
 
 func fileName(prefix string, idx int, data []byte, hashFiles bool) string {
 	if hashFiles {
-		return fmt.Sprintf("%s_%s.json", prefix, shortHash(data))
+		return fmt.Sprintf("%s_%016x.json", prefix, xxhash.Sum64(data))
 	}
 	return fmt.Sprintf("%s_%d.json", prefix, idx)
-}
-
-func shortHash(b []byte) string {
-	var sum [8]byte
-	h := xxhash.Sum64(b)
-	for i := range 8 {
-		sum[7-i] = byte(h >> (i * 8))
-	}
-	return hex.EncodeToString(sum[:5]) // 10 hex chars
 }
