@@ -85,6 +85,7 @@ var termIdxPool = sync.Pool{
 type IndexFile struct {
 	Name string
 	Data []byte
+	hash uint64
 }
 
 // IndexOutput is the full set of generated index files for a site/dimension.
@@ -457,9 +458,8 @@ func (s *Store) DiffFiles(out IndexOutput) (toWrite []IndexFile, toRemove []stri
 
 	next := make(map[string]uint64, len(out.Files))
 	for _, f := range out.Files {
-		h := xxhash.Sum64(f.Data)
-		next[f.Name] = h
-		if prev, ok := s.lastWritten[f.Name]; !ok || prev != h {
+		next[f.Name] = f.hash
+		if prev, ok := s.lastWritten[f.Name]; !ok || prev != f.hash {
 			toWrite = append(toWrite, f)
 		}
 	}
@@ -688,9 +688,9 @@ func buildIndexOutput(cfg Config, lang string, analyzer *Analyzer, schema FieldS
 			if err != nil {
 				return IndexOutput{}, err
 			}
-			name := fileName("r", bIdx, data, hashFiles)
-			meta.RecordBuckets = append(meta.RecordBuckets, name)
-			files = append(files, IndexFile{Name: name, Data: data})
+			f := newIndexFile("r", bIdx, data, hashFiles)
+			meta.RecordBuckets = append(meta.RecordBuckets, f.Name)
+			files = append(files, f)
 		}
 	}
 
@@ -703,9 +703,9 @@ func buildIndexOutput(cfg Config, lang string, analyzer *Analyzer, schema FieldS
 		if len(fdata) <= inlineFacetsMaxBytes {
 			meta.Facets = encodedFacets
 		} else {
-			name := fileName("f", 0, fdata, hashFiles)
-			meta.FacetsFile = name
-			files = append(files, IndexFile{Name: name, Data: fdata})
+			f := newIndexFile("f", 0, fdata, hashFiles)
+			meta.FacetsFile = f.Name
+			files = append(files, f)
 		}
 	}
 
@@ -727,9 +727,9 @@ func buildIndexOutput(cfg Config, lang string, analyzer *Analyzer, schema FieldS
 			if err != nil {
 				return err
 			}
-			name := fileName("c", chunkIdx, data, hashFiles)
-			meta.Chunks = append(meta.Chunks, [3]string{vocab[chunkStart], vocab[end-1], name})
-			files = append(files, IndexFile{Name: name, Data: data})
+			f := newIndexFile("c", chunkIdx, data, hashFiles)
+			meta.Chunks = append(meta.Chunks, [3]string{vocab[chunkStart], vocab[end-1], f.Name})
+			files = append(files, f)
 			chunkIdx++
 			return nil
 		}
@@ -755,14 +755,18 @@ func buildIndexOutput(cfg Config, lang string, analyzer *Analyzer, schema FieldS
 	if err != nil {
 		return IndexOutput{}, err
 	}
-	files = append(files, IndexFile{Name: "meta.json", Data: metaData})
+	files = append(files, IndexFile{Name: "meta.json", Data: metaData, hash: xxhash.Sum64(metaData)})
 
 	return IndexOutput{Files: files}, nil
 }
 
-func fileName(prefix string, idx int, data []byte, hashFiles bool) string {
+func newIndexFile(prefix string, idx int, data []byte, hashFiles bool) IndexFile {
+	h := xxhash.Sum64(data)
+	var name string
 	if hashFiles {
-		return fmt.Sprintf("%s_%016x.json", prefix, xxhash.Sum64(data))
+		name = fmt.Sprintf("%s_%016x.json", prefix, h)
+	} else {
+		name = fmt.Sprintf("%s_%d.json", prefix, idx)
 	}
-	return fmt.Sprintf("%s_%d.json", prefix, idx)
+	return IndexFile{Name: name, Data: data, hash: h}
 }
