@@ -104,7 +104,7 @@ func (i HugoInfo) Store() *hstore.Scratch {
 	return i.store
 }
 
-// IsMultihost reports whether each configured language has a unique baseURL.
+// IsMultihost reports whether two or more languages are enabled and at least one of them defines a baseURL.
 func (i HugoInfo) IsMultihost() bool {
 	return i.opts.Conf.IsMultihost()
 }
