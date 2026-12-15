@@ -941,8 +941,8 @@ Ein "Zitat" auf Deutsch.
 `
 	b := Test(t, files)
 
-	b.AssertFileContent("public/index.html", "p1: p1base", "<p>A &ldquo;quote&rdquo; in English.</p>")
-	b.AssertFileContent("public/de/index.html", "p1: p1de", "<p>Ein &laquo;Zitat&raquo; auf Deutsch.</p>")
+	b.AssertFileContent("public/index.html", "p1: p1base", "<p>A “quote” in English.</p>")
+	b.AssertFileContent("public/de/index.html", "p1: p1de", "<p>Ein «Zitat» auf Deutsch.</p>")
 }
 
 func TestConfigLegacyValues(t *testing.T) {

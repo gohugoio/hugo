@@ -14,15 +14,14 @@
 package attributes
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/gohugoio/hugo/common/hugio"
 	"github.com/spf13/cast"
-	"github.com/yuin/goldmark/ast"
-	"github.com/yuin/goldmark/util"
+	"github.com/yuin/goldmark/v2/ast"
+	"github.com/yuin/goldmark/v2/util"
 )
 
 // Markdown attributes used as options by the Chroma highlighter.
@@ -54,35 +53,42 @@ const (
 	AttributesOwnerCodeBlockCustom
 )
 
-func New(astAttributes []ast.Attribute, ownerType AttributesOwnerType) *AttributesHolder {
+// New creates an AttributesHolder from Goldmark AST attributes, which are all strings.
+func New(source []byte, astAttributes []ast.Attribute, ownerType AttributesOwnerType) *AttributesHolder {
+	attrs := make([]Attribute, len(astAttributes))
+	for i, a := range astAttributes {
+		attrs[i] = Attribute{Name: a.Name, Value: a.Value.Value(source)}
+	}
+	return NewFromParsed(attrs, ownerType)
+}
+
+// NewFromParsed creates an AttributesHolder from attributes created by Parse.
+func NewFromParsed(parsed []Attribute, ownerType AttributesOwnerType) *AttributesHolder {
 	var (
 		attrs []Attribute
 		opts  []Attribute
 	)
-	for _, v := range astAttributes {
-		nameLower := strings.ToLower(string(v.Name))
-		if strings.HasPrefix(string(nameLower), "on") {
+	for _, v := range parsed {
+		nameLower := strings.ToLower(v.Name)
+		if strings.HasPrefix(nameLower, "on") {
 			continue
 		}
-		var vv any
-		switch vvv := v.Value.(type) {
-		case bool, float64:
-			vv = vvv
-		case []any:
+		vv := v.Value
+		if vvv, ok := vv.([]any); ok {
 			// Highlight line number hlRanges.
 			var hlRanges [][2]int
 			for _, l := range vvv {
 				if ln, ok := l.(float64); ok {
 					hlRanges = append(hlRanges, [2]int{int(ln) - 1, int(ln) - 1})
-				} else if rng, ok := l.([]uint8); ok {
-					slices := strings.Split(string([]byte(rng)), "-")
-					lhs, err := strconv.Atoi(slices[0])
+				} else if rng, ok := l.(string); ok {
+					lhsStr, rhsStr, found := strings.Cut(rng, "-")
+					lhs, err := strconv.Atoi(lhsStr)
 					if err != nil {
 						continue
 					}
 					rhs := lhs
-					if len(slices) > 1 {
-						rhs, err = strconv.Atoi(slices[1])
+					if found {
+						rhs, err = strconv.Atoi(rhsStr)
 						if err != nil {
 							continue
 						}
@@ -91,23 +97,16 @@ func New(astAttributes []ast.Attribute, ownerType AttributesOwnerType) *Attribut
 				}
 			}
 			vv = hlRanges
-		case []byte:
-			// Note that we don't do any HTML escaping here.
-			// We used to do that, but that changed in #9558.
-			// Now it's up to the templates to decide.
-			vv = string(vvv)
-		default:
-			panic(fmt.Sprintf("not implemented: %T", vvv))
 		}
+		// Note that we don't do any HTML escaping of string values here.
+		// We used to do that, but that changed in #9558.
+		// Now it's up to the templates to decide.
 
 		if ownerType == AttributesOwnerCodeBlockChroma && chromaHighlightProcessingAttributes[nameLower] {
-			attr := Attribute{Name: string(v.Name), Value: vv}
-			opts = append(opts, attr)
+			opts = append(opts, Attribute{Name: v.Name, Value: vv})
 		} else {
-			attr := Attribute{Name: nameLower, Value: vv}
-			attrs = append(attrs, attr)
+			attrs = append(attrs, Attribute{Name: nameLower, Value: vv})
 		}
-
 	}
 
 	return &AttributesHolder{
@@ -175,19 +174,19 @@ func (a *AttributesHolder) OptionsSlice() []Attribute {
 // RenderASTAttributes writes the AST attributes to the given as attributes to an HTML element.
 // This is used by the default HTML renderers, e.g. for headings etc. where no hook template could be found.
 // This performs HTML escaping of string attributes.
-func RenderASTAttributes(w hugio.FlexiWriter, attributes ...ast.Attribute) {
+func RenderASTAttributes(w hugio.FlexiWriter, source []byte, attributes ...ast.Attribute) {
 	for _, attr := range attributes {
 
-		a := strings.ToLower(string(attr.Name))
+		a := strings.ToLower(attr.Name)
 		if strings.HasPrefix(a, "on") {
 			continue
 		}
 
 		_, _ = w.WriteString(" ")
-		_, _ = w.Write(attr.Name)
+		_, _ = w.WriteString(attr.Name)
 		_, _ = w.WriteString(`="`)
 
-		writeAttributeValue(w, attr.Value)
+		writeAttributeValue(w, attr.Value.Value(source))
 
 		_ = w.WriteByte('"')
 	}

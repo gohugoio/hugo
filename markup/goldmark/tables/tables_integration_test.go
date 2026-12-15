@@ -97,7 +97,7 @@ title = true
 a|b
 ---|---
 1|2
-{id="\"><script>alert()</script>"}
+{id='"><script>alert()</script>'}
 
 -- layouts/single.html --
 Summary: {{ .Summary }}

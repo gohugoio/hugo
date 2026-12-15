@@ -40,8 +40,8 @@ require (
 	github.com/gohugoio/go-radix v1.2.0
 	github.com/gohugoio/hashstructure v1.0.0
 	github.com/gohugoio/httpcache v0.9.0
-	github.com/gohugoio/hugo-goldmark-extensions/extras v0.7.0
-	github.com/gohugoio/hugo-goldmark-extensions/passthrough v0.6.0
+	github.com/gohugoio/hugo-goldmark-extensions/extras/v2 v2.0.0-20261215124638-058595e3167f
+	github.com/gohugoio/hugo-goldmark-extensions/passthrough/v2 v2.0.0-20261215124638-058595e3167f
 	github.com/gohugoio/qr v0.1.0
 	github.com/google/go-cmp v0.7.0
 	github.com/gorilla/websocket v1.5.3
@@ -69,8 +69,9 @@ require (
 	github.com/tdewolff/minify/v2 v2.25.0
 	github.com/tdewolff/parse/v2 v2.25.0
 	github.com/tetratelabs/wazero v1.12.0
-	github.com/yuin/goldmark v1.8.7
-	github.com/yuin/goldmark-emoji v1.0.6
+	github.com/yuin/goldmark v1.8.2
+	github.com/yuin/goldmark-emoji/v2 v2.0.3
+	github.com/yuin/goldmark/v2 v2.2.0
 	go.uber.org/automaxprocs v1.5.3
 	gocloud.dev v0.45.0
 	golang.org/x/image v0.48.0
