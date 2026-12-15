@@ -39,6 +39,7 @@ import (
 
 	"github.com/gohugoio/hugo/common/herrors"
 	"github.com/gohugoio/hugo/common/hreflect"
+	"github.com/gohugoio/hugo/common/hugo"
 	"github.com/gohugoio/hugo/common/types"
 
 	"github.com/gohugoio/hugo/source"
@@ -474,8 +475,13 @@ func (ps *pageState) IsTranslated() bool {
 	return len(ps.AllTranslations()) > 1
 }
 
-// TranslationKey returns the key used to identify a translation of this content.
 func (ps *pageState) TranslationKey() string {
+	hugo.DeprecateWithLogger(".Page.TranslationKey", "Use .Page.Path instead.", "v0.173.0", ps.s.Log.Logger())
+	return ps.TranslationKeyInternal()
+}
+
+// TranslationKeyInternal returns the key used to identify a translation of this content.
+func (ps *pageState) TranslationKeyInternal() string {
 	if ps.m.pageConfig.TranslationKey != "" {
 		return ps.m.pageConfig.TranslationKey
 	}

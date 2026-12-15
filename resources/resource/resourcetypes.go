@@ -213,7 +213,11 @@ type LanguageProvider interface {
 
 // TranslationKeyProvider connects translations of the same Resource.
 type TranslationKeyProvider interface {
+	// Deprecated: Use Path instead.
 	TranslationKey() string
+
+	// For internal use only.
+	TranslationKeyInternal() string
 }
 
 // Staler controls stale state of a Resource. A stale resource should be discarded.
