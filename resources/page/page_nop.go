@@ -487,6 +487,10 @@ func (p *nopPage) TranslationKey() string {
 	return ""
 }
 
+func (p *nopPage) TranslationKeyInternal() string {
+	return ""
+}
+
 func (p *nopPage) Translations() Pages {
 	return nil
 }

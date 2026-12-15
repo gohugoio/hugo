@@ -608,6 +608,10 @@ func (ps *pageState) setMetaPost(cascades *page.PageMatcherParamsConfigs) error 
 		return err
 	}
 
+	if ps.m.pageConfig.TranslationKey != "" {
+		hugo.DeprecateWithLogger("The \"translationKey\" front matter field", "Give translations the same logical path and use slug to translate URLs. See https://gohugo.io/content-management/content-dimensions/#translations.", "v0.173.0", ps.s.Log.Logger())
+	}
+
 	if err := ps.m.applyDefaultValues(ps.s); err != nil {
 		return err
 	}
