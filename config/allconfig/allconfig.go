@@ -911,6 +911,7 @@ func (c *Configs) Init(sourceFs afero.Fs, logger loggers.Logger) error {
 	languages = languages[:n]
 
 	c.Languages = languages
+	c.IsMultihost = c.IsMultihost && len(languages) > 1
 	c.ConfiguredDimensions = &sitesmatrix.ConfiguredDimensions{
 		ConfiguredLanguages: c.Base.Languages.Config,
 		ConfiguredVersions:  c.Base.Versions.Config,
@@ -1096,8 +1097,8 @@ func fromLoadConfigResult(fs afero.Fs, logger loggers.Logger, res config.LoadCon
 				if kk == "_merge" {
 					continue
 				}
-				if kk == "baseurl" {
-					// baseURL configure don the language level is a multihost setup.
+				if kk == "baseurl" && !all.Languages.Config.LanguageConfigs[k].Disabled {
+					// baseURL configured on an enabled language is a multihost setup.
 					isMultihost = true
 				}
 
