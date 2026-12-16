@@ -247,3 +247,53 @@ func TestIsGlobWithExtension(t *testing.T) {
 	c.Assert(isGlobWithExtension("posts/*"), qt.Equals, false)
 	c.Assert(isGlobWithExtension("*.md"), qt.Equals, true)
 }
+
+func TestResolvePathPattern(t *testing.T) {
+	c := qt.New(t)
+
+	const base = "/posts/foo/foo-test"
+
+	for _, tc := range []struct {
+		base, in, want string
+	}{
+		{base, "", ""},
+		{base, "lorem/**", "/posts/foo/foo-test/lorem/**"},
+		{base, "./lorem/**", "/posts/foo/foo-test/lorem/**"},
+		{base, "a/", "/posts/foo/foo-test/a"},
+		{base, "{lorem,ipsum}/**", "{/posts/foo/foo-test/lorem,/posts/foo/foo-test/ipsum}/**"},
+		{base, "{lorem,lorem/**}", "{/posts/foo/foo-test/lorem,/posts/foo/foo-test/lorem/**}"},
+		{base, "{lorem/**,/about}", "{/posts/foo/foo-test/lorem/**,/about}"},
+		{base, "{{a,b},c}", "{{/posts/foo/foo-test/a,/posts/foo/foo-test/b},/posts/foo/foo-test/c}"},
+		{base, "lorem/{a,b}/**", "/posts/foo/foo-test/lorem/{a,b}/**"},
+		{base, "{/a,/b/**}", "{/a,/b/**}"},
+		{base, "/posts/**", "/posts/**"},
+		{base, "**/foo", "**/foo"},
+		{base, "**", "**"},
+		{base, "*", "*"},
+		{base, "*-draft", "*-draft"},
+		{base, "*/foo", "*/foo"},
+		{base, "./*-draft", "/posts/foo/foo-test/*-draft"},
+		{base, "?ore*", "/posts/foo/foo-test/?ore*"},
+		{base, "[!a]books", "[!a]books"},
+		{base, `\/books`, `\/books`},
+		{base, "{lorem,[/]books}", "{/posts/foo/foo-test/lorem,[/]books}"},
+		{base, "{lorem,*/foo}", "{/posts/foo/foo-test/lorem,*/foo}"},
+		{base, "{a,x[,]b}", "{/posts/foo/foo-test/a,/posts/foo/foo-test/x[,]b}"},
+		{base, "{a,x[}]b}", "{/posts/foo/foo-test/a,/posts/foo/foo-test/x[}]b}"},
+		{base, `{a,x[\]}]b}`, `{/posts/foo/foo-test/a,/posts/foo/foo-test/x[\]}]b}`},
+		{base, "{a,[,]b}", "{/posts/foo/foo-test/a,[,]b}"},
+		{"/", "./*-draft", "/*-draft"},
+		{base, "{lorem", "{lorem"},
+		{"", "lorem/**", "/lorem/**"},
+		{"/", "lorem/**", "/lorem/**"},
+	} {
+		got, err := resolvePathPattern(tc.base, tc.in)
+		c.Assert(err, qt.IsNil, qt.Commentf(tc.in))
+		c.Assert(got, qt.Equals, tc.want, qt.Commentf(tc.in))
+	}
+
+	for _, in := range []string{"../**", "a/../b", "{lorem,../ipsum}", "/a/../b", "**/../b", "{/a,..}", "{a,b}/../c"} {
+		_, err := resolvePathPattern(base, in)
+		c.Assert(err, qt.ErrorMatches, `.*"\.\." is not allowed.*`)
+	}
+}

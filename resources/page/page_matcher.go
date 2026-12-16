@@ -16,6 +16,7 @@ package page
 import (
 	"fmt"
 	"iter"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -235,8 +236,98 @@ func DecodePageMatcher(m any, v *PageMatcher) error {
 }
 
 // Compile compiles globs and sites matrix for this PageMatcher.
+// A Path not starting with "/" or "*" is joined to "/"; see resolvePathPattern.
 func (v *PageMatcher) Compile(defaults sitesmatrix.VectorStore, configuredDimensions *sitesmatrix.ConfiguredDimensions) error {
+	return v.compile("/", defaults, configuredDimensions)
+}
+
+func (v *PageMatcher) compile(base string, defaults sitesmatrix.VectorStore, configuredDimensions *sitesmatrix.ConfiguredDimensions) error {
+	p, err := resolvePathPattern(base, v.Path)
+	if err != nil {
+		return err
+	}
+	v.Path = p
 	return v.compileSitesMatrix(defaults, configuredDimensions)
+}
+
+// resolvePathPattern joins a Path glob to base unless it starts with "/", "*", "[", or "\".
+// Those prefixes can match the leading slash of a logical path, so joining them
+// would change what existing patterns match.
+// Each alternative in a leading brace set is joined separately.
+func resolvePathPattern(base, pattern string) (string, error) {
+	if pattern == "" {
+		return "", nil
+	}
+	if hasParentDirSegment(pattern) {
+		return "", fmt.Errorf("path %q: \"..\" is not allowed", pattern)
+	}
+	if pattern[0] == '{' {
+		end, alts := splitLeadingBraces(pattern)
+		if end == -1 {
+			// Unbalanced; let the glob compiler report it.
+			return pattern, nil
+		}
+		for i, alt := range alts {
+			if alt == "" {
+				continue
+			}
+			var err error
+			if alts[i], err = resolvePathPattern(base, alt); err != nil {
+				return "", err
+			}
+		}
+		return "{" + strings.Join(alts, ",") + "}" + pattern[end+1:], nil
+	}
+	switch pattern[0] {
+	case '/', '*', '[', '\\':
+		return pattern, nil
+	}
+	if base == "" {
+		base = "/"
+	}
+	return path.Join(base, pattern), nil
+}
+
+func hasParentDirSegment(pattern string) bool {
+	return slices.Contains(strings.FieldsFunc(pattern, func(r rune) bool {
+		return r == '/' || r == '{' || r == '}' || r == ','
+	}), "..")
+}
+
+// splitLeadingBraces returns the index of the brace closing the leading "{"
+// and its top-level comma separated alternatives, or -1 if unbalanced.
+func splitLeadingBraces(s string) (int, []string) {
+	var (
+		depth int
+		start = 1
+		alts  []string
+	)
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '\\':
+			i++
+		case '[':
+			// Braces and commas in a character class are literals; skip to its closing "]".
+			for i++; i < len(s) && s[i] != ']'; i++ {
+				if s[i] == '\\' {
+					i++
+				}
+			}
+		case '{':
+			depth++
+		case '}':
+			depth--
+			if depth == 0 {
+				return i, append(alts, s[start:i])
+			}
+		case ',':
+			if depth == 1 {
+				alts = append(alts, s[start:i])
+				start = i + 1
+			}
+		}
+	}
+	return -1, nil
 }
 
 // decodePageMatcher decodes m into v.
@@ -409,6 +500,12 @@ func (c *PageMatcherParamsConfigs) SourceHash() uint64 {
 }
 
 func (c *PageMatcherParamsConfigs) InitConfig(logger loggers.Logger, defaultsIn sitesmatrix.VectorStore, configuredDimensions *sitesmatrix.ConfiguredDimensions) error {
+	return c.InitConfigWithBase("/", logger, defaultsIn, configuredDimensions)
+}
+
+// InitConfigWithBase is like InitConfig, but joins target paths not starting with "/" or "*" to base;
+// see resolvePathPattern.
+func (c *PageMatcherParamsConfigs) InitConfigWithBase(base string, logger loggers.Logger, defaultsIn sitesmatrix.VectorStore, configuredDimensions *sitesmatrix.ConfiguredDimensions) error {
 	if c == nil {
 		return nil
 	}
@@ -421,7 +518,7 @@ func (c *PageMatcherParamsConfigs) InitConfig(logger loggers.Logger, defaultsIn 
 			if hasSitesMatrix {
 				defaults = nil
 			}
-			if err := ccc.Target.compileSitesMatrix(defaults, configuredDimensions); err != nil {
+			if err := ccc.Target.compile(base, defaults, configuredDimensions); err != nil {
 				return fmt.Errorf("failed to compile cascade target %d: %w", i, err)
 			}
 			cc.Config.Cascades[i] = ccc

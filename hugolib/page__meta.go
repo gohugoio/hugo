@@ -131,7 +131,7 @@ func (m *pageMetaSource) setCascadeFromMap(frontmatter map[string]any, defaultSi
 		if err != nil {
 			return err
 		}
-		if err := cascade.InitConfig(logger, defaultSitesMatrix, configuredDimensions); err != nil {
+		if err := cascade.InitConfigWithBase(m.pathInfo.Base(), logger, defaultSitesMatrix, configuredDimensions); err != nil {
 			return err
 		}
 

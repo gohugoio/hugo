@@ -598,3 +598,194 @@ title: p1
 
 	b.AssertFileContent("public/p1/index.html", "p1|lang: en|")
 }
+
+// See issue 15769.
+func TestCascadeTargetPathRelative(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ['rss','sitemap','taxonomy','term']
+-- content/s1/_index.md --
++++
+title = 'S1'
++++
+-- content/s1/s2/s3/_index.md --
++++
+title = 'S3'
+[[cascade]]
+[cascade.params]
+leading_slash = 'matched'
+[cascade.target]
+kind = 'page'
+path = '/s1/s2/s3/s4/**'
+[[cascade]]
+[cascade.params]
+joined = 'matched'
+[cascade.target]
+kind = 'page'
+path = 's4/**'
+[[cascade]]
+[cascade.params]
+joined_full_path = 'matched'
+[cascade.target]
+kind = 'page'
+path = 's1/s2/s3/s4/**'
+[[cascade]]
+[cascade.params]
+mixed = 'matched'
+[cascade.target]
+kind = 'page'
+path = '{./s4/p1,/about}'
+[[cascade]]
+[cascade.params]
+single_star = 'matched'
+[cascade.target]
+kind = 'page'
+path = './*/p*'
++++
+-- content/s1/s2/s3/s4/p1.md --
++++
+title = 'P1'
++++
+-- content/s1/s2/s3/s4/s5/p2.md --
++++
+title = 'P2'
++++
+-- content/about.md --
++++
+title = 'About'
++++
+-- layouts/page.html --
+leading_slash: {{ or .Params.leading_slash "not matched" }}|joined: {{ or .Params.joined "not matched" }}|joined_full_path: {{ or .Params.joined_full_path "not matched" }}|mixed: {{ or .Params.mixed "not matched" }}|single_star: {{ or .Params.single_star "not matched" }}|
+-- layouts/list.html --
+{{ .Title }}
+`
+
+	b := Test(t, files)
+
+	b.AssertFileContent("public/s1/s2/s3/s4/p1/index.html",
+		"leading_slash: matched|joined: matched|joined_full_path: not matched|mixed: matched|single_star: matched|",
+	)
+	b.AssertFileContent("public/s1/s2/s3/s4/s5/p2/index.html",
+		"leading_slash: matched|joined: matched|joined_full_path: not matched|mixed: not matched|single_star: not matched|",
+	)
+	b.AssertFileContent("public/about/index.html",
+		"leading_slash: not matched|joined: not matched|joined_full_path: not matched|mixed: not matched|single_star: not matched|",
+	)
+}
+
+// See issue 15769.
+func TestCascadeTargetPathRelativeParentNotAllowed(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+-- content/s1/_index.md --
++++
+title = 'S1'
+[[cascade]]
+[cascade.params]
+foo = 'bar'
+[cascade.target]
+path = '../**'
++++
+-- layouts/all.html --
+{{ .Title }}
+`
+
+	_, err := TestE(t, files)
+	qt.Assert(t, err, qt.ErrorMatches, `.*"\.\." is not allowed.*`)
+}
+
+// Patterns that can match the leading slash of a logical path must keep their meaning.
+// See issue 15769.
+func TestCascadeTargetPathBackwardCompatible(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ['rss','sitemap','taxonomy','term']
+[[cascade]]
+[cascade.params]
+leading_star = 'matched'
+[cascade.target]
+path = '*/about'
+[[cascade]]
+[cascade.params]
+bracket = 'matched'
+[cascade.target]
+path = '[!x]about'
+[[cascade]]
+[cascade.params]
+joined_star = 'matched'
+[cascade.target]
+path = './*-draft'
+-- content/about.md --
++++
+title = 'About'
++++
+-- content/intro-draft.md --
++++
+title = 'Intro'
++++
+-- content/s1/about.md --
++++
+title = 'S1 About'
++++
+-- layouts/all.html --
+leading_star: {{ or .Params.leading_star "not matched" }}|bracket: {{ or .Params.bracket "not matched" }}|joined_star: {{ or .Params.joined_star "not matched" }}|
+`
+
+	b := Test(t, files)
+
+	b.AssertFileContent("public/about/index.html", "leading_star: matched|bracket: matched|joined_star: not matched|")
+	b.AssertFileContent("public/intro-draft/index.html", "leading_star: not matched|bracket: not matched|joined_star: matched|")
+	b.AssertFileContent("public/s1/about/index.html", "leading_star: not matched|bracket: not matched|joined_star: not matched|")
+}
+
+// Patterns in project configuration are joined to "/".
+// See issue 15769.
+func TestPageMatcherPathRelativeInProjectConfig(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = 'https://example.org/'
+disableKinds = ['rss','sitemap','taxonomy','term']
+[[cascade]]
+[cascade.params]
+color = 'red'
+[cascade.target]
+path = 'books/**'
+[[permalinks]]
+pattern = '/library/:slug/'
+[permalinks.target]
+path = 'books/**'
+[search]
+enable = true
+[[search.includes]]
+path = 'books/**'
+-- content/books/_index.md --
++++
+title = 'Books'
++++
+-- content/books/b1.md --
++++
+title = 'B1'
++++
+-- content/about.md --
++++
+title = 'About'
++++
+-- layouts/all.html --
+{{ .Title }}|color: {{ or .Params.color "none" }}|
+`
+
+	b := Test(t, files)
+
+	b.AssertFileContent("public/library/b1/index.html", "B1|color: red|")
+	b.AssertFileContent("public/about/index.html", "About|color: none|")
+	b.AssertFileContent("public/_search/meta.json", `"/library/b1/"`)
+	b.Assert(b.FileContent("public/_search/meta.json"), qt.Not(qt.Contains), `"/about/"`)
+}
