@@ -30,7 +30,6 @@ import (
 	"github.com/gohugoio/hugo/helpers"
 	"github.com/gohugoio/hugo/hugolib/sitesmatrix"
 	"github.com/gohugoio/hugo/resources/kinds"
-	"github.com/mitchellh/mapstructure"
 )
 
 // PermalinkConfig holds a single permalink rule with a target matcher and a pattern.
@@ -46,7 +45,7 @@ type PermalinksConfig []PermalinkConfig
 // InitConfig compiles the sites matrix for each permalink target.
 func (c PermalinksConfig) InitConfig(logger loggers.Logger, defaultSitesMatrix sitesmatrix.VectorStore, configuredDimensions *sitesmatrix.ConfiguredDimensions) error {
 	for i := range c {
-		if err := c[i].Target.compileSitesMatrix(nil, configuredDimensions); err != nil {
+		if err := c[i].Target.compile("/", nil, configuredDimensions); err != nil {
 			return fmt.Errorf("failed to compile permalink target %d: %w", i, err)
 		}
 	}
@@ -553,11 +552,9 @@ func decodePermalinksSlice(ms []map[string]any) (PermalinksConfig, error) {
 		var cfg PermalinkConfig
 
 		if targetVal, ok := m["target"]; ok {
-			if err := mapstructure.WeakDecode(targetVal, &cfg.Target); err != nil {
+			if err := DecodePageMatcher(targetVal, &cfg.Target); err != nil {
 				return nil, fmt.Errorf("permalinks: failed to decode target: %w", err)
 			}
-			cfg.Target.Kind = strings.ToLower(cfg.Target.Kind)
-			cfg.Target.Path = filepath.ToSlash(strings.ToLower(cfg.Target.Path))
 		}
 
 		if patternVal, ok := m["pattern"]; ok {
