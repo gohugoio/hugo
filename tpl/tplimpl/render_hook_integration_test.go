@@ -173,7 +173,7 @@ useEmbedded = 'always'
 {.foo #bar}
 
 ![alt4](pixel.png)
-{id="\"><script>alert()</script>"}
+{id='"><script>alert()</script>'}
 
 ![alt5](pixel.png#x%23y)
 -- content/p1/pixel.png --
@@ -461,7 +461,7 @@ This is an \(inline\) passthrough element with opening and closing inline delimi
 		"goldmark.headingContext|p1.md|13:1|0|",
 		"goldmark.headingContext|p1.md|15:1|1|",
 		"goldmark.headingContext|p1.md|17:1|2|",
-		"tables.tableContext|p1.md|20:1|0|",
+		"tables.tableContext|p1.md|21:1|0|",
 		"blockquotes.blockquoteContext|p1.md|27:1|0|",
 		"blockquotes.blockquoteContext|p1.md|31:1|1|",
 		"codeblocks.codeBlockContext|p1.md|36:1|0|",

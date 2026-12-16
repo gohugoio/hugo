@@ -265,7 +265,7 @@ title: p8 (link)
 
 	// typographer
 	b.AssertFileContent("public/p5/index.html",
-		`<li><a href="#some-typographer-markup">Some &ldquo;typographer&rdquo; markup</a></li>`,
+		`<li><a href="#some-typographer-markup">Some “typographer” markup</a></li>`,
 	)
 
 	// strikethrough

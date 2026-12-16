@@ -20,15 +20,14 @@ import (
 	"sync"
 
 	bp "github.com/gohugoio/hugo/bufferpool"
-	east "github.com/yuin/goldmark-emoji/ast"
+	emoji "github.com/yuin/goldmark-emoji/v2"
 
 	htext "github.com/gohugoio/hugo/common/text"
 	"github.com/gohugoio/hugo/tpl"
 
 	"github.com/gohugoio/hugo/markup/converter"
 	"github.com/gohugoio/hugo/markup/converter/hooks"
-	"github.com/yuin/goldmark/ast"
-	"github.com/yuin/goldmark/util"
+	"github.com/yuin/goldmark/v2/ast"
 )
 
 // NewBufWriter creates a new BufWriter instance.
@@ -54,6 +53,13 @@ func (b *BufWriter) Buffered() int {
 }
 
 func (b *BufWriter) Flush() error {
+	return nil
+}
+
+// Error implements goldmark v2's util.ErrorBufWriter so that this writer is
+// passed through unwrapped by the HTML renderer, allowing our node renderers
+// to type-assert the writer back to *render.Context.
+func (b *BufWriter) Error() error {
 	return nil
 }
 
@@ -234,10 +240,8 @@ func (c *hookBase) Position() htext.Position {
 	return c.pos
 }
 
-// TextPlain returns a plain text representation of the given node.
-// This will resolve any leftover HTML entities. This will typically be
-// entities inserted by e.g. the typographer extension.
-// Goldmark's Node.Text was deprecated in 1.7.8.
+// TextPlain returns a plain text representation of the given node,
+// with HTML entities (e.g. those inserted by the typographer extension) resolved.
 func TextPlain(n ast.Node, source []byte) string {
 	buf := bp.GetBuffer()
 	defer bp.PutBuffer(buf)
@@ -245,7 +249,7 @@ func TextPlain(n ast.Node, source []byte) string {
 	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
 		textPlainTo(c, source, buf)
 	}
-	return string(util.ResolveEntityNames(buf.Bytes()))
+	return buf.String()
 }
 
 func textPlainTo(c ast.Node, source []byte, buf *bytes.Buffer) {
@@ -255,17 +259,19 @@ func textPlainTo(c ast.Node, source []byte, buf *bytes.Buffer) {
 
 	switch c := c.(type) {
 	case *ast.RawHTML:
-		s := strings.TrimSpace(tpl.StripHTML(string(c.Segments.Value(source))))
+		s := strings.TrimSpace(tpl.StripHTML(string(c.Value.Bytes(source))))
 		buf.WriteString(s)
-	case *ast.String:
-		buf.Write(c.Value)
+	case *ast.CodeSpan:
+		buf.Write(c.Value.Bytes(source))
 	case *ast.Text:
-		buf.Write(c.Segment.Value(source))
+		buf.WriteString(c.Value.Value(source))
 		if c.HardLineBreak() || c.SoftLineBreak() {
 			buf.WriteByte('\n')
 		}
-	case *east.Emoji:
-		buf.WriteString(string(c.ShortName))
+	case *emoji.Emoji:
+		if c.Value != nil && len(c.Value.ShortNames) > 0 {
+			buf.WriteString(c.Value.ShortNames[0])
+		}
 	default:
 		for cc := c.FirstChild(); cc != nil; cc = cc.NextSibling() {
 			textPlainTo(cc, source, buf)

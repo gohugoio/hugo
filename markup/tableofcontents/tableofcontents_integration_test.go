@@ -151,7 +151,7 @@ Content: {{ .Content }}|
 ---
 title: p1
 ---
-## Intro {id="x\"><img src=x onerror=alert(1)><a class=\""}
+## Intro {id='x"><img src=x onerror=alert(1)><a class="'}
 ## Amp {id="a&b<c>"}
 `
 

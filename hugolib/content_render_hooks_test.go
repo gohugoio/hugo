@@ -127,7 +127,7 @@ P3. [I'm an inline-style link](https://www.example.org)
 	b := Test(t, files)
 
 	b.AssertFileContent("public/index.html", `
-P1: <p>P1. <a href="https://www.gohugo.io">I&rsquo;m an inline-style link</a></p>
+P1: <p>P1. <a href="https://www.gohugo.io">I’m an inline-style link</a></p>
 <h1 id="heading-in-p1">Heading in p1</h1>
 <h1 id="heading-in-p2">Heading in p2</h1>
 `)
