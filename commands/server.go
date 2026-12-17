@@ -67,7 +67,6 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/fsync"
 	"golang.org/x/sync/errgroup"
-	"golang.org/x/sync/semaphore"
 )
 
 var (
@@ -97,11 +96,11 @@ func newHugoBuilder(r *rootCommand, s *serverCommand, onConfigLoaded ...func(rel
 		visitedURLs = types.NewEvictingQueue[string](20)
 	}
 	return &hugoBuilder{
-		r:              r,
-		s:              s,
-		visitedURLs:    visitedURLs,
-		fullRebuildSem: semaphore.NewWeighted(1),
-		debounce:       debounce.New(4 * time.Second),
+		r:            r,
+		s:            s,
+		visitedURLs:  visitedURLs,
+		fullRebuilds: newFullRebuildScheduler(),
+		debounce:     debounce.New(4 * time.Second),
 		onConfigLoaded: func(reloaded bool) error {
 			for _, wc := range onConfigLoaded {
 				if err := wc(reloaded); err != nil {
