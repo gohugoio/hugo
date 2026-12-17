@@ -730,6 +730,47 @@ Home.
 	)
 }
 
+// See issue 15775.
+func TestAliasesBaseURLWithPath(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.org/sub/"
+defaultContentLanguageInSubdir = true
+defaultContentRoleInSubdir = true
+defaultContentVersionInSubdir = true
+disableKinds = ['rss', 'sitemap', 'taxonomy', 'term']
+[languages.en]
+weight = 1
+# baseURL = "https://en.example.org/sub/"
+[languages.de]
+weight = 2
+# baseURL = "https://de.example.org/sub/"
+-- content/s1/p1.md --
+---
+aliases: ["/p1-abs/", "p1-rel"]
+---
+-- layouts/home.html --
+{{ range $p := site.RegularPages }}{{ range .Aliases }}{{ . }}=>{{ $p.RelPermalink -}}|{{ end -}}{{ end }}
+-- layouts/page.html --
+{{ .Title }}
+`
+	b := Test(t, files)
+
+	b.AssertFileContent("public/guest/v1.0.0/en/index.html",
+		"/sub/guest/v1.0.0/en/p1-abs=>/sub/guest/v1.0.0/en/s1/p1/|/sub/guest/v1.0.0/en/s1/p1-rel=>/sub/guest/v1.0.0/en/s1/p1/|")
+	b.AssertFileExists("public/guest/v1.0.0/en/p1-abs/index.html", true)
+	b.AssertFileExists("public/guest/v1.0.0/en/s1/p1-rel/index.html", true)
+
+	b = Test(t, strings.ReplaceAll(files, "# baseURL", "baseURL"))
+
+	b.AssertFileContent("public/en/guest/v1.0.0/index.html",
+		"/sub/guest/v1.0.0/p1-abs=>/sub/guest/v1.0.0/s1/p1/|/sub/guest/v1.0.0/s1/p1-rel=>/sub/guest/v1.0.0/s1/p1/|")
+	b.AssertFileExists("public/en/guest/v1.0.0/p1-abs/index.html", true)
+	b.AssertFileExists("public/en/guest/v1.0.0/s1/p1-rel/index.html", true)
+}
+
 // Issue 14482
 func TestOutputFormatIsHTMLWithMultilangAliases(t *testing.T) {
 	t.Parallel()

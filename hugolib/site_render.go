@@ -317,7 +317,7 @@ func (s *Site) renderAliasesForPage(p *pageState) error {
 	po := p.pageOutput
 	f := po.f
 	plink := p.Permalink()
-	for _, a := range p.Aliases() {
+	for _, a := range po.aliasTargetPaths() {
 		err := s.writeDestAlias(a, plink, f, p)
 		if err != nil {
 			return err

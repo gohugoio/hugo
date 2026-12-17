@@ -116,27 +116,36 @@ type pageOutput struct {
 	searchIndexed bool // Reset when page content is invalidated.
 }
 
+// Aliases returns the aliases as server-relative URLs, including any baseURL path.
 func (po *pageOutput) Aliases() []string {
+	p := po.p
+	aliases := po.resolveAliases(p.targetPaths().SubResourceBaseLink, p.targetPathDescriptor.PrefixLink)
+	for i, a := range aliases {
+		aliases[i] = p.s.PathSpec.PrependBasePath(a, false)
+	}
+	return aliases
+}
+
+// aliasTargetPaths returns the aliases as paths relative to the publish dir.
+func (po *pageOutput) aliasTargetPaths() []string {
+	p := po.p
+	return po.resolveAliases(p.targetPaths().SubResourceBaseTarget, p.targetPathDescriptor.PrefixFilePath)
+}
+
+func (po *pageOutput) resolveAliases(subResourceBase, prefix string) []string {
 	conf := po.p.s.conf
 	p := po.p
 	f := po.f
 
 	// This is relatively cheap to create, and the common case is to call this once.
 	// So avoid caching this value.
-	aliases := make([]string, len(po.p.m.pageConfig.Aliases))
-	for i, a := range po.p.m.pageConfig.Aliases {
-		isRelative := !strings.HasPrefix(a, "/")
+	aliases := make([]string, len(p.m.pageConfig.Aliases))
+	for i, a := range p.m.pageConfig.Aliases {
 		var baseDir string
-		if isRelative {
-			// Form the baseDir by taking the resource's base target
-			// and moving up one level to the parent.
-			parentContext := path.Join(p.targetPaths().SubResourceBaseTarget, "..")
-			baseDir = parentContext
-
+		if strings.HasPrefix(a, "/") {
+			baseDir = path.Join("/", prefix, f.Path)
 		} else {
-			// Form the baseDir by prepending the content dimension
-			// prefixes with the Output Format path.
-			baseDir = path.Join("/", p.targetPathDescriptor.PrefixFilePath, f.Path)
+			baseDir = path.Join(subResourceBase, "..")
 		}
 
 		a = path.Join(baseDir, a)
