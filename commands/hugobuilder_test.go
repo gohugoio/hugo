@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	qt "github.com/frankban/quicktest"
+	"github.com/fsnotify/fsnotify"
 	"github.com/gohugoio/hugo/internal/warpc"
 )
 
@@ -51,4 +52,14 @@ func TestErrStateShouldRecover(t *testing.T) {
 	for i, step := range steps {
 		c.Assert(e.shouldRecover(step.err), qt.Equals, step.want, qt.Commentf("step %d", i))
 	}
+}
+
+func TestIsChmodOnly(t *testing.T) {
+	c := qt.New(t)
+
+	c.Assert(isChmodOnly(fsnotify.Chmod), qt.IsTrue)
+	c.Assert(isChmodOnly(fsnotify.Write|fsnotify.Chmod), qt.IsFalse)
+	c.Assert(isChmodOnly(fsnotify.Write), qt.IsFalse)
+	c.Assert(isChmodOnly(fsnotify.Remove|fsnotify.Chmod), qt.IsFalse)
+	c.Assert(isChmodOnly(fsnotify.Create), qt.IsFalse)
 }

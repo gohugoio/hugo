@@ -770,6 +770,14 @@ func (c *hugoBuilder) handleBuildErr(err error, msg string) {
 	c.r.logger.Errorln(msg + ": " + cleanErrorLog(err.Error()))
 }
 
+// isChmodOnly reports whether op is a pure Chmod event. Aggregated events
+// such as Write|Chmod (which kqueue can deliver when a config file is
+// truncated and rewritten under load) carry a real change and must not be
+// skipped.
+func isChmodOnly(op fsnotify.Op) bool {
+	return op == fsnotify.Chmod
+}
+
 func (c *hugoBuilder) handleEvents(watcher *watcher.Batcher,
 	staticSyncer *staticSyncer,
 	evs []fsnotify.Event,
@@ -797,7 +805,7 @@ func (c *hugoBuilder) handleEvents(watcher *watcher.Batcher,
 		// We do have to check for WRITE though. On slower laptops a Chmod
 		// could be aggregated with other important events, and we still want
 		// to rebuild on those
-		if ev.Op == fsnotify.Chmod {
+		if isChmodOnly(ev.Op) {
 			keep = false
 		} else if ev.Has(fsnotify.Create) || ev.Has(fsnotify.Write) {
 			if _, err := os.Stat(ev.Name); err != nil {
@@ -833,7 +841,7 @@ func (c *hugoBuilder) handleEvents(watcher *watcher.Batcher,
 		if isConfig {
 			isHandled = true
 
-			if ev.Op&fsnotify.Chmod == fsnotify.Chmod {
+			if isChmodOnly(ev.Op) {
 				continue
 			}
 
