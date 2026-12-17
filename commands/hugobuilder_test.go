@@ -16,9 +16,11 @@ package commands
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
+	"github.com/fsnotify/fsnotify"
 	"github.com/gohugoio/hugo/internal/warpc"
 )
 
@@ -50,5 +52,36 @@ func TestErrStateShouldRecover(t *testing.T) {
 
 	for i, step := range steps {
 		c.Assert(e.shouldRecover(step.err), qt.Equals, step.want, qt.Commentf("step %d", i))
+	}
+}
+
+// See issue 15778.
+func TestFindConfigEvent(t *testing.T) {
+	c := qt.New(t)
+
+	configSet := map[string]bool{
+		filepath.FromSlash("/site/hugo.toml"): true,
+		filepath.FromSlash("/site/go.mod"):    true,
+		filepath.FromSlash("/site/config"):    true,
+	}
+
+	for _, test := range []struct {
+		ev         fsnotify.Event
+		ok         bool
+		changeType string
+	}{
+		{fsnotify.Event{Name: filepath.FromSlash("/site/hugo.toml"), Op: fsnotify.Write}, true, configChangeConfig},
+		// kqueue may merge the truncate (Chmod) and Write into one event.
+		{fsnotify.Event{Name: filepath.FromSlash("/site/hugo.toml"), Op: fsnotify.Write | fsnotify.Chmod}, true, configChangeConfig},
+		{fsnotify.Event{Name: filepath.FromSlash("/site/go.mod"), Op: fsnotify.Write}, true, configChangeGoMod},
+		{fsnotify.Event{Name: filepath.FromSlash("/site/config/params.toml"), Op: fsnotify.Create}, true, configChangeConfig},
+		{fsnotify.Event{Name: filepath.FromSlash("/site/content/p1.md"), Op: fsnotify.Write}, false, ""},
+	} {
+		ev, changeType, ok := findConfigEvent([]fsnotify.Event{test.ev}, configSet)
+		c.Assert(ok, qt.Equals, test.ok, qt.Commentf("%s", test.ev))
+		if ok {
+			c.Assert(ev, qt.Equals, test.ev)
+			c.Assert(changeType, qt.Equals, test.changeType)
+		}
 	}
 }
