@@ -770,6 +770,31 @@ func (c *hugoBuilder) handleBuildErr(err error, msg string) {
 	c.r.logger.Errorln(msg + ": " + cleanErrorLog(err.Error()))
 }
 
+// findConfigEvent returns the first event in evs for a config file or directory.
+func findConfigEvent(evs []fsnotify.Event, configSet map[string]bool) (fsnotify.Event, string, bool) {
+	for _, ev := range evs {
+		isConfig := configSet[ev.Name]
+		changeType := configChangeConfig
+		if isConfig {
+			if strings.Contains(ev.Name, "go.mod") {
+				changeType = configChangeGoMod
+			}
+			if strings.Contains(ev.Name, ".work") {
+				changeType = configChangeGoWork
+			}
+		} else {
+			// It may be one of the /config folders
+			dirname := filepath.Dir(ev.Name)
+			isConfig = dirname != "." && configSet[dirname]
+		}
+		if !isConfig {
+			continue
+		}
+		return ev, changeType, true
+	}
+	return fsnotify.Event{}, "", false
+}
+
 func (c *hugoBuilder) handleEvents(watcher *watcher.Batcher,
 	staticSyncer *staticSyncer,
 	evs []fsnotify.Event,
@@ -778,8 +803,6 @@ func (c *hugoBuilder) handleEvents(watcher *watcher.Batcher,
 	defer func() {
 		c.errState.setWasErr(false)
 	}()
-
-	var isHandled bool
 
 	// Filter out ghost events (from deleted, renamed directories).
 	// This seems to be a bug in fsnotify, or possibly MacOS.
@@ -811,55 +834,24 @@ func (c *hugoBuilder) handleEvents(watcher *watcher.Batcher,
 	}
 	evs = evs[:n]
 
-	for _, ev := range evs {
-		isConfig := configSet[ev.Name]
-		configChangeType := configChangeConfig
-		if isConfig {
-			if strings.Contains(ev.Name, "go.mod") {
-				configChangeType = configChangeGoMod
-			}
-			if strings.Contains(ev.Name, ".work") {
-				configChangeType = configChangeGoWork
-			}
-		}
-		if !isConfig {
-			// It may be one of the /config folders
-			dirname := filepath.Dir(ev.Name)
-			if dirname != "." && configSet[dirname] {
-				isConfig = true
-			}
-		}
-
-		if isConfig {
-			isHandled = true
-
-			if ev.Op&fsnotify.Chmod == fsnotify.Chmod {
-				continue
-			}
-
-			if ev.Op&fsnotify.Remove == fsnotify.Remove || ev.Op&fsnotify.Rename == fsnotify.Rename {
-				c.withConf(func(conf *commonConfig) {
-					for _, configFile := range conf.configs.LoadingInfo.ConfigFiles {
-						counter := 0
-						for watcher.Add(configFile) != nil {
-							counter++
-							if counter >= 100 {
-								break
-							}
-							time.Sleep(100 * time.Millisecond)
+	if ev, changeType, ok := findConfigEvent(evs, configSet); ok {
+		if ev.Op&fsnotify.Remove == fsnotify.Remove || ev.Op&fsnotify.Rename == fsnotify.Rename {
+			c.withConf(func(conf *commonConfig) {
+				for _, configFile := range conf.configs.LoadingInfo.ConfigFiles {
+					counter := 0
+					for watcher.Add(configFile) != nil {
+						counter++
+						if counter >= 100 {
+							break
 						}
+						time.Sleep(100 * time.Millisecond)
 					}
-				})
-			}
-
-			// Config file(s) changed. Need full rebuild.
-			c.fullRebuild(configChangeType)
-
-			return
+				}
+			})
 		}
-	}
 
-	if isHandled {
+		// Config file(s) changed. Need full rebuild.
+		c.fullRebuild(changeType)
 		return
 	}
 
