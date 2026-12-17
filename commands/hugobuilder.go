@@ -69,8 +69,8 @@ type hugoBuilder struct {
 	changeDetector *fileChangeDetector
 	visitedURLs    *types.EvictingQueue[string]
 
-	fullRebuildSem *semaphore.Weighted
-	debounce       func(f func())
+	fullRebuilds *fullRebuildScheduler
+	debounce     func(f func())
 
 	onConfigLoaded func(reloaded bool) error
 
@@ -702,17 +702,12 @@ func (c *hugoBuilder) fullRebuild(changeType string) {
 	if changeType == configChangeGoMod {
 		// go.mod may be changed during the build itself, and
 		// we really want to prevent superfluous builds.
-		if !c.fullRebuildSem.TryAcquire(1) {
+		if c.fullRebuilds.busy() {
 			return
 		}
-		c.fullRebuildSem.Release(1)
 	}
 
-	c.fullRebuildSem.Acquire(context.Background(), 1)
-
-	go func() {
-		defer c.fullRebuildSem.Release(1)
-
+	c.fullRebuilds.schedule(func() {
 		c.printChangeDetected(changeType)
 
 		defer func() {
@@ -750,6 +745,38 @@ func (c *hugoBuilder) fullRebuild(changeType string) {
 				livereload.ForceRefresh()
 			}
 		}
+	})
+}
+
+// fullRebuildScheduler runs full rebuilds one at a time without blocking the caller,
+// which may hold the build lock.
+type fullRebuildScheduler struct {
+	sem     *semaphore.Weighted
+	pending atomic.Bool
+}
+
+func newFullRebuildScheduler() *fullRebuildScheduler {
+	return &fullRebuildScheduler{sem: semaphore.NewWeighted(1)}
+}
+
+func (s *fullRebuildScheduler) busy() bool {
+	if s.pending.Load() || !s.sem.TryAcquire(1) {
+		return true
+	}
+	s.sem.Release(1)
+	return false
+}
+
+// schedule queues rebuild unless one is already queued and not yet started.
+func (s *fullRebuildScheduler) schedule(rebuild func()) {
+	if !s.pending.CompareAndSwap(false, true) {
+		return
+	}
+	go func() {
+		s.sem.Acquire(context.Background(), 1)
+		s.pending.Store(false)
+		defer s.sem.Release(1)
+		rebuild()
 	}()
 }
 
