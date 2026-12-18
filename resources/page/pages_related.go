@@ -18,12 +18,12 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/gohugoio/hugo/common/para"
 	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/config"
 	"github.com/gohugoio/hugo/related"
 	"github.com/mitchellh/mapstructure"
 	"github.com/spf13/cast"
+	"golang.org/x/sync/errgroup"
 )
 
 var (
@@ -163,12 +163,10 @@ type RelatedDocsHandler struct {
 
 	postingLists []*cachedPostingList
 	mu           sync.RWMutex
-
-	workers *para.Workers
 }
 
 func NewRelatedDocsHandler(cfg related.Config) *RelatedDocsHandler {
-	return &RelatedDocsHandler{cfg: cfg, workers: para.New(config.GetNumWorkerMultiplier())}
+	return &RelatedDocsHandler{cfg: cfg}
 }
 
 func (s *RelatedDocsHandler) Clone() *RelatedDocsHandler {
@@ -205,13 +203,14 @@ func (s *RelatedDocsHandler) getOrCreateIndex(ctx context.Context, p Pages) (*re
 	for _, c := range s.cfg.Indices {
 		if c.Type == related.TypeFragments {
 			// This will trigger building the Pages' fragment map.
-			g, _ := s.workers.Start(ctx)
+			var g errgroup.Group
+			g.SetLimit(config.GetNumWorkerMultiplier())
 			for _, page := range p {
 				fp, ok := page.(related.FragmentProvider)
 				if !ok {
 					continue
 				}
-				g.Run(func() error {
+				g.Go(func() error {
 					fp.Fragments(ctx)
 					return nil
 				})

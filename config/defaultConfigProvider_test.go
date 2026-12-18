@@ -14,7 +14,6 @@
 package config
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -23,7 +22,7 @@ import (
 	"testing"
 
 	"github.com/gohugoio/hugo/common/hmaps"
-	"github.com/gohugoio/hugo/common/para"
+	"golang.org/x/sync/errgroup"
 
 	qt "github.com/frankban/quicktest"
 )
@@ -310,8 +309,8 @@ func TestDefaultConfigProvider(t *testing.T) {
 
 	c.Run("Para", func(c *qt.C) {
 		cfg := New()
-		p := para.New(4)
-		r, _ := p.Start(context.Background())
+		var r errgroup.Group
+		r.SetLimit(4)
 
 		setAndGet := func(k string, v int) error {
 			vs := strconv.Itoa(v)
@@ -333,7 +332,7 @@ func TestDefaultConfigProvider(t *testing.T) {
 		}
 
 		for i := range 20 {
-			r.Run(func() error {
+			r.Go(func() error {
 				const v = 42
 				k := fmt.Sprintf("k%d", i)
 				if err := setAndGet(k, v); err != nil {
