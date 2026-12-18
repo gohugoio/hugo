@@ -40,7 +40,6 @@ import (
 	"github.com/gohugoio/hugo/common/hugio"
 	"github.com/gohugoio/hugo/common/hugo"
 	"github.com/gohugoio/hugo/common/loggers"
-	"github.com/gohugoio/hugo/common/para"
 	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/config"
 	"github.com/gohugoio/hugo/config/allconfig"
@@ -492,7 +491,6 @@ func newHugoSites(
 
 	numWorkers := config.GetNumWorkerMultiplier()
 	numWorkersSite := min(numWorkers, len(sitesVersionsRolesMap))
-	workersSite := para.New(numWorkersSite)
 
 	var sitesLanguages []*Site
 	for _, v := range sitesVersionsRoles {
@@ -506,7 +504,7 @@ func newHugoSites(
 		sitesLanguages:        sitesLanguages,
 		Deps:                  first[0].Deps,
 		Configs:               cfg.Configs,
-		workersSite:           workersSite,
+		numWorkersSite:        numWorkersSite,
 		numWorkersSites:       numWorkers,
 		numWorkers:            numWorkers,
 		pageTrees:             pageTrees,

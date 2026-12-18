@@ -45,7 +45,6 @@ import (
 
 	"github.com/gohugoio/hugo/common/herrors"
 	"github.com/gohugoio/hugo/common/loggers"
-	"github.com/gohugoio/hugo/common/para"
 	"github.com/gohugoio/hugo/common/paths"
 	"github.com/gohugoio/hugo/common/rungroup"
 	"github.com/gohugoio/hugo/common/terminal"
@@ -55,6 +54,7 @@ import (
 	"github.com/gohugoio/hugo/resources/postpub"
 
 	"github.com/spf13/afero"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/fsnotify/fsnotify"
 )
@@ -350,9 +350,10 @@ func (h *HugoSites) assemble(ctx context.Context, l logg.LevelLogger, bcfg *Buil
 		return err
 	}
 
-	g, _ := h.workersSite.Start(ctx)
+	var g errgroup.Group
+	g.SetLimit(h.numWorkersSite)
 	for _, s := range assemblers {
-		g.Run(func() error {
+		g.Go(func() error {
 			return s.assemblePagesStep1()
 		})
 	}
@@ -731,8 +732,8 @@ func (h *HugoSites) postProcess(l logg.LevelLogger) error {
 		return nil
 	}
 
-	workers := para.New(config.GetNumWorkerMultiplier())
-	g, _ := workers.Start(context.Background())
+	var g errgroup.Group
+	g.SetLimit(config.GetNumWorkerMultiplier())
 
 	handleFile := func(filename string) error {
 		content, err := afero.ReadFile(h.BaseFs.PublishFs, filename)
@@ -781,7 +782,7 @@ func (h *HugoSites) postProcess(l logg.LevelLogger) error {
 
 	filenames := h.Deps.BuildState.GetFilenamesWithPostPrefix()
 	for _, filename := range filenames {
-		g.Run(func() error {
+		g.Go(func() error {
 			return handleFile(filename)
 		})
 	}

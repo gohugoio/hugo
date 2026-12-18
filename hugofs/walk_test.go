@@ -21,9 +21,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gohugoio/hugo/common/para"
-
 	"github.com/spf13/afero"
+	"golang.org/x/sync/errgroup"
 
 	qt "github.com/frankban/quicktest"
 )
@@ -88,11 +87,11 @@ func TestWalkRootMappingFs(t *testing.T) {
 	c.Run("Para", func(c *qt.C) {
 		bfs := prepare(c)
 
-		p := para.New(4)
-		r, _ := p.Start(context.Background())
+		var r errgroup.Group
+		r.SetLimit(4)
 
 		for range 8 {
-			r.Run(func() error {
+			r.Go(func() error {
 				_, err := collectPaths(bfs, "")
 				if err != nil {
 					return err

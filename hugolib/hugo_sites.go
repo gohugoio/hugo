@@ -45,7 +45,6 @@ import (
 	"github.com/gohugoio/hugo/common/hsync"
 	"github.com/gohugoio/hugo/common/htime"
 	"github.com/gohugoio/hugo/common/loggers"
-	"github.com/gohugoio/hugo/common/para"
 	"github.com/gohugoio/hugo/common/terminal"
 	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/hugofs"
@@ -121,7 +120,7 @@ type HugoSites struct {
 
 	init *hugoSitesInit
 
-	workersSite     *para.Workers
+	numWorkersSite  int
 	numWorkersSites int
 	numWorkers      int
 
