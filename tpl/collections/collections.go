@@ -162,7 +162,7 @@ func (ns *Namespace) Dictionary(values ...any) (map[string]any, error) {
 		return nil, errors.New("invalid dictionary call")
 	}
 
-	root := make(map[string]any)
+	root := make(map[string]any, len(values)/2)
 
 	for i := 0; i < len(values); i += 2 {
 		dict := root
