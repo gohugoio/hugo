@@ -21,10 +21,12 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/bep/helpers/maphelpers"
 	"github.com/gohugoio/go-radix"
+	"github.com/gohugoio/hugo/common/constants"
 	"github.com/gohugoio/hugo/common/herrors"
 	"github.com/gohugoio/hugo/common/paths"
 	"github.com/gohugoio/hugo/common/types"
@@ -61,6 +63,9 @@ type allPagesAssembler struct {
 	droppedPages     *maphelpers.ConcurrentMap[*Site, []string] // e.g. drafts, expired, future.
 	seenRootSections *maphelpers.ConcurrentMap[string, bool]
 	seenHome         bool // set before we fan out to multiple goroutines.
+
+	// One warning per pair of files that publish to the same path.
+	pathCollisions sync.Map
 }
 
 func newAllPagesAssembler(
@@ -316,8 +321,19 @@ func (a *allPagesAssembler) doCreatePages(prefix string, depth int) error {
 						w1 = wp.contentWeight()
 					}
 					w2 = p.contentWeight()
+					keepExisting := found && !replaceVector && w1 > w2
 
-					if found && !replaceVector && w1 > w2 {
+					if found {
+						if existing, ok := pp.(*pageState); ok && isBundleStandaloneCollision(existing, p) {
+							winner, loser := p, existing
+							if keepExisting {
+								winner, loser = existing, p
+							}
+							a.warnBundleStandaloneCollision(site, s, winner, loser)
+						}
+					}
+
+					if keepExisting {
 						return true
 					}
 
@@ -1509,4 +1525,35 @@ func (a *allPagesAssembler) createMissingPages() error {
 		}
 	}
 	return nil
+}
+
+// isBundleStandaloneCollision reports whether a and b are a leaf bundle and a
+// standalone page that share a target path.
+func isBundleStandaloneCollision(a, b *pageState) bool {
+	if a == nil || b == nil || a.PathInfo() == nil || b.PathInfo() == nil {
+		return false
+	}
+	if a.PathInfo().Path() == b.PathInfo().Path() {
+		return false
+	}
+	return a.PathInfo().IsLeafBundle() != b.PathInfo().IsLeafBundle()
+}
+
+func (a *allPagesAssembler) warnBundleStandaloneCollision(site *Site, key string, winner, loser *pageState) {
+	left := winner.PathInfo().PathNoLeadingSlash()
+	right := loser.PathInfo().PathNoLeadingSlash()
+	if right < left {
+		left, right = right, left
+	}
+	if _, loaded := a.pathCollisions.LoadOrStore(key+"\x00"+left+"\x00"+right, struct{}{}); loaded {
+		return
+	}
+	site.Log.Warnidf(constants.WarnBundleStandaloneCollision,
+		"%q and %q both map to %q. Using %q and ignoring %q.",
+		loser.PathInfo().PathNoLeadingSlash(),
+		winner.PathInfo().PathNoLeadingSlash(),
+		key,
+		winner.PathInfo().PathNoLeadingSlash(),
+		loser.PathInfo().PathNoLeadingSlash(),
+	)
 }
