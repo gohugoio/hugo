@@ -16,12 +16,13 @@ package constants
 // Error/Warning IDs.
 // Do not change these values.
 const (
-	WarnRenderShortcodesInHTML   = "warning-rendershortcodes-in-html"
-	WarnGoldmarkRawHTML          = "warning-goldmark-raw-html"
-	WarnPartialSuperfluousPrefix = "warning-partial-superfluous-prefix"
-	WarnHomePageIsLeafBundle     = "warning-home-page-is-leaf-bundle"
-	WarnMenuPrePostHTMLEscaped   = "warning-menu-pre-post-html-escaped"
-	WarnImageMetaNotWritten      = "warning-image-meta-not-written"
+	WarnRenderShortcodesInHTML    = "warning-rendershortcodes-in-html"
+	WarnGoldmarkRawHTML           = "warning-goldmark-raw-html"
+	WarnPartialSuperfluousPrefix  = "warning-partial-superfluous-prefix"
+	WarnHomePageIsLeafBundle      = "warning-home-page-is-leaf-bundle"
+	WarnBundleStandaloneCollision = "warning-bundle-standalone-collision"
+	WarnMenuPrePostHTMLEscaped    = "warning-menu-pre-post-html-escaped"
+	WarnImageMetaNotWritten       = "warning-image-meta-not-written"
 )
 
 // Field/method names with special meaning.
