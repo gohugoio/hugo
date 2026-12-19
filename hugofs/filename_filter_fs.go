@@ -160,7 +160,7 @@ func (fs *filenameFilterFs) Create(n string) (afero.File, error) {
 }
 
 func (fs *filenameFilterFs) Name() string {
-	return "FinameFilterFS"
+	return "filenameFilterFs"
 }
 
 func (fs *filenameFilterFs) Mkdir(n string, p os.FileMode) error {
