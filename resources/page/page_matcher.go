@@ -285,7 +285,31 @@ func resolvePathPattern(base, pattern string) (string, error) {
 	if base == "" {
 		base = "/"
 	}
-	return path.Join(base, pattern), nil
+	return path.Join(escapeGlobMeta(base), pattern), nil
+}
+
+// escapeGlobMeta escapes the glob syntax characters in s, so that a base path
+// such as "/sec[1]" only matches itself. Each character is wrapped in a
+// character class rather than escaped with a backslash, as backslashes are
+// turned into slashes on Windows.
+func escapeGlobMeta(s string) string {
+	if !strings.ContainsAny(s, `*?[{},\`) {
+		return s
+	}
+	var sb strings.Builder
+	for _, r := range s {
+		switch r {
+		case '*', '?', '[', '{', '}', ',':
+			sb.WriteByte('[')
+			sb.WriteRune(r)
+			sb.WriteByte(']')
+		case '\\':
+			sb.WriteString(`\\`)
+		default:
+			sb.WriteRune(r)
+		}
+	}
+	return sb.String()
 }
 
 func hasParentDirSegment(pattern string) bool {

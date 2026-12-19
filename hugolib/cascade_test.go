@@ -789,3 +789,55 @@ title = 'About'
 	b.AssertFileContent("public/_search/meta.json", `"/library/b1/"`)
 	b.Assert(b.FileContent("public/_search/meta.json"), qt.Not(qt.Contains), `"/about/"`)
 }
+
+func TestCascadeTargetPathRelativeGlobSyntaxInBase(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ['rss','sitemap','taxonomy','term']
+-- content/s[1]/_index.md --
++++
+title = 'S1'
+[[cascade]]
+[cascade.params]
+color = 'red'
+[cascade.target]
+kind = 'page'
+path = 'p1'
++++
+-- content/s[1]/p1.md --
++++
+title = 'p1'
++++
+-- content/s1/p1.md --
++++
+title = 'p1 in s1'
+url = '/control/'
++++
+-- content/s{2}/_index.md --
++++
+title = 'S2'
+[[cascade]]
+[cascade.params]
+color = 'blue'
+[cascade.target]
+kind = 'page'
+path = '{p1,p2}'
++++
+-- content/s{2}/p2.md --
++++
+title = 'p2'
++++
+-- layouts/page.html --
+{{ .Title }}|color: {{ .Params.color }}|
+-- layouts/list.html --
+{{ .Title }}|
+`
+
+	b := Test(t, files)
+	// The section names are urlized, "s[1]" to "s1" and "s{2}" to "s2".
+	b.AssertFileContent("public/s1/p1/index.html", "p1|color: red|")
+	b.AssertFileContent("public/control/index.html", "p1 in s1|color: |")
+	b.AssertFileContent("public/s2/p2/index.html", "p2|color: blue|")
+}

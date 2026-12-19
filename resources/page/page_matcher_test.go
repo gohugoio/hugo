@@ -15,10 +15,12 @@ package page
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/gohugoio/hugo/common/hmaps"
 	"github.com/gohugoio/hugo/common/loggers"
+	"github.com/gohugoio/hugo/hugofs/hglob"
 	"github.com/gohugoio/hugo/hugolib/sitesmatrix"
 
 	qt "github.com/frankban/quicktest"
@@ -286,10 +288,33 @@ func TestResolvePathPattern(t *testing.T) {
 		{base, "{lorem", "{lorem"},
 		{"", "lorem/**", "/lorem/**"},
 		{"/", "lorem/**", "/lorem/**"},
+		// Glob syntax in the base path is matched literally.
+		{"/sec[1]", "lorem", "/sec[[]1]/lorem"},
+		{"/sec[1]", "{a,b}", "{/sec[[]1]/a,/sec[[]1]/b}"},
+		{"/a{b},c", "lorem", "/a[{]b[}][,]c/lorem"},
+		{"/a*?", "lorem/**", "/a[*][?]/lorem/**"},
+		{`/a\b`, "lorem", `/a\\b/lorem`},
 	} {
 		got, err := resolvePathPattern(tc.base, tc.in)
 		c.Assert(err, qt.IsNil, qt.Commentf(tc.in))
 		c.Assert(got, qt.Equals, tc.want, qt.Commentf(tc.in))
+	}
+
+	for _, tc := range []struct {
+		base, in, match string
+	}{
+		{"/sec[1]", "lorem", "/sec[1]/lorem"},
+		{"/sec[1]", "{a,b}", "/sec[1]/b"},
+		{"/a{b},c", "lorem", "/a{b},c/lorem"},
+		{"/a*?", "lorem/**", "/a*?/lorem/ipsum"},
+	} {
+		p, err := resolvePathPattern(tc.base, tc.in)
+		c.Assert(err, qt.IsNil)
+		g, err := hglob.GetGlob(p)
+		c.Assert(err, qt.IsNil, qt.Commentf(p))
+		c.Assert(g.Match(tc.match), qt.IsTrue, qt.Commentf(p))
+		// Without the escaping, "/sec[1]" would match "/sec1".
+		c.Assert(g.Match(strings.Replace(tc.match, tc.base, "/sec1", 1)), qt.IsFalse, qt.Commentf(p))
 	}
 
 	for _, in := range []string{"../**", "a/../b", "{lorem,../ipsum}", "/a/../b", "**/../b", "{/a,..}", "{a,b}/../c"} {
