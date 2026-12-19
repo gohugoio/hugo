@@ -1,0 +1,57 @@
+# Test completion of the path argument in hugo new content.
+
+hugo __complete new content ''
+stdout '^about.md$'
+stdout '^posts/$'
+! stdout 'hidden|archetypes|docs'
+stdout '^:6$'
+
+hugo __complete new content a
+stdout '^about.md$'
+! stdout 'posts'
+stdout '^:4$'
+
+hugo __complete new content posts/
+stdout '^posts/first.md$'
+stdout '^:4$'
+
+hugo __complete new content docs/posts/
+stdout '^docs/posts/first.md$'
+
+hugo __complete new content nosuchdir/
+! stdout 'nosuchdir'
+stdout '^:4$'
+
+hugo __complete new content about.md ''
+! stdout 'posts'
+stdout '^:4$'
+
+hugo __complete new content --contentDir other ''
+stdout '^foo.md$'
+! stdout 'about'
+
+# Warnings must not end up in the completions.
+hugo __complete new content --config warn.toml ''
+stdout '^about.md$'
+! stdout 'WARN|deprecated'
+
+# No resources etc. should be created.
+! exists resources
+! exists public
+! exists .hugo_build.lock
+
+cd $WORK/empty
+hugo __complete new content ''
+stdout '^:1$'
+
+-- hugo.toml --
+contentDir = "docs"
+-- warn.toml --
+contentDir = "docs"
+languageCode = "en"
+-- archetypes/default.md --
+-- docs/about.md --
+-- docs/.hidden --
+-- docs/posts/first.md --
+-- other/foo.md --
+-- empty/README.md --

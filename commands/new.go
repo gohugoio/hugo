@@ -24,6 +24,7 @@ import (
 	"github.com/gohugoio/hugo/config"
 	"github.com/gohugoio/hugo/create"
 	"github.com/gohugoio/hugo/create/skeletons"
+	"github.com/spf13/afero"
 	"github.com/spf13/cobra"
 )
 
@@ -66,7 +67,7 @@ Ensure you run this within the root directory of your project.`,
 						if len(args) != 0 {
 							return []string{}, cobra.ShellCompDirectiveNoFileComp
 						}
-						return []string{}, cobra.ShellCompDirectiveNoFileComp | cobra.ShellCompDirectiveFilterDirs
+						return completeContentPath(cmd, r, toComplete)
 					}
 					cmd.Flags().StringVarP(&contentType, "kind", "k", "", "content type to create")
 					cmd.Flags().String("editor", "", "edit new content with this editor, if provided")
@@ -165,6 +166,52 @@ This generates a functional theme including template examples and sample content
 	}
 
 	return c
+}
+
+// completeContentPath completes toComplete relative to the project's content directory.
+func completeContentPath(cmd *cobra.Command, r *rootCommand, toComplete string) ([]string, cobra.ShellCompDirective) {
+	cd := &simplecobra.Commandeer{CobraCommand: cmd}
+
+	// Cobra doesn't invoke PreRun for completions.
+	// Any log output to stdout would end up as completions.
+	r.quiet = true
+	if err := r.PreRun(cd, cd); err != nil {
+		return nil, cobra.ShellCompDirectiveError
+	}
+	defer r.Close()
+
+	h, err := r.Hugo(flagsToCfg(cd, nil))
+	if err != nil {
+		return nil, cobra.ShellCompDirectiveError
+	}
+
+	dir, prefix := filepath.Split(toComplete)
+	_, absDir, err := h.BaseFs.AbsProjectContentDir(dir)
+	if err != nil {
+		return nil, cobra.ShellCompDirectiveError
+	}
+
+	directive := cobra.ShellCompDirectiveNoFileComp
+	fis, err := afero.ReadDir(h.Fs.Source, absDir)
+	if err != nil {
+		// The target directory may not exist yet.
+		return nil, directive
+	}
+
+	var completions []string
+	for _, fi := range fis {
+		name := fi.Name()
+		if !strings.HasPrefix(name, prefix) || (prefix == "" && strings.HasPrefix(name, ".")) {
+			continue
+		}
+		if fi.IsDir() {
+			name += "/"
+			directive |= cobra.ShellCompDirectiveNoSpace
+		}
+		completions = append(completions, dir+name)
+	}
+
+	return completions, directive
 }
 
 type newCommand struct {
