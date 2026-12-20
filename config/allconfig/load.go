@@ -376,11 +376,19 @@ func (l *configLoader) loadConfigMain(d ConfigSourceDescriptor) (config.LoadConf
 
 	if names != nil {
 		for _, name := range names {
+			if name == "" {
+				continue
+			}
 			var filename string
 			filename, err := l.loadConfig(name)
 			if err == nil {
 				res.ConfigFiles = append(res.ConfigFiles, filename)
-			} else if err != ErrNoConfigFile {
+			} else if err == ErrNoConfigFile {
+				// The file was named explicitly (e.g. --config), so a missing
+				// file is an error and not a reason to fall back to the
+				// defaults.
+				return res, l.ModulesConfig, fmt.Errorf("config file %q not found", name)
+			} else {
 				return res, l.ModulesConfig, l.wrapFileError(err, filename)
 			}
 		}

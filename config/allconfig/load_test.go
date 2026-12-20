@@ -3,8 +3,10 @@ package allconfig
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/gohugoio/hugo/config"
 	"github.com/spf13/afero"
 )
 
@@ -67,5 +69,38 @@ weight = 4
 		if err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+func TestLoadConfigExplicitFilenameMustExist(t *testing.T) {
+	tempDir := t.TempDir()
+	flags := config.New()
+	flags.Set("workingDir", tempDir)
+	fs := afero.NewMemMapFs()
+	if err := fs.MkdirAll(tempDir, 0o777); err != nil {
+		t.Fatal(err)
+	}
+
+	missing := filepath.Join(tempDir, "does-not-exist.toml")
+	_, err := LoadConfig(ConfigSourceDescriptor{
+		Fs:          fs,
+		Flags:       flags,
+		Filename:    missing,
+		Environment: "production",
+	})
+	if err == nil {
+		t.Fatal("expected an error when a config file given explicitly does not exist")
+	}
+	if !strings.Contains(err.Error(), "does-not-exist.toml") {
+		t.Fatalf("error should name the missing config file, got: %v", err)
+	}
+
+	// No config file named explicitly: a missing default config file is fine.
+	if _, err := LoadConfig(ConfigSourceDescriptor{
+		Fs:          fs,
+		Flags:       flags,
+		Environment: "production",
+	}); err != nil {
+		t.Fatalf("unexpected error without an explicit config file: %v", err)
 	}
 }
