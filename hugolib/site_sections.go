@@ -17,6 +17,33 @@ import (
 	"github.com/gohugoio/hugo/resources/page"
 )
 
+var sectionsMainKey = "/pags/sectionsmain"
+
+// SectionsMain returns the section pages for the sections listed by MainSections,
+// in the same order. Sections without pages are omitted.
+func (s *Site) SectionsMain() page.Pages {
+	s.CheckReady()
+
+	v, err := s.pageMap.getOrCreatePagesFromCache(nil, sectionsMainKey, func(string) (page.Pages, error) {
+		sections := s.Sections()
+		main := s.conf.C.MainSections
+		pages := make(page.Pages, 0, len(main))
+		for _, name := range main {
+			for _, p := range sections {
+				if p.Section() == name {
+					pages = append(pages, p)
+					break
+				}
+			}
+		}
+		return pages, nil
+	})
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
+
 // Sections returns the top level sections.
 func (s *Site) Sections() page.Pages {
 	s.CheckReady()

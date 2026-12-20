@@ -108,6 +108,9 @@ type Site interface {
 	// The main sections in the site.
 	MainSections() []string
 
+	// Returns the section pages for the main sections, in the same order.
+	SectionsMain() Pages
+
 	// Returns the Params configured for this site.
 	Params() hmaps.Params
 
@@ -283,6 +286,10 @@ func (s *siteWrapper) MainSections() []string {
 	return s.s.MainSections()
 }
 
+func (s *siteWrapper) SectionsMain() Pages {
+	return s.s.SectionsMain()
+}
+
 func (s *siteWrapper) Params() hmaps.Params {
 	return s.s.Params()
 }
@@ -393,6 +400,10 @@ func (t testSite) Dimension(d string) SiteDimension {
 }
 
 func (t testSite) MainSections() []string {
+	return nil
+}
+
+func (t testSite) SectionsMain() Pages {
 	return nil
 }
 

@@ -182,3 +182,148 @@ title: content/s1.md
 	b.AssertFileContent("public/s1.html", "content/s1.md")
 	b.AssertFileContent("public/s1/p1.html", "content/s1/p1.md")
 }
+
+func TestSiteSectionsMain(t *testing.T) {
+	t.Parallel()
+	const homeTemplate = `SectionsMain: {{ range site.SectionsMain }}{{ .Section }}={{ .Title }};{{ end }}|Len: {{ len site.SectionsMain }}|Pages: {{ range site.SectionsMain }}{{ .RegularPages | len }}{{ end }}`
+	t.Run("default", func(t *testing.T) {
+		t.Parallel()
+		files := `
+-- hugo.toml --
+disableKinds = ['RSS','sitemap','taxonomy','term']
+-- content/_index.md --
+-- content/books/b1.md --
+-- content/books/b2.md --
+-- content/films/f1.md --
+-- content/films/f2.md --
+-- content/films/f3.md --
+-- layouts/home.html --
+` + homeTemplate + `
+-- layouts/section.html --
+{{ .Title }}
+-- layouts/page.html --
+{{ .Title }}
+`
+		b := NewIntegrationTestBuilder(IntegrationTestConfig{T: t, TxtarString: files}).Build()
+		b.AssertFileContent("public/index.html",
+			"SectionsMain: films=Films;|Len: 1|Pages: 3")
+	})
+	t.Run("defined in params", func(t *testing.T) {
+		t.Parallel()
+		files := `
+-- hugo.toml --
+disableKinds = ['RSS','sitemap','taxonomy','term']
+title = "Site"
+[params]
+mainSections=["films", "books"]
+-- content/_index.md --
+-- content/books/b1.md --
+-- content/films/f1.md --
+-- content/films/f2.md --
+-- layouts/home.html --
+` + homeTemplate + `
+MainSections: {{ site.MainSections }}
+-- layouts/section.html --
+{{ .Title }}
+-- layouts/page.html --
+{{ .Title }}
+`
+		b := NewIntegrationTestBuilder(IntegrationTestConfig{T: t, TxtarString: files}).Build()
+		b.AssertFileContent("public/index.html",
+			"SectionsMain: films=Films;books=Books;|Len: 2|Pages: 21",
+			"MainSections: [films books]")
+	})
+	t.Run("missing section skipped", func(t *testing.T) {
+		t.Parallel()
+
+		files := `
+-- hugo.toml --
+disableKinds = ['RSS','sitemap','taxonomy','term']
+[params]
+mainSections=["nosuchsection", "films"]
+-- content/_index.md --
+-- content/films/f1.md --
+-- layouts/home.html --
+` + homeTemplate + `
+-- layouts/section.html --
+{{ .Title }}
+-- layouts/page.html --
+{{ .Title }}
+`
+
+		b := NewIntegrationTestBuilder(IntegrationTestConfig{T: t, TxtarString: files}).Build()
+		b.AssertFileContent("public/index.html", "SectionsMain: films=Films;|Len: 1|Pages: 1")
+	})
+
+	t.Run("section without regular pages", func(t *testing.T) {
+		t.Parallel()
+
+		files := `
+-- hugo.toml --
+disableKinds = ['RSS','sitemap','taxonomy','term']
+[params]
+mainSections=["empty"]
+-- content/_index.md --
+-- content/empty/_index.md --
+-- layouts/home.html --
+` + homeTemplate + `
+-- layouts/section.html --
+{{ .Title }}
+-- layouts/page.html --
+{{ .Title }}
+`
+
+		b := NewIntegrationTestBuilder(IntegrationTestConfig{T: t, TxtarString: files}).Build()
+		b.AssertFileContent("public/index.html", "SectionsMain: empty=;|Len: 1|Pages: 0")
+	})
+
+	t.Run("no matches", func(t *testing.T) {
+		t.Parallel()
+		files := `
+-- hugo.toml --
+disableKinds = ['RSS','sitemap','taxonomy','term']
+[params]
+mainSections=["nosuchsection"]
+-- content/_index.md --
+-- layouts/home.html --
+{{ range site.SectionsMain }}{{ .Title }}{{ end }}|IsNil: {{ site.SectionsMain | eq nil }}|MainSections: {{ site.MainSections }}
+`
+		b := NewIntegrationTestBuilder(IntegrationTestConfig{T: t, TxtarString: files}).Build()
+		b.AssertFileContent("public/index.html", "|IsNil: false|MainSections: [nosuchsection]")
+	})
+	t.Run("multilingual", func(t *testing.T) {
+		t.Parallel()
+		files := `
+-- hugo.toml --
+disableKinds = ['RSS','sitemap','taxonomy','term']
+defaultContentLanguage = "en"
+[languages.en]
+title = "English"
+weight = 1
+contentDir = "content/en"
+[languages.en.params]
+mainSections=["films", "books"]
+[languages.nn]
+title = "Nynorsk"
+weight = 2
+contentDir = "content/nn"
+[languages.nn.params]
+mainSections=["bøker"]
+-- content/en/_index.md --
+-- content/en/books/b1.md --
+-- content/en/films/f1.md --
+-- content/nn/_index.md --
+-- content/nn/bøker/b1.md --
+-- content/nn/filmer/f1.md --
+-- layouts/home.html --
+` + homeTemplate + `
+-- layouts/section.html --
+{{ .Title }}
+-- layouts/page.html --
+{{ .Title }}
+`
+		b := NewIntegrationTestBuilder(IntegrationTestConfig{T: t, TxtarString: files}).Build()
+		b.AssertFileContent("public/index.html", "SectionsMain: films=Films;books=Books;|Len: 2|Pages: 11")
+		b.AssertFileContent("public/nn/index.html", "SectionsMain: bøker=Bøkers;|Len: 1|Pages: 1")
+	})
+}
