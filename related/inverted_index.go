@@ -148,6 +148,10 @@ type Document interface {
 	// Name is used as an tiebreaker if both Weight and PublishDate are
 	// the same.
 	Name() string
+
+	// Path is used as a tiebreaker if Weight, PublishDate and Name are
+	// the same.
+	Path() string
 }
 
 // FragmentProvider is an optional interface that can be implemented by a Document.
@@ -339,6 +343,9 @@ func (r ranks) Swap(i, j int) { r[i], r[j] = r[j], r[i] }
 func (r ranks) Less(i, j int) bool {
 	if r[i].Weight == r[j].Weight {
 		if r[i].Doc.PublishDate().Equal(r[j].Doc.PublishDate()) {
+			if r[i].Doc.Name() == r[j].Doc.Name() {
+				return r[i].Doc.Path() < r[j].Doc.Path()
+			}
 			return r[i].Doc.Name() < r[j].Doc.Name()
 		}
 		return r[i].Doc.PublishDate().After(r[j].Doc.PublishDate())

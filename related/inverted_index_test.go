@@ -30,6 +30,7 @@ type testDoc struct {
 	keywords map[string][]string
 	date     time.Time
 	name     string
+	path     string
 }
 
 func (d *testDoc) String() string {
@@ -47,6 +48,10 @@ func (d *testDoc) String() string {
 
 func (d *testDoc) Name() string {
 	return d.name
+}
+
+func (d *testDoc) Path() string {
+	return d.path
 }
 
 func newTestDoc(name string, keywords ...string) *testDoc {
@@ -229,6 +234,29 @@ func TestSearch(t *testing.T) {
 		c.Assert(len(m), qt.Equals, 10)
 		for i := range 10 {
 			c.Assert(m[i].Name(), qt.Equals, fmt.Sprintf("doc%d", i))
+		}
+	})
+
+	t.Run("searchdoc-keywords-same-date-and-name", func(t *testing.T) {
+		c := qt.New(t)
+		idx := NewInvertedIndex(config)
+
+		date := time.Now()
+
+		doc := newTestDocWithDate("keywords", date, "a", "b")
+		doc.name = "thedoc"
+
+		for i := range 10 {
+			docc := *doc
+			docc.path = fmt.Sprintf("/p%d", i)
+			idx.Add(context.Background(), &docc)
+		}
+
+		m, err := idx.Search(context.Background(), SearchOpts{Document: doc, Indices: []string{"keywords"}})
+		c.Assert(err, qt.IsNil)
+		c.Assert(len(m), qt.Equals, 10)
+		for i := range 10 {
+			c.Assert(m[i].Path(), qt.Equals, fmt.Sprintf("/p%d", i))
 		}
 	})
 }

@@ -410,6 +410,47 @@ Related: {{ range site.RegularPages.Related . }}{{ .Title }} {{ end }}
 	b.AssertFileContent("public/p2/index.html", "Related: p1 p3")
 }
 
+// See issue 15799.
+func TestRelatedOrderTiebreakerPath(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = 'https://example.org/'
+disableKinds = ['home', 'rss', 'sitemap', 'taxonomy', 'term']
+[related]
+includeNewer = true
+threshold = 80
+toLower = true
+[[related.indices]]
+name = 'topics'
+weight = 1
+-- content/a/_index.md --
+---
+title: Shortcodes
+params:
+  topics: [shortcode]
+---
+-- content/b/_index.md --
+---
+title: Shortcodes
+params:
+  topics: [shortcode]
+---
+-- content/c/_index.md --
+---
+title: Shortcode templates
+params:
+  topics: [shortcode]
+---
+-- layouts/list.html --
+{{ $p := . }}{{ range seq 20 }}{{ range site.Pages.Related $p }}{{ .RelPermalink }} {{ end }}|{{ end }}
+`
+	b := hugolib.Test(t, files)
+
+	b.AssertFileContent("public/c/index.html", strings.Repeat("/a/ /b/ |", 20))
+}
+
 func BenchmarkRelatedSite(b *testing.B) {
 	var files strings.Builder
 	files.WriteString(`
