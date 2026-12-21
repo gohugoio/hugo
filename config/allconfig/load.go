@@ -31,6 +31,7 @@ import (
 	"github.com/gohugoio/hugo/common/paths"
 	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/config"
+	"github.com/gohugoio/hugo/config/security"
 	"github.com/gohugoio/hugo/helpers"
 	hglob "github.com/gohugoio/hugo/hugofs/hglob"
 	"github.com/gohugoio/hugo/modules"
@@ -135,6 +136,12 @@ type ConfigSourceDescriptor struct {
 
 	// If set, skip the npm pack staleness check (used by hugo mod npm pack).
 	SkipNpmCheck bool
+
+	// Optional overrides from the invoking root project config (e.g. during
+	// recursive "hugo mod get ./..."), preventing nested configs from setting
+	// Go module environment variables or security policies.
+	OverrideModuleEnv *modules.Config
+	OverrideSecurity  *security.Config
 }
 
 func (d ConfigSourceDescriptor) configFilenames() []string {
@@ -476,7 +483,11 @@ func (l *configLoader) loadModules(configs *Configs, ignoreModuleDoesNotExist bo
 		ignoreVendor, _ = hglob.GetGlob(hglob.NormalizePath(s))
 	}
 
-	ex := hexec.New(conf.Security, workingDir, l.Logger)
+	sec := conf.Security
+	if l.OverrideSecurity != nil {
+		sec = *l.OverrideSecurity
+	}
+	ex := hexec.New(sec, workingDir, l.Logger)
 
 	hook := func(m *modules.ModulesConfig) error {
 		for _, tc := range m.AllModules {
@@ -495,6 +506,15 @@ func (l *configLoader) loadModules(configs *Configs, ignoreModuleDoesNotExist bo
 		return nil
 	}
 
+	modCfg := conf.Module
+	if l.OverrideModuleEnv != nil {
+		modCfg.Auth = l.OverrideModuleEnv.Auth
+		modCfg.Proxy = l.OverrideModuleEnv.Proxy
+		modCfg.Private = l.OverrideModuleEnv.Private
+		modCfg.NoProxy = l.OverrideModuleEnv.NoProxy
+		modCfg.Workspace = l.OverrideModuleEnv.Workspace
+	}
+
 	modulesClient := modules.NewClient(modules.ClientConfig{
 		Fs:                       l.Fs,
 		Logger:                   l.Logger,
@@ -506,7 +526,7 @@ func (l *configLoader) loadModules(configs *Configs, ignoreModuleDoesNotExist bo
 		Environment:              l.Environment,
 		CacheDir:                 conf.Caches.CacheDirModules(),
 		ModuleQueriesCache:       configs.FileCaches.ModuleQueriesCache(),
-		ModuleConfig:             conf.Module,
+		ModuleConfig:             modCfg,
 		IgnoreVendor:             ignoreVendor,
 		IgnoreModuleDoesNotExist: ignoreModuleDoesNotExist,
 	})
