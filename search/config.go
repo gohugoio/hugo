@@ -60,10 +60,10 @@ type Config struct {
 	// Split rendered HTML content into sub-page records on anchored headings (<h1..h6 id>) and <dt id> (default false).
 	Fragments bool
 
-	// Taxonomy or page param names to expose as filterable facets.
+	// Taxonomy or page param names to expose as filterable facets, e.g. tags or params.topics.
 	Facets []string
 
-	// Map of page field names (title, linktitle, summary, description, keywords, content, headings, or custom params)
+	// Map of page field names (title, linktitle, summary, description, keywords, content, headings, or custom params, e.g. params.topics)
 	// to ranking weights. Fields with weight <= 0 are omitted.
 	Fields map[string]float64
 
@@ -122,15 +122,19 @@ func DecodeConfig(in any) (Config, error) {
 	}
 
 	if hasFields {
-		fm := hmaps.CleanConfigStringMap(hmaps.ToStringMap(rawFields))
+		fm := make(map[string]any)
+		flattenFields("", hmaps.ToStringMap(rawFields), fm)
 		var decoded map[string]float64
 		if err := mapstructure.WeakDecode(fm, &decoded); err != nil {
 			return cfg, fmt.Errorf("search.fields: %w", err)
 		}
 		cfg.Fields = make(map[string]float64, len(decoded))
 		for k, w := range decoded {
+			if err := hmaps.ValidateKeyPath(k); err != nil {
+				return cfg, fmt.Errorf("invalid search.fields key: %w", err)
+			}
 			if w > 0 {
-				cfg.Fields[strings.ToLower(k)] = w
+				cfg.Fields[k] = w
 			}
 		}
 	}
@@ -166,10 +170,32 @@ func DecodeConfig(in any) (Config, error) {
 
 	for i, f := range cfg.Facets {
 		cfg.Facets[i] = strings.ToLower(strings.TrimSpace(f))
+		if err := hmaps.ValidateKeyPath(cfg.Facets[i]); err != nil {
+			return cfg, fmt.Errorf("invalid search.facets[%d]: %w", i, err)
+		}
 	}
 	cfg.Facets = hstrings.UniqueStringsReuse(cfg.Facets)
 
 	return cfg, nil
+}
+
+// flattenFields flattens nested maps in src into dst using dotted keys, so that
+// e.g. TOML's params.topics = 1 (a nested table) becomes "params.topics".
+func flattenFields(prefix string, src, dst map[string]any) {
+	for k, v := range src {
+		if k == hmaps.MergeStrategyKey {
+			continue
+		}
+		k = prefix + strings.ToLower(strings.TrimSpace(k))
+		switch vv := v.(type) {
+		case map[string]any:
+			flattenFields(k+".", vv, dst)
+		case hmaps.Params:
+			flattenFields(k+".", vv, dst)
+		default:
+			dst[k] = v
+		}
+	}
 }
 
 func decodeMatchers(in any) ([]page.PageMatcher, error) {

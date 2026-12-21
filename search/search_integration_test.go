@@ -1513,3 +1513,96 @@ Unique zephyr two.
 		assert.equal(missing.total, 0);
 	`)
 }
+
+// See issue 15783.
+func TestSearchParamsPrefix(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+facets = ["topics", "params.color", "nested.size", "params.nested.shape"]
+[[search.includes]]
+kind = "page"
+[search.fields]
+title = 1
+topics = 1
+params.color = 1
+" nested.size " = 1
+params.nested.shape = 1
+"params.keywords" = 1
+"params.mood" = 1
+-- content/a.md --
+---
+title: A
+keywords: [fm]
+mood: calm
+params:
+  topics: [zebra]
+  color: red
+  keywords: [yak]
+  nested:
+    size: large
+    shape: round
+---
+-- content/b.md --
+---
+title: B
+keywords: [yak]
+---
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+`
+	b := hugolib.Test(t, files)
+
+	b.AssertFileContent("public/_search/meta.json",
+		`"fields":["title","nested.size","params.color","params.keywords","params.mood","params.nested.shape","topics"]`,
+		`"nested.size":{"large":[0]}`,
+		`"params.color":{"red":[0]}`,
+		`"params.nested.shape":{"round":[0]}`,
+		`"topics":{"zebra":[0]}`,
+	)
+
+	b.RunPublishedSearchJS("public/_search", `
+		for (const q of ['zebra', 'red', 'large', 'round', 'calm']) {
+			const r = await s.search(q);
+			assert.deepEqual(r.results.map((x) => x.url), ['/a/'], q);
+		}
+		// params.keywords must not match the reserved keywords front matter field.
+		const r = await s.search('yak');
+		assert.deepEqual(r.results.map((x) => x.url), ['/a/']);
+	`)
+}
+
+// See issue 15783.
+func TestSearchInvalidParamNames(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name   string
+		config string
+		want   string
+	}{
+		{"facet_empty", `facets = ["tags", " "]`, `.*invalid search.facets\[1\]: must not be empty`},
+		{"facet_prefix_only", `facets = ["params."]`, `.*invalid search.facets\[0\]: "params." has an empty segment`},
+		{"field_prefix_only", "[search.fields]\n\"params.\" = 1", `.*invalid search.fields key: "params." has an empty segment`},
+		{"field_empty_segment", "[search.fields]\n\"params..topics\" = 1", `.*invalid search.fields key: "params..topics" has an empty segment`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			files := `
+-- hugo.toml --
+[search]
+enable = true
+` + tc.config
+			_, err := hugolib.TestE(t, files)
+			qt.Assert(t, err, qt.ErrorMatches, tc.want)
+		})
+	}
+}

@@ -101,6 +101,7 @@ type IndicesConfig []IndexConfig
 // IndexConfig configures an index.
 type IndexConfig struct {
 	// The index name. This directly maps to a field or Param name.
+	// Use the params. prefix to only look in Params, e.g. params.topics.
 	Name string
 
 	// The index type.
@@ -675,6 +676,12 @@ func DecodeConfig(m hmaps.Params) (Config, error) {
 		}
 		if !validTypes[c.Indices[i].Type] {
 			return c, fmt.Errorf("invalid index type %q. Must be one of %v", c.Indices[i].Type, maps.Keys(validTypes))
+		}
+		// The name is optional for fragments indices.
+		if icfg.Name != "" || c.Indices[i].Type != TypeFragments {
+			if err := hmaps.ValidateKeyPath(icfg.Name); err != nil {
+				return Config{}, fmt.Errorf("invalid related.indices[%d].name: %w", i, err)
+			}
 		}
 		if icfg.CardinalityThreshold < 0 || icfg.CardinalityThreshold > 100 {
 			return Config{}, errors.New("cardinalityThreshold threshold must be between 0 and 100")
