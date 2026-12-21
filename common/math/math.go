@@ -109,6 +109,8 @@ func DoArithmetic(a, b any, op rune) (any, error) {
 			return ai - bi, nil
 		} else if isFloat {
 			return af - bf, nil
+		} else if au < bu {
+			return -int64(bu - au), nil // may overflow
 		}
 		return au - bu, nil
 	case '*':
