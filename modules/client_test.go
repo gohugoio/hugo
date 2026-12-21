@@ -270,3 +270,16 @@ func TestClientConfigToEnv(t *testing.T) {
 		"GOAUTH=myauth",
 	})
 }
+
+func TestIsCachedGoModFile(t *testing.T) {
+	t.Parallel()
+	c := qt.New(t)
+
+	c.Assert(isCachedGoModFile(filepath.FromSlash("/cache/pkg/mod/cache/download/github.com/bep/mod/@v/v1.0.0.mod")), qt.IsTrue)
+	c.Assert(isCachedGoModFile(filepath.FromSlash("/cache/pkg/mod/cache/download/github.com/bep/mod/@v/v0.0.0-20260225095909-668663b54d09.mod")), qt.IsTrue)
+
+	c.Assert(isCachedGoModFile(filepath.FromSlash("/home/user/theme/go.mod")), qt.IsFalse)
+	c.Assert(isCachedGoModFile(filepath.FromSlash("/home/user/@v/go.mod")), qt.IsFalse)
+	c.Assert(isCachedGoModFile(filepath.FromSlash("/home/user/theme/v1.0.0.mod")), qt.IsFalse)
+	c.Assert(isCachedGoModFile(""), qt.IsFalse)
+}
