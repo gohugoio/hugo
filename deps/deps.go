@@ -123,6 +123,8 @@ type Deps struct {
 	*globalErrHandler
 }
 
+func (d *Deps) IsInternal() {}
+
 func (d Deps) Clone(s page.Site, conf config.AllProvider) (*Deps, error) {
 	d.Conf = conf
 	d.Site = s

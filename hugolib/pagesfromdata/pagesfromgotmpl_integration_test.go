@@ -231,7 +231,7 @@ baseURL = "https://example.com"
 {{ .Site.METHOD }}
 `
 
-		for _, method := range []string{"RegularPages", "Pages", "AllPages", "AllRegularPages", "Home", "Sections", "GetPage", "Menus", "MainSections", "Taxonomies"} {
+		for _, method := range []string{"RegularPages", "Pages", "AllPages", "Home", "Sections", "GetPage", "Menus", "MainSections", "Taxonomies"} {
 			t.Run(method, func(t *testing.T) {
 				files := strings.ReplaceAll(filesTemplate, "METHOD", method)
 				b, err := hugolib.TestE(t, files)

@@ -97,6 +97,8 @@ type FileMeta struct {
 	Rename func(name string, toFrom bool) (string, bool)
 }
 
+func (*FileMeta) IsInternal() {}
+
 func (m *FileMeta) Copy() *FileMeta {
 	if m == nil {
 		return NewFileMeta()

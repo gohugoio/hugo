@@ -44,6 +44,8 @@ type ContentSpec struct {
 	Cfg                 config.AllProvider
 }
 
+func (*ContentSpec) IsInternal() {}
+
 // NewContentSpec returns a ContentSpec initialized
 // with the appropriate fields from the given config.Provider.
 func NewContentSpec(cfg config.AllProvider, logger loggers.Logger, contentFs afero.Fs, ex *hexec.Exec, highlightCache highlight.Cache) (*ContentSpec, error) {

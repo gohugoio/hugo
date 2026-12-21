@@ -32,6 +32,15 @@ import (
 	"github.com/gohugoio/hugo/resources/page"
 )
 
+type sitemapSite struct {
+	page.Site
+	sitemapAbsURL func() string
+}
+
+func (s sitemapSite) SitemapAbsURL() string {
+	return s.sitemapAbsURL()
+}
+
 type siteRenderContext struct {
 	cfg *BuildCfg
 
@@ -205,7 +214,14 @@ func pageRenderer(
 		var d any = p
 		switch p.Kind() {
 		case kinds.KindSitemapIndex:
-			d = s.h.Sites
+			sites := make([]sitemapSite, len(s.h.Sites))
+			for i, site := range s.h.Sites {
+				sites[i] = sitemapSite{
+					Site:          site.siteWrapped,
+					sitemapAbsURL: site.SitemapAbsURL,
+				}
+			}
+			d = sites
 		}
 
 		if err := s.renderAndWritePage(&s.PathSpec.ProcessingStats.Pages, targetPath, p, d, templ); err != nil {

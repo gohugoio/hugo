@@ -99,6 +99,8 @@ const (
 	siteStateReady
 )
 
+var _ types.InternalMarker = (*Site)(nil)
+
 type Site struct {
 	state       siteState
 	conf        *allconfig.Config
@@ -693,7 +695,10 @@ func (s *Site) IsDefault() bool {
 
 // Returns Site currently rendering.
 func (s *Site) Current() page.Site {
-	return s.h.currentSite
+	if s.h.currentSite == nil {
+		return nil
+	}
+	return s.h.currentSite.siteWrapped
 }
 
 // MainSections returns the list of main sections.
@@ -752,7 +757,7 @@ func (s *Site) LanguagePrefix() string {
 }
 
 func (s *Site) Site() page.Site {
-	return page.WrapSite(s)
+	return s.siteWrapped
 }
 
 func (s *Site) ForEeachIdentityByName(name string, f func(identity.Identity) bool) {

@@ -131,6 +131,8 @@ type Exec struct {
 	readPathChecks *hmaps.Cache[string, bool]
 }
 
+func (*Exec) IsInternal() {}
+
 // SetNodeReadPaths sets additional absolute paths to allow reading from
 // in the Node.js permission model (e.g. Hugo module cache directories).
 func (e *Exec) SetNodeReadPaths(paths []string) {
