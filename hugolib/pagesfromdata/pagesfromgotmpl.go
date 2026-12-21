@@ -137,7 +137,7 @@ func (p *pagesFromDataTemplateContext) AddResource(v any) (string, error) {
 }
 
 func (p *pagesFromDataTemplateContext) Site() page.Site {
-	return p.p.Site
+	return page.WrapSite(p.p.Site)
 }
 
 func (p *pagesFromDataTemplateContext) Store() *hstore.Scratch {

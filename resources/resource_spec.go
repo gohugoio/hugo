@@ -124,6 +124,8 @@ type Rebuilder interface {
 	identity.IsRebuildProvider
 }
 
+var _ types.InternalMarker = (*Spec)(nil)
+
 type Spec struct {
 	*helpers.PathSpec
 

@@ -172,6 +172,9 @@ func WrapSite(s Site) Site {
 	if s == nil {
 		panic("Site is nil")
 	}
+	if sw, ok := s.(*siteWrapper); ok {
+		return sw
+	}
 	return &siteWrapper{s: s}
 }
 
@@ -248,7 +251,10 @@ func (s *siteWrapper) Sites() Sites {
 }
 
 func (s *siteWrapper) Current() Site {
-	return s.s.Current()
+	if cur := s.s.Current(); cur != nil {
+		return WrapSite(cur)
+	}
+	return nil
 }
 
 func (s *siteWrapper) IsDefault() bool {

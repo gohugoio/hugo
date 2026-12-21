@@ -273,6 +273,9 @@ type TemplInfo struct {
 	mediaTypeVariants []*TemplInfo
 }
 
+func (*TemplInfo) IsInternal()     {}
+func (*TemplateStore) IsInternal() {}
+
 func (ti *TemplInfo) SubCategory() SubCategory {
 	return ti.subCategory
 }
@@ -374,7 +377,24 @@ func (t *TemplInfo) isProbablyTheSameIDAs(other identity.Identity) bool {
 
 // Implements the additional methods in tpl.CurrentTemplateInfoOps.
 func (ti *TemplInfo) Base() tpl.CurrentTemplateInfoCommonOps {
-	return ti.base
+	if ti.base == nil {
+		return nil
+	}
+	return currentTemplateInfo{ti: ti.base}
+}
+
+func (ti *TemplInfo) CurrentTemplateInfoOps() tpl.CurrentTemplateInfoOps {
+	return currentTemplateInfo{ti: ti}
+}
+
+type currentTemplateInfo struct {
+	ti *TemplInfo
+}
+
+func (c currentTemplateInfo) Name() string     { return c.ti.Name() }
+func (c currentTemplateInfo) Filename() string { return c.ti.Filename() }
+func (c currentTemplateInfo) Base() tpl.CurrentTemplateInfoCommonOps {
+	return c.ti.Base()
 }
 
 func (ti *TemplInfo) Filename() string {
@@ -557,7 +577,7 @@ func (t *TemplateStore) ExecuteWithContextAndKey(ctx context.Context, key string
 		Parent:                 parent,
 		Level:                  level,
 		Key:                    key,
-		CurrentTemplateInfoOps: ti,
+		CurrentTemplateInfoOps: currentTemplateInfo{ti: ti},
 	}
 
 	ctx = tpl.Context.CurrentTemplate.Set(ctx, currentTi)
@@ -678,7 +698,7 @@ func (s *TemplateStore) ResolvePartialName(ctx context.Context, name string) (st
 	if cur == nil {
 		return "", fmt.Errorf("relative partial path %q can only be used from within a partial", name)
 	}
-	ti := cur.CurrentTemplateInfoOps.(*TemplInfo)
+	ti := cur.CurrentTemplateInfoOps.(currentTemplateInfo).ti
 	for ti.decoratorOwner != nil {
 		ti = ti.decoratorOwner
 	}

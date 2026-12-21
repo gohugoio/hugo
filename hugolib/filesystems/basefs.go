@@ -87,6 +87,8 @@ type BaseFs struct {
 	buildMu Lockable // <project>/.hugo_build.lock
 }
 
+func (*BaseFs) IsInternal() {}
+
 type Lockable interface {
 	Lock() (unlock func(), err error)
 }
@@ -386,6 +388,9 @@ func (d *SourceFilesystem) ReverseLookup(filename string, checkExists bool) ([]h
 	})
 	return cps, nil
 }
+
+func (*SourceFilesystems) IsInternal() {}
+func (*SourceFilesystem) IsInternal()  {}
 
 func (d *SourceFilesystem) mounts() []hugofs.FileMetaInfo {
 	var m []hugofs.FileMetaInfo

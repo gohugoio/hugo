@@ -34,6 +34,8 @@ type PathSpec struct {
 	Fs *hugofs.Fs
 }
 
+func (*PathSpec) IsInternal() {}
+
 // NewPathSpec creates a new PathSpec from the given filesystems and language.
 // If an existing BaseFs is provided, parts of that is reused.
 func NewPathSpec(fs *hugofs.Fs, cfg config.AllProvider, logger loggers.Logger, baseBaseFs *filesystems.BaseFs) (*PathSpec, error) {

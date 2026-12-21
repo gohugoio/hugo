@@ -58,6 +58,8 @@ import (
 	"github.com/gohugoio/hugo/resources/page"
 )
 
+var _ types.InternalMarker = (*HugoSites)(nil)
+
 // HugoSites represents the sites to build. Each site represents a language.
 type HugoSites struct {
 	// The current sites slice.

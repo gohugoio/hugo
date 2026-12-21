@@ -206,7 +206,7 @@ func (ns *Namespace) IncludeCached(ctx context.Context, name string, context any
 
 	if parent := tpl.Context.CurrentTemplate.Get(ctx); parent != nil {
 		for parent != nil {
-			if parent.CurrentTemplateInfoOps == ti && parent.Key == keyString {
+			if parent.CurrentTemplateInfoOps == ti.CurrentTemplateInfoOps() && parent.Key == keyString {
 				// This will deadlock if we continue.
 				return nil, fmt.Errorf("circular call stack detected in partial %q", ti.Filename())
 			}

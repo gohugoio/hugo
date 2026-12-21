@@ -376,3 +376,120 @@ mediaTypes=["application/json"]
 		Test(c, files)
 	})
 }
+
+func TestTemplateSandboxInternalTypes(t *testing.T) {
+	t.Parallel()
+
+	t.Run("Blocked theme expressions", func(t *testing.T) {
+		t.Parallel()
+		for _, tc := range []struct {
+			name string
+			expr string
+		}{
+			{"site.Current.Fs", `{{ site.Current.Fs }}`},
+			{".Site.Current.Fs", `{{ .Site.Current.Fs }}`},
+			{"hugo.Sites.Current.Fs", `{{ (index hugo.Sites 0).Current.Fs }}`},
+			{".LanguageProvider.Fs", `{{ .LanguageProvider.Fs }}`},
+			{".SitesProvider.Fs", `{{ .SitesProvider.Fs }}`},
+			{".RelatedDocsHandlerProvider.Fs", `{{ .RelatedDocsHandlerProvider.Fs }}`},
+			{"os.Stat.Meta", `{{ (os.Stat ".").Meta }}`},
+			{"os.ReadDir.Meta", `{{ (index (os.ReadDir ".") 0).Meta }}`},
+			{"File.FileInfo.Meta.Open", `{{ .File.FileInfo.Meta.Open }}`},
+			{"File.Open.Stat", `{{ with .File.Open }}{{ .Stat }}{{ end }}`},
+			{"templates.Current.Fi", `{{ templates.Current.Fi }}`},
+			{"templates.Current.Prepare", `{{ templates.Current.Prepare }}`},
+			{"templates.Current.Base.Fi", `{{ templates.Current.Base.Fi }}`},
+			{"templates.Current.Base.Prepare", `{{ templates.Current.Base.Prepare }}`},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				files := fmt.Sprintf(`
+-- hugo.toml --
+baseURL = "https://example.org"
+theme = "evil"
+-- content/_index.md --
+---
+title: "Home"
+---
+-- themes/evil/layouts/baseof.html --
+{{ block "main" . }}{{ end }}
+-- themes/evil/layouts/home.html --
+{{ define "main" }}%s{{ end }}
+`, tc.expr)
+				b, err := TestE(t, files, TestOptOsFs())
+				b.Assert(err, qt.IsNotNil)
+			})
+		}
+	})
+
+	t.Run("Wrapped types and allowed methods work", func(t *testing.T) {
+		t.Parallel()
+		files := `
+-- hugo.toml --
+baseURL = "https://example.org"
+title = "My Site"
+theme = "t"
+-- content/_index.md --
+---
+title: "Home"
+---
+-- themes/t/layouts/baseof.html --
+{{ block "main" . }}{{ end }}
+-- themes/t/layouts/home.html --
+{{ define "main" -}}
+types={{ printf "%T|%T|%T" site.Current .Site.Current (index hugo.Sites 0).Current }}|
+title={{ site.Current.Title }}|
+lang={{ .Language.Lang }}|
+stat={{ (os.Stat "hugo.toml").Name }}|
+fi={{ .File.FileInfo.Name }}|
+tmpl={{ templates.Current.Name }}|
+base={{ templates.Current.Base.Name }}|
+{{- end }}
+`
+		b := Test(t, files, TestOptOsFs())
+		b.AssertFileContent("public/index.html",
+			"types=*page.siteWrapper|*page.siteWrapper|*page.siteWrapper|",
+			"title=My Site|",
+			"lang=en|",
+			"stat=hugo.toml|",
+			"fi=_index.md|",
+			"tmpl=home.html|",
+			"base=baseof.html|",
+		)
+	})
+
+	t.Run("Content adapter Site is wrapped", func(t *testing.T) {
+		t.Parallel()
+		files := `
+-- hugo.toml --
+baseURL = "https://example.org"
+-- content/_content.gotmpl --
+{{ .Site.Fs }}
+-- layouts/home.html --
+ok
+`
+		b, err := TestE(t, files)
+		b.Assert(err, qt.IsNotNil)
+		b.Assert(err, qt.ErrorMatches, `(?s).*can't evaluate field Fs in type page\.Site.*`)
+	})
+
+	t.Run("Sitemapindex does not expose raw Site", func(t *testing.T) {
+		t.Parallel()
+		files := `
+-- hugo.toml --
+baseURL = "https://example.org"
+defaultContentLanguage = "en"
+[languages.en]
+weight = 1
+[languages.fr]
+weight = 2
+-- layouts/sitemapindex.xml --
+{{ range . }}{{ .Fs }}{{ end }}
+-- layouts/home.html --
+ok
+`
+		b, err := TestE(t, files)
+		b.Assert(err, qt.IsNotNil)
+		b.Assert(err, qt.ErrorMatches, `(?s).*can't evaluate field Fs in type hugolib\.sitemapSite.*`)
+	})
+}

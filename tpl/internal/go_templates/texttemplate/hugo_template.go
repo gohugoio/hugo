@@ -52,6 +52,7 @@ type ExecHelper interface {
 	// RedirectField returns the name of a field or method to evaluate on receiver
 	// instead of the chain receiver.name.next, and whether to redirect.
 	RedirectField(ctx context.Context, tmpl Preparer, receiver reflect.Value, name, next string) (string, bool)
+	CheckReceiver(receiver reflect.Value) error
 	OnCalled(ctx context.Context, tmpl Preparer, name string, args []reflect.Value, result reflect.Value)
 }
 
@@ -281,6 +282,12 @@ func (s *state) evalField(dot reflect.Value, fieldName string, node parse.Node, 
 	}
 
 	// Added for Hugo.
+	if s.helper != nil {
+		if err := s.helper.CheckReceiver(ptr); err != nil {
+			s.errorf("%s", err)
+		}
+	}
+
 	var first reflect.Value
 	var method reflect.Value
 	if s.helper != nil {

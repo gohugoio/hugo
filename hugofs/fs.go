@@ -62,6 +62,8 @@ type Fs struct {
 	WorkingDirWritable afero.Fs
 }
 
+func (*Fs) IsInternal() {}
+
 func NewDefault(cfg config.Provider) *Fs {
 	workingDir, publishDir := getWorkingPublishDir(cfg)
 	fs := Os
