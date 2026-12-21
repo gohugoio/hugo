@@ -14,10 +14,12 @@
 package page
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -77,6 +79,16 @@ func sortKeys(examplePage Page, v []reflect.Value, order string) []reflect.Value
 			sort.Sort(sort.Reverse(mapKeyByInt{v}))
 		} else {
 			sort.Sort(mapKeyByInt{v})
+		}
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		slices.SortFunc(v, func(a, b reflect.Value) int { return cmp.Compare(a.Uint(), b.Uint()) })
+		if order == "desc" {
+			slices.Reverse(v)
+		}
+	case reflect.Float32, reflect.Float64:
+		slices.SortFunc(v, func(a, b reflect.Value) int { return cmp.Compare(a.Float(), b.Float()) })
+		if order == "desc" {
+			slices.Reverse(v)
 		}
 	case reflect.String:
 		stringLess, close := collatorStringLess(examplePage)
@@ -203,22 +215,39 @@ func (p Pages) GroupByParam(key string, order ...string) (PagesGroup, error) {
 		if param != nil {
 			if _, ok := param.([]string); !ok {
 				keyt = reflect.TypeOf(param)
-				tmp = reflect.MakeMap(reflect.MapOf(keyt, pagesType))
 				break
 			}
 		}
 	}
-	if !tmp.IsValid() {
+	if keyt == nil {
 		return nil, nil
 	}
+
+	if hreflect.IsNumber(keyt.Kind()) {
+		// Use a key type that can hold all the numbers, so that pages are not
+		// dropped when integers and floats are mixed.
+		for _, e := range p {
+			if t := reflect.TypeOf(resource.GetParam(e, key)); t != nil && t != keyt && hreflect.IsNumber(t.Kind()) {
+				keyt = reflect.TypeFor[float64]()
+				break
+			}
+		}
+	}
+	tmp = reflect.MakeMap(reflect.MapOf(keyt, pagesType))
 
 	for _, e := range p {
 		param := resource.GetParam(e, key)
 
-		if param == nil || reflect.TypeOf(param) != keyt {
+		if param == nil {
 			continue
 		}
 		v := reflect.ValueOf(param)
+		if v.Type() != keyt {
+			if !hreflect.IsNumber(v.Kind()) || !hreflect.IsNumber(keyt.Kind()) {
+				continue
+			}
+			v = v.Convert(keyt)
+		}
 		if !tmp.MapIndex(v).IsValid() {
 			tmp.SetMapIndex(v, reflect.MakeSlice(pagesType, 0, 0))
 		}

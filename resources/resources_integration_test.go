@@ -149,6 +149,62 @@ resize 2|RelPermalink: {{ $image.RelPermalink }}|MediaType: {{ $image.MediaType 
 	)
 }
 
+// Issue #15820
+func TestGroupByParamMixedNumbers(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ['section','rss','sitemap','taxonomy','term']
+-- layouts/home.html --
+{{ define "groups" }}{{ range . }}{{ .Key }} ({{ printf "%T" .Key }}): {{ range .Pages }}{{ .Title }} {{ end }}|{{ end }}{{ end -}}
+ints: {{ template "groups" (site.RegularPages.GroupByParam "ints") }}
+ints desc: {{ template "groups" (site.RegularPages.GroupByParam "ints" "desc") }}
+mixed: {{ template "groups" (site.RegularPages.GroupByParam "mixed") }}
+mixed desc: {{ template "groups" (site.RegularPages.GroupByParam "mixed" "desc") }}
+big: {{ template "groups" (site.RegularPages.GroupByParam "big") }}
+-- content/p1.md --
+---
+title: p1
+params:
+  ints: 2
+  mixed: 2
+  big: 18446744073709551615
+---
+-- content/p2.md --
+---
+title: p2
+params:
+  ints: -1
+  mixed: -1
+---
+-- content/p3.md --
+---
+title: p3
+params:
+  ints: 10
+  mixed: 1.5
+---
+-- content/p4.md --
+---
+title: p4
+params:
+  ints: 2
+  mixed: 2.0
+---
+`
+
+	b := hugolib.Test(t, files)
+
+	b.AssertFileContent("public/index.html",
+		"ints: -1 (int): p2 |2 (int): p1 p4 |10 (int): p3 |\n",
+		"ints desc: 10 (int): p3 |2 (int): p1 p4 |-1 (int): p2 |\n",
+		"mixed: -1 (float64): p2 |1.5 (float64): p3 |2 (float64): p1 p4 |\n",
+		"mixed desc: 2 (float64): p1 p4 |1.5 (float64): p3 |-1 (float64): p2 |\n",
+		"big: 18446744073709551615 (uint64): p1 |\n",
+	)
+}
+
 // Issue #11563
 func TestGroupByParamDate(t *testing.T) {
 	t.Parallel()

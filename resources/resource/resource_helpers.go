@@ -14,6 +14,7 @@
 package resource
 
 import (
+	"math"
 	"strings"
 	"time"
 
@@ -52,6 +53,12 @@ func getParam(r Resource, key string, stringToLower bool) any {
 		}
 		return val
 	case int64, int32, int16, int8, int:
+		return cast.ToInt(v)
+	case uint64, uint32, uint16, uint8, uint:
+		// YAML decodes non-negative integers as uint64.
+		if u := cast.ToUint64(v); u > math.MaxInt {
+			return u
+		}
 		return cast.ToInt(v)
 	case float64, float32:
 		return cast.ToFloat64(v)
