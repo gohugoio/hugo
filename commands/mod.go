@@ -266,13 +266,26 @@ Run "go help get" for more information. All flags available for "go get" is also
 							return err
 						}
 
-						// Sanity chesimplecobra. We do recursive walking and want to avoid
+						// Sanity check. We do recursive walking and want to avoid
 						// accidents.
 						if len(dirname) < 5 {
 							return errors.New("must not be run from the file system root")
 						}
 
-						filepath.Walk(dirname, func(path string, info os.FileInfo, err error) error {
+						rootCfg := config.New()
+						rootCfg.Set("workingDir", dirname)
+						rootConf, err := r.ConfigFromProvider(configKey{counter: r.configVersionID.Load()}, flagsToCfg(cd, rootCfg))
+						if err != nil {
+							return err
+						}
+
+						rootMod := rootConf.configs.Base.Module
+						rootSec := rootConf.configs.Base.Security
+
+						return filepath.Walk(dirname, func(path string, info os.FileInfo, err error) error {
+							if err != nil {
+								return err
+							}
 							if info.IsDir() {
 								return nil
 							}
@@ -280,20 +293,30 @@ Run "go help get" for more information. All flags available for "go get" is also
 								// Found a module.
 								dir := filepath.Dir(path)
 
-								cfg := config.New()
-								cfg.Set("workingDir", dir)
-								conf, err := r.ConfigFromProvider(configKey{counter: r.configVersionID.Add(1)}, flagsToCfg(cd, cfg))
-								if err != nil {
-									return err
+								var conf *commonConfig
+								if dir == dirname {
+									conf = rootConf
+								} else {
+									cfg := config.New()
+									cfg.Set("workingDir", dir)
+									conf, err = r.ConfigFromProvider(
+										configKey{
+											counter:           r.configVersionID.Add(1),
+											overrideModuleEnv: &rootMod,
+											overrideSecurity:  &rootSec,
+										},
+										flagsToCfg(cd, cfg),
+									)
+									if err != nil {
+										return err
+									}
 								}
 								r.Println("Update module in", conf.configs.Base.WorkingDir)
 								client := conf.configs.ModulesClient
 								return client.Get(args...)
-
 							}
 							return nil
 						})
-						return nil
 					} else {
 						conf, err := r.ConfigFromProvider(configKey{counter: r.configVersionID.Load()}, flagsToCfg(cd, nil))
 						if err != nil {
