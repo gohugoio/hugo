@@ -268,8 +268,8 @@ type DeprecatedPageMetaProvider interface {
 
 // NamedPageMetaValue returns a named metadata value from a PageMetaResource.
 // This is currently only used to generate keywords for related content.
-// If nameLower is not one of the metadata interface methods, we
-// look in Params.
+// If nameLower is prefixed with "params." or is not one of the metadata
+// interface methods, we look in Params.
 func NamedPageMetaValue(p PageMetaLanguageResource, nameLower string) (any, bool, error) {
 	var (
 		v   any
@@ -316,8 +316,7 @@ func NamedPageMetaValue(p PageMetaLanguageResource, nameLower string) (any, bool
 	case "weight":
 		v = p.Weight()
 	default:
-		// Try params.
-		v, err = resource.Param(p, nil, nameLower)
+		v, err = ParamValue(p, nameLower)
 		if v == nil {
 			return nil, false, nil
 		}

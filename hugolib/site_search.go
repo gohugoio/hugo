@@ -39,6 +39,7 @@ import (
 	"github.com/gohugoio/hugo/identity"
 	"github.com/gohugoio/hugo/media"
 	"github.com/gohugoio/hugo/resources"
+	"github.com/gohugoio/hugo/resources/page"
 	"github.com/gohugoio/hugo/resources/resource"
 	"github.com/gohugoio/hugo/search"
 	"github.com/gohugoio/hugo/tpl"
@@ -419,7 +420,6 @@ func extractSearchPageInput(ctx context.Context, p *pageState, cfg search.Config
 		}
 	}
 
-	params := p.Params()
 	for fieldName, w := range cfg.Fields {
 		if w <= 0 {
 			continue
@@ -428,7 +428,7 @@ func extractSearchPageInput(ctx context.Context, p *pageState, cfg search.Config
 		case "title", "linktitle", "summary", "description", "keywords", "content", "headings":
 			continue
 		}
-		if val, ok := params[fieldName]; ok && val != nil {
+		if val, _ := page.ParamValue(p, fieldName); val != nil {
 			if in.ExtraFields == nil {
 				in.ExtraFields = make(map[string]string)
 			}
@@ -442,7 +442,7 @@ func extractSearchPageInput(ctx context.Context, p *pageState, cfg search.Config
 
 	if len(cfg.Facets) > 0 {
 		for _, facet := range cfg.Facets {
-			if val, ok := params[facet]; ok && val != nil {
+			if val, _ := page.ParamValue(p, facet); val != nil {
 				sl := types.ToStringSlicePreserveString(val)
 				if len(sl) > 0 {
 					if in.Facets == nil {

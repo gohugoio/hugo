@@ -19,6 +19,7 @@ import (
 	"strings"
 	"testing"
 
+	qt "github.com/frankban/quicktest"
 	"github.com/gohugoio/hugo/hugolib"
 )
 
@@ -460,5 +461,113 @@ keywords: ['k%d']
 		bb := hugolib.NewIntegrationTestBuilder(cfg)
 		b.StartTimer()
 		bb.Build()
+	}
+}
+
+// See issue 15783.
+func TestRelatedIndicesParamsPrefix(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ['home', 'section', 'taxonomy', 'term', 'rss', 'sitemap']
+[related]
+  includeNewer = true
+  threshold = 0
+[[related.indices]]
+  name = 'INDEX_NAME'
+  weight = 100
+-- content/a.md --
+---
+title: a
+keywords: [fm]
+params:
+  topics: [zebra]
+  keywords: [yak]
+  nested:
+    topics: [lion]
+---
+-- content/b.md --
+---
+title: b
+keywords: [fm]
+params:
+  topics: [zebra]
+---
+-- content/c.md --
+---
+title: c
+params:
+  keywords: [yak]
+---
+-- content/d.md --
+---
+title: d
+params:
+  nested:
+    topics: [lion]
+---
+-- content/e.md --
+---
+title: e
+genres: [jazz]
+---
+-- content/f.md --
+---
+title: f
+genres: [jazz]
+---
+-- layouts/page.html --
+Related: {{ range site.RegularPages.Related . }}{{ .Title }}|{{ end }}
+`
+
+	for _, tc := range []struct {
+		name string
+		page string
+		want string
+	}{
+		{"topics", "a", "Related: b|"},
+		{"params.topics", "a", "Related: b|"},
+		{"nested.topics", "a", "Related: d|"},
+		{"params.nested.topics", "a", "Related: d|"},
+		{"keywords", "a", "Related: b|"},
+		{"params.keywords", "a", "Related: c|"},
+		// Custom field set outside params, i.e. .Params.genres in templates.
+		{"genres", "e", "Related: f|"},
+		{"params.genres", "e", "Related: f|"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			b := hugolib.Test(t, strings.ReplaceAll(files, "INDEX_NAME", tc.name))
+			b.AssertFileContent("public/"+tc.page+"/index.html", tc.want)
+		})
+	}
+}
+
+// See issue 15783.
+func TestRelatedIndicesInvalidName(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+[[related.indices]]
+  name = 'INDEX_NAME'
+  weight = 100
+`
+
+	for _, tc := range []struct {
+		desc string
+		name string
+		want string
+	}{
+		{"empty", "", `.*invalid related.indices\[0\].name: must not be empty`},
+		{"prefix_only", "params.", `.*invalid related.indices\[0\].name: "params." has an empty segment`},
+		{"empty_segment", "params..topics", `.*invalid related.indices\[0\].name: "params..topics" has an empty segment`},
+	} {
+		t.Run(tc.desc, func(t *testing.T) {
+			t.Parallel()
+			_, err := hugolib.TestE(t, strings.ReplaceAll(files, "INDEX_NAME", tc.name))
+			qt.Assert(t, err, qt.ErrorMatches, tc.want)
+		})
 	}
 }
