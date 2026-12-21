@@ -22,6 +22,7 @@ import (
 	qt "github.com/frankban/quicktest"
 	"github.com/gohugoio/hugo/config"
 	"github.com/gohugoio/hugo/config/testconfig"
+	"github.com/gohugoio/hugo/minifiers"
 	"github.com/gohugoio/hugo/parser"
 )
 
@@ -41,6 +42,7 @@ func TestConfig(t *testing.T) {
 	conf := testconfig.GetTestConfigs(nil, v).Base.Minify
 
 	c.Assert(conf.MinifyOutput, qt.Equals, false)
+	c.Assert(conf.Minifier, qt.Equals, "tdewolff")
 
 	// explicitly set value
 	c.Assert(conf.Tdewolff.HTML.KeepWhitespace, qt.Equals, false)
@@ -61,11 +63,13 @@ func TestConfigDeprecations(t *testing.T) {
 	v.Set("minify", false)
 	conf := testconfig.GetTestConfigs(nil, v).Base.Minify
 	c.Assert(conf.MinifyOutput, qt.Equals, false)
+	c.Assert(conf.Minifier, qt.Equals, "tdewolff")
 
 	v = config.New()
 	v.Set("minifyoutput", false)
 	conf = testconfig.GetTestConfigs(nil, v).Base.Minify
 	c.Assert(conf.MinifyOutput, qt.Equals, false)
+	c.Assert(conf.Minifier, qt.Equals, "tdewolff")
 
 	// Test non-default values of deprecated root keys.
 	v = config.New()
@@ -159,4 +163,21 @@ func TestConfigMarshalJSONOmitsInternalKeys(t *testing.T) {
 		"templateDelims",
 	})
 	c.Assert(m.Tdewolff, qt.HasLen, 6)
+}
+
+func TestConfigMinifierOption(t *testing.T) {
+	c := qt.New(t)
+
+	v := config.New()
+	v.Set("minify", map[string]any{
+		"minifier": "myminify",
+	})
+	conf := testconfig.GetTestConfigs(nil, v).Base.Minify
+	c.Assert(conf.Minifier, qt.Equals, "myminify")
+
+	// Invalid minifier value returns error.
+	_, err := minifiers.DecodeConfig(map[string]any{
+		"minifier": "unknown",
+	})
+	c.Assert(err, qt.ErrorMatches, `.*invalid minify\.minifier.*`)
 }

@@ -20,6 +20,8 @@ import (
 	"testing"
 
 	qt "github.com/frankban/quicktest"
+	"github.com/gohugoio/hugo/cache/dynacache"
+	"github.com/gohugoio/hugo/common/loggers"
 	"github.com/gohugoio/hugo/config"
 	"github.com/gohugoio/hugo/config/testconfig"
 	"github.com/gohugoio/hugo/media"
@@ -30,7 +32,7 @@ import (
 
 func TestNew(t *testing.T) {
 	c := qt.New(t)
-	m, _ := minifiers.New(media.DefaultTypes, output.DefaultFormats, testconfig.GetTestConfig(afero.NewMemMapFs(), nil))
+	m, _ := minifiers.New(media.DefaultTypes, output.DefaultFormats, testconfig.GetTestConfig(afero.NewMemMapFs(), nil), nil)
 
 	var rawJS string
 	var minJS string
@@ -82,7 +84,7 @@ func TestConfigureMinify(t *testing.T) {
 			},
 		},
 	})
-	m, _ := minifiers.New(media.DefaultTypes, output.DefaultFormats, testconfig.GetTestConfig(afero.NewMemMapFs(), v))
+	m, _ := minifiers.New(media.DefaultTypes, output.DefaultFormats, testconfig.GetTestConfig(afero.NewMemMapFs(), v), nil)
 
 	for _, test := range []struct {
 		tp                media.Type
@@ -107,7 +109,7 @@ func TestConfigureMinify(t *testing.T) {
 
 func TestJSONRoundTrip(t *testing.T) {
 	c := qt.New(t)
-	m, _ := minifiers.New(media.DefaultTypes, output.DefaultFormats, testconfig.GetTestConfig(nil, nil))
+	m, _ := minifiers.New(media.DefaultTypes, output.DefaultFormats, testconfig.GetTestConfig(nil, nil), nil)
 
 	for _, test := range []string{`{
     "glossary": {
@@ -145,7 +147,7 @@ func TestJSONRoundTrip(t *testing.T) {
 func TestBugs(t *testing.T) {
 	c := qt.New(t)
 	v := config.New()
-	m, _ := minifiers.New(media.DefaultTypes, output.DefaultFormats, testconfig.GetTestConfig(nil, v))
+	m, _ := minifiers.New(media.DefaultTypes, output.DefaultFormats, testconfig.GetTestConfig(nil, v), nil)
 
 	for _, test := range []struct {
 		tp                media.Type
@@ -167,4 +169,58 @@ func TestBugs(t *testing.T) {
 		c.Assert(m.Minify(test.tp, &b, strings.NewReader(test.rawString)), qt.IsNil)
 		c.Assert(b.String(), qt.Equals, test.expectedMinString)
 	}
+}
+
+func TestMyMinify(t *testing.T) {
+	c := qt.New(t)
+	memCache := dynacache.New(dynacache.Options{Log: loggers.NewDefault()})
+	t.Cleanup(memCache.Stop)
+
+	v := config.New()
+	v.Set("minify", map[string]any{
+		"minifier": "myminify",
+	})
+	m, err := minifiers.New(media.DefaultTypes, output.DefaultFormats, testconfig.GetTestConfig(afero.NewMemMapFs(), v), memCache)
+	c.Assert(err, qt.IsNil)
+	c.Assert(m.Key(), qt.Equals, "myminify")
+
+	for _, test := range []struct {
+		tp   media.Type
+		in   string
+		want string
+	}{
+		{media.Builtin.HTMLType, "<div>\n  <p>Hello   <strong>world</strong>!</p>\n</div>", "<div><p>Hello <strong>world</strong>!</p></div>"},
+		{media.Builtin.CSSType, " body { color: #ff0000; margin: 0px; }  ", "body{color:red;margin:0}"},
+		{media.Builtin.JavascriptType, " var  foo = 1 ;   foo ++ ; ", "var foo=1;foo++;"},
+		{media.Builtin.JavascriptType, "function keepGlobal(longParam) { const longLocal = longParam + 1; return longLocal; }", "function keepGlobal(o){return o+1}"},
+		{media.Type{Type: "application/x-javascript", MainType: "application", SubType: "x-javascript"}, " var  x = 1 ; ", "var x=1;"},
+		{media.Builtin.JSONType, `  { "a" : 123 , "b": 2 } `, `{"a":123,"b":2}`},
+		{media.Type{Type: "application/ld+json", MainType: "application", SubType: "ld+json"}, `  { "a" : 1 } `, `{"a":1}`},
+		{media.Builtin.RSSType, " <hello>\n  Hugo!\n </hello> ", "<hello>Hugo!</hello>"},
+		{media.Builtin.SVGType, `<svg viewBox="0 0 10 10"  >  <path d="M0 0"/>  <text>  hi  </text>  </svg>`, `<svg viewBox="0 0 10 10"><path d="M0 0"/><text>  hi  </text></svg>`},
+	} {
+		var b bytes.Buffer
+		c.Assert(m.Minify(test.tp, &b, strings.NewReader(test.in)), qt.IsNil)
+		c.Assert(b.String(), qt.Equals, test.want)
+	}
+
+	// Transformer returns nil for unsupported media types and non-nil for supported ones.
+	c.Assert(m.Transformer(media.Builtin.HTMLType), qt.IsNotNil)
+	c.Assert(m.Transformer(media.Type{Type: "text/plain", MainType: "text", SubType: "plain"}), qt.IsNil)
+
+	// Respect Disable* flags.
+	vDis := config.New()
+	vDis.Set("minify", map[string]any{
+		"minifier":   "myminify",
+		"disablexml": true,
+		"disablecss": true,
+	})
+	mDis, err := minifiers.New(media.DefaultTypes, output.DefaultFormats, testconfig.GetTestConfig(afero.NewMemMapFs(), vDis), memCache)
+	c.Assert(err, qt.IsNil)
+	c.Assert(mDis.Transformer(media.Builtin.XMLType), qt.IsNil)
+	c.Assert(mDis.Transformer(media.Builtin.CSSType), qt.IsNil)
+
+	var b bytes.Buffer
+	c.Assert(mDis.Minify(media.Builtin.XMLType, &b, strings.NewReader(" <a/>\n")), qt.IsNil)
+	c.Assert(b.String(), qt.Equals, " <a/>\n")
 }

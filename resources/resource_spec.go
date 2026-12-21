@@ -88,6 +88,7 @@ func NewSpec(
 		common = &SpecCommon{
 			incr:       incr,
 			FileCaches: fileCaches,
+			MemCache:   memCache,
 			PostBuildAssets: &PostBuildAssets{
 				PostProcessResources: maphelpers.NewConcurrentMap[string, postpub.PostPublishedResource](),
 				JSConfigBuilder:      jsconfig.NewBuilder(),
@@ -151,6 +152,7 @@ type SpecCommon struct {
 	incr          identity.Incrementer
 	ResourceCache *ResourceCache
 	FileCaches    filecache.Caches
+	MemCache      *dynacache.Cache
 
 	// Assets used after the build is done.
 	// This is shared between all sites.
