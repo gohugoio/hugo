@@ -1,0 +1,38 @@
+# Test that lang in a page matcher fails the build.
+
+! hugo --config cascade.toml
+stderr 'ERROR deprecated: the lang field of page matchers was deprecated in Hugo v0.150.0'
+
+! hugo --config permalinks.toml
+stderr 'ERROR deprecated: the lang field of page matchers was deprecated in Hugo v0.150.0'
+
+! hugo --config search.toml
+stderr 'ERROR deprecated: the lang field of page matchers was deprecated in Hugo v0.150.0'
+
+-- cascade.toml --
+disableKinds = ['rss','sitemap','taxonomy','term']
+[[cascade]]
+[cascade.params]
+color = 'red'
+[cascade.target]
+lang = 'en'
+-- permalinks.toml --
+disableKinds = ['rss','sitemap','taxonomy','term']
+[[permalinks]]
+pattern = '/:slug/'
+[permalinks.target]
+kind = 'page'
+lang = 'en'
+-- search.toml --
+disableKinds = ['rss','sitemap','taxonomy','term']
+[search]
+enable = true
+[[search.includes]]
+kind = 'page'
+lang = 'en'
+-- content/p1.md --
+---
+title: p1
+---
+-- layouts/all.html --
+{{ .Title }}|
