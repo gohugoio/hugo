@@ -211,6 +211,38 @@ Related: {{ range site.RegularPages.Related . }}{{ .Title }} {{ end }}
 	b.AssertFileContent("public/p2/index.html", "Related: p1")
 }
 
+// See issue 15799.
+func TestRelatedSortStableWhenAllKeysTie(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ['home', 'rss', 'sitemap', 'taxonomy', 'term']
+[related]
+includeNewer = true
+threshold = 80
+toLower = true
+[[related.indices]]
+name = 'topics'
+weight = 1
+-- layouts/page.html --
+Related: {{ range site.RegularPages.Related . }}{{ .RelPermalink }}|{{ end }}
+-- content/p0.md --
+---
+title: Shortcode templates
+params:
+  topics: [shortcode]
+---
+`
+	for i := 1; i <= 8; i++ {
+		files += fmt.Sprintf("-- content/p%d.md --\n---\ntitle: Shortcodes\nparams:\n  topics: [shortcode]\n---\n", i)
+	}
+
+	b := hugolib.Test(t, files)
+
+	b.AssertFileContent("public/p0/index.html", "Related: /p1/|/p2/|/p3/|/p4/|/p5/|/p6/|/p7/|/p8/|")
+}
+
 // See issue 15199.
 func TestRelatedBasicTokenize(t *testing.T) {
 	t.Parallel()
