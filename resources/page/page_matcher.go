@@ -121,12 +121,6 @@ func isGlobWithExtension(s string) bool {
 	return strings.Count(last, ".") > 0
 }
 
-func checkCascadePattern(logger loggers.Logger, m PageMatcher) {
-	if m.Lang != "" {
-		hugo.DeprecateWithLogger("cascade.target.language", "cascade.target.sites.matrix instead, see https://gohugo.io/content-management/front-matter/#target", "v0.150.0", logger.Logger())
-	}
-}
-
 func AddLangToCascadeTargetMap(lang string, m hmaps.Params) {
 	hmaps.SetNestedParamIfNotSet("target.sites.matrix.languages", ".", lang, m)
 }
@@ -348,6 +342,7 @@ func (d cascadeConfigDecoder) decodePageMatcher(m any, v *PageMatcher) error {
 	v.Path = filepath.ToSlash(strings.ToLower(v.Path))
 
 	if v.Lang != "" {
+		hugo.Deprecate("the lang field of page matchers", "Use sites.matrix.languages instead.", "v0.150.0")
 		v.Sites.Matrix.Languages = append(v.Sites.Matrix.Languages, v.Lang)
 		v.Sites.Matrix.Languages = hstrings.UniqueStringsReuse(v.Sites.Matrix.Languages)
 	}
@@ -512,7 +507,6 @@ func (c *PageMatcherParamsConfigs) InitConfigWithBase(base string, logger logger
 	for _, cc := range c.c {
 		for i := range cc.Config.Cascades {
 			ccc := cc.Config.Cascades[i]
-			checkCascadePattern(logger, ccc.Target)
 			defaults := defaultsIn
 			hasSitesMatrix := ccc.hasSitesMatrix()
 			if hasSitesMatrix {
