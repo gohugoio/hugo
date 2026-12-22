@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	qt "github.com/frankban/quicktest"
+	"github.com/gohugoio/hugo/htesting"
 )
 
 func TestPaginator(t *testing.T) {
@@ -290,6 +291,12 @@ Paginator: {{ .Paginator }}
 }
 
 func TestNilPointerErrorMessage(t *testing.T) {
+	if htesting.IsWindows() {
+		// Recovering from a nil dereference may crash the process on CPUs with AMX.
+		// TODO(bep) remove this when we have a Go version with the fix, expected in Go 1.27.6.
+		t.Skip("skip on Windows, see https://github.com/golang/go/issues/81238")
+	}
+
 	files := `
 -- hugo.toml --	
 -- content/p1.md --
