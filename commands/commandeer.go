@@ -45,13 +45,11 @@ import (
 	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/config"
 	"github.com/gohugoio/hugo/config/allconfig"
-	"github.com/gohugoio/hugo/config/security"
 	"github.com/gohugoio/hugo/deps"
 	"github.com/gohugoio/hugo/helpers"
 	"github.com/gohugoio/hugo/hugofs"
 	"github.com/gohugoio/hugo/hugolib"
 	"github.com/gohugoio/hugo/identity"
-	"github.com/gohugoio/hugo/modules"
 	"github.com/gohugoio/hugo/resources/kinds"
 	"github.com/spf13/afero"
 	"github.com/spf13/cobra"
@@ -101,8 +99,7 @@ type configKey struct {
 	counter                    int32
 	ignoreModulesDoesNotExists bool
 	skipNpmCheck               bool
-	overrideModuleEnv          *modules.Config
-	overrideSecurity           *security.Config
+	invokingConfigs            *allconfig.Configs
 }
 
 // This is the root command.
@@ -219,8 +216,7 @@ func (r *rootCommand) ConfigFromConfig(key configKey, oldConf *commonConfig) (*c
 				Environment:              r.environment,
 				IgnoreModuleDoesNotExist: key.ignoreModulesDoesNotExists,
 				SkipNpmCheck:             key.skipNpmCheck,
-				OverrideModuleEnv:        key.overrideModuleEnv,
-				OverrideSecurity:         key.overrideSecurity,
+				InvokingConfigs:          key.invokingConfigs,
 			},
 		)
 		if err != nil {
@@ -279,8 +275,7 @@ func (r *rootCommand) ConfigFromProvider(key configKey, cfg config.Provider) (*c
 				Logger:                   r.logger,
 				IgnoreModuleDoesNotExist: key.ignoreModulesDoesNotExists,
 				SkipNpmCheck:             key.skipNpmCheck,
-				OverrideModuleEnv:        key.overrideModuleEnv,
-				OverrideSecurity:         key.overrideSecurity,
+				InvokingConfigs:          key.invokingConfigs,
 			},
 		)
 		if err != nil {

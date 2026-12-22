@@ -31,7 +31,6 @@ import (
 	"github.com/gohugoio/hugo/common/paths"
 	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/config"
-	"github.com/gohugoio/hugo/config/security"
 	"github.com/gohugoio/hugo/helpers"
 	hglob "github.com/gohugoio/hugo/hugofs/hglob"
 	"github.com/gohugoio/hugo/modules"
@@ -137,11 +136,10 @@ type ConfigSourceDescriptor struct {
 	// If set, skip the npm pack staleness check (used by hugo mod npm pack).
 	SkipNpmCheck bool
 
-	// Optional overrides from the invoking root project config (e.g. during
-	// recursive "hugo mod get ./..."), preventing nested configs from setting
-	// Go module environment variables or security policies.
-	OverrideModuleEnv *modules.Config
-	OverrideSecurity  *security.Config
+	// Set when loading a nested, untrusted config on behalf of another project,
+	// e.g. in "hugo mod get ./...". The security policy, the caches and
+	// the environment used to run Go will be taken from this config.
+	InvokingConfigs *Configs
 }
 
 func (d ConfigSourceDescriptor) configFilenames() []string {
@@ -483,11 +481,12 @@ func (l *configLoader) loadModules(configs *Configs, ignoreModuleDoesNotExist bo
 		ignoreVendor, _ = hglob.GetGlob(hglob.NormalizePath(s))
 	}
 
-	sec := conf.Security
-	if l.OverrideSecurity != nil {
-		sec = *l.OverrideSecurity
+	trusted := configs
+	if l.InvokingConfigs != nil {
+		trusted = l.InvokingConfigs
 	}
-	ex := hexec.New(sec, workingDir, l.Logger)
+
+	ex := hexec.New(trusted.Base.Security, workingDir, l.Logger)
 
 	hook := func(m *modules.ModulesConfig) error {
 		for _, tc := range m.AllModules {
@@ -507,13 +506,11 @@ func (l *configLoader) loadModules(configs *Configs, ignoreModuleDoesNotExist bo
 	}
 
 	modCfg := conf.Module
-	if l.OverrideModuleEnv != nil {
-		modCfg.Auth = l.OverrideModuleEnv.Auth
-		modCfg.Proxy = l.OverrideModuleEnv.Proxy
-		modCfg.Private = l.OverrideModuleEnv.Private
-		modCfg.NoProxy = l.OverrideModuleEnv.NoProxy
-		modCfg.Workspace = l.OverrideModuleEnv.Workspace
-	}
+	modCfg.Auth = trusted.Base.Module.Auth
+	modCfg.Proxy = trusted.Base.Module.Proxy
+	modCfg.Private = trusted.Base.Module.Private
+	modCfg.NoProxy = trusted.Base.Module.NoProxy
+	modCfg.Workspace = trusted.Base.Module.Workspace
 
 	modulesClient := modules.NewClient(modules.ClientConfig{
 		Fs:                       l.Fs,
@@ -524,8 +521,8 @@ func (l *configLoader) loadModules(configs *Configs, ignoreModuleDoesNotExist bo
 		ThemesDir:                themesDir,
 		PublishDir:               publishDir,
 		Environment:              l.Environment,
-		CacheDir:                 conf.Caches.CacheDirModules(),
-		ModuleQueriesCache:       configs.FileCaches.ModuleQueriesCache(),
+		CacheDir:                 trusted.Base.Caches.CacheDirModules(),
+		ModuleQueriesCache:       trusted.FileCaches.ModuleQueriesCache(),
 		ModuleConfig:             modCfg,
 		IgnoreVendor:             ignoreVendor,
 		IgnoreModuleDoesNotExist: ignoreModuleDoesNotExist,
