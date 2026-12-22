@@ -267,11 +267,6 @@ func (h *HugoSites) initRebuild(config *BuildCfg) error {
 		return errors.New("rebuild called when not in watch mode")
 	}
 
-	h.pageTrees.treePagesResources.WalkPrefixRaw("", func(key string, n contentNode) (radix.WalkFlag, contentNode, error) {
-		cnh.resetBuildState(n)
-		return radix.WalkContinue, nil, nil
-	})
-
 	for _, s := range h.Sites {
 		s.resetBuildState(config.WhatChanged.needsPagesAssembly)
 	}
@@ -348,6 +343,15 @@ func (h *HugoSites) assemble(ctx context.Context, l logg.LevelLogger, bcfg *Buil
 
 	if err := apa.createAllPages(); err != nil {
 		return err
+	}
+
+	if h.isRebuild() {
+		// Do this as late as possible to preserve the aggregated values
+		// when the page assembly is skipped or fails early.
+		h.pageTrees.treePagesResources.WalkPrefixRaw("", func(key string, n contentNode) (radix.WalkFlag, contentNode, error) {
+			cnh.resetBuildState(n)
+			return radix.WalkContinue, nil, nil
+		})
 	}
 
 	var g errgroup.Group

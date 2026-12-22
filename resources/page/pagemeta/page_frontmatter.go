@@ -67,6 +67,21 @@ func (d Dates) String() string {
 		fmtDate(d.Date), fmtDate(d.Lastmod), fmtDate(d.PublishDate), fmtDate(d.ExpiryDate))
 }
 
+// Equal reports whether d and other represent the same instants in the same time zones.
+// Note that == on time.Time also compares the location pointers,
+// which differ between parses of the same date string.
+func (d Dates) Equal(other Dates) bool {
+	eq := func(a, b time.Time) bool {
+		aname, aoffset := a.Zone()
+		bname, boffset := b.Zone()
+		return a.Equal(b) && aoffset == boffset && aname == bname
+	}
+	return eq(d.Date, other.Date) &&
+		eq(d.Lastmod, other.Lastmod) &&
+		eq(d.PublishDate, other.PublishDate) &&
+		eq(d.ExpiryDate, other.ExpiryDate)
+}
+
 func (d Dates) IsDateOrLastModAfter(in Dates) bool {
 	return d.Date.After(in.Date) || d.Lastmod.After(in.Lastmod)
 }
