@@ -1041,6 +1041,42 @@ Available output modes.
 	`)
 }
 
+// See issue 15812.
+func TestSearchFragmentAncestorPhrases(t *testing.T) {
+	t.Parallel()
+
+	b := hugolib.Test(t, `
+-- hugo.toml --
+[search]
+enable = true
+fragments = true
+-- content/coast.md --
+---
+title: Coastal Survey
+---
+## Harbor Charts
+
+### Survey Log
+
+Soundings near the coastal inlet.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+`)
+
+	b.RunPublishedSearchJS("public/_search", `
+		const urls = async q => (await s.search(q)).results.map(r => r.url);
+		assert.deepEqual(await urls('"coastal survey" soundings'), ['/coast/#survey-log']);
+		assert.deepEqual(await urls('"harbor charts" soundings'), ['/coast/#survey-log']);
+		assert.deepEqual(await urls('"coastal survey" "survey log"'), ['/coast/#survey-log']);
+
+		// Matching individual words does not make a fragment a phrase hit.
+		assert.deepEqual(await urls('"coastal survey"'), ['/coast/']);
+		assert.deepEqual(await urls('"charts survey" soundings'), []);
+	`)
+}
+
 // See issue 15746.
 func TestSearchMeta(t *testing.T) {
 	t.Parallel()
