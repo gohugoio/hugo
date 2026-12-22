@@ -318,3 +318,58 @@ await assert.rejects(bad.init(), IndexCompatibilityError);
 	cmdOut, err := cmd.CombinedOutput()
 	c.Assert(err, qt.IsNil, qt.Commentf("node output:\n%s", string(cmdOut)))
 }
+
+func TestBuildOutputDeterministicExtraFields(t *testing.T) {
+	for _, fragments := range []bool{false, true} {
+		name := "page"
+		if fragments {
+			name = "fragments"
+		}
+		t.Run(name, func(t *testing.T) {
+			c := qt.New(t)
+
+			cfg := search.DefaultConfig()
+			cfg.Enable = true
+			cfg.ChunkSize = 10
+			cfg.Fragments = fragments
+			cfg.Fields = map[string]float64{
+				"title":      5.0,
+				"content":    1.0,
+				"author":     2.0,
+				"category":   2.0,
+				"department": 2.0,
+				"region":     2.0,
+			}
+
+			buildOnce := func() search.IndexOutput {
+				store := search.NewStore(cfg, "en")
+				page := search.IndexPage(cfg, store.Analyzer(), store.Schema(), search.PageInput{
+					Key:         "/p1",
+					URL:         "/p1/",
+					Title:       "Alpha",
+					ContentHTML: "<p>Body text here.</p><h2 id=\"sec\">Section</h2><p>More words.</p>",
+					ExtraFields: map[string]string{
+						"author":     "alice",
+						"category":   "books",
+						"department": "engineering",
+						"region":     "north",
+					},
+				})
+				store.ReplaceAll([]*search.IndexedPage{page})
+				out, err := store.BuildOutput(true)
+				c.Assert(err, qt.IsNil)
+				return out
+			}
+
+			baseline := buildOnce()
+			for range 20 {
+				got := buildOnce()
+				c.Assert(got.Files, qt.HasLen, len(baseline.Files))
+				for i := range baseline.Files {
+					c.Assert(got.Files[i].Name, qt.Equals, baseline.Files[i].Name)
+					c.Assert(string(got.Files[i].Data), qt.Equals, string(baseline.Files[i].Data))
+				}
+			}
+		})
+	}
+}

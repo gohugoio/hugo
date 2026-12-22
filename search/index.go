@@ -253,8 +253,8 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 		for _, kw := range in.Keywords {
 			addFieldTokens(&rec, "keywords", kw, &pos)
 		}
-		for k, v := range in.ExtraFields {
-			addFieldTokens(&rec, k, v, &pos)
+		for _, k := range sortedExtraFieldKeys(in.ExtraFields) {
+			addFieldTokens(&rec, k, in.ExtraFields[k], &pos)
 		}
 		if len(sections) > 0 {
 			s := sections[0]
@@ -312,8 +312,8 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 	for _, kw := range in.Keywords {
 		addFieldTokens(&introRec, "keywords", kw, &pos)
 	}
-	for k, v := range in.ExtraFields {
-		addFieldTokens(&introRec, k, v, &pos)
+	for _, k := range sortedExtraFieldKeys(in.ExtraFields) {
+		addFieldTokens(&introRec, k, in.ExtraFields[k], &pos)
 	}
 	if intro != nil {
 		addFieldTokens(&introRec, headingField, intro.Headings, &pos)
@@ -813,4 +813,16 @@ func newIndexFile(prefix string, idx int, data []byte, hashFiles bool) IndexFile
 		name = fmt.Sprintf("%s_%d.json", prefix, idx)
 	}
 	return IndexFile{Name: name, Data: data, hash: h}
+}
+
+func sortedExtraFieldKeys(fields map[string]string) []string {
+	if len(fields) == 0 {
+		return nil
+	}
+	keys := make([]string, 0, len(fields))
+	for k := range fields {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
 }
