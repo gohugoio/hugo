@@ -410,6 +410,53 @@ Related: {{ range site.RegularPages.Related . }}{{ .Title }} {{ end }}
 	b.AssertFileContent("public/p2/index.html", "Related: p1 p3")
 }
 
+// See issue 15799.
+func TestRelatedStableOrderWhenTied(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = 'https://example.org/'
+disableKinds = ['rss','sitemap','taxonomy','term','home']
+[related]
+includeNewer = true
+threshold = 80
+toLower = true
+[[related.indices]]
+name = 'topics'
+weight = 1
+-- content/a/_index.md --
+---
+title: Shortcodes
+params:
+  topics: [shortcode]
+---
+-- content/b/_index.md --
+---
+title: Shortcodes
+params:
+  topics: [shortcode]
+---
+-- content/c/_index.md --
+---
+title: Shortcode templates
+params:
+  topics: [shortcode]
+---
+-- layouts/section.html --
+{{ range seq 50 }}{{ range site.Pages.Related $ }}{{ .RelPermalink }} {{ end }};{{ end }}
+`
+
+	b := hugolib.Test(t, files)
+
+	// a and b tie on weight, publish date and title, so the path must break
+	// the tie. Repeat the search to make sure the order is stable.
+	b.AssertFileContentEquals("public/c/index.html", strings.Repeat("/a/ /b/ ;", 50))
+	// The title breaks the tie before the path is consulted.
+	b.AssertFileContentEquals("public/a/index.html", strings.Repeat("/c/ /b/ ;", 50))
+	b.AssertFileContentEquals("public/b/index.html", strings.Repeat("/c/ /a/ ;", 50))
+}
+
 func BenchmarkRelatedSite(b *testing.B) {
 	var files strings.Builder
 	files.WriteString(`

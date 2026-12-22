@@ -30,6 +30,7 @@ type testDoc struct {
 	keywords map[string][]string
 	date     time.Time
 	name     string
+	path     string
 }
 
 func (d *testDoc) String() string {
@@ -47,6 +48,10 @@ func (d *testDoc) String() string {
 
 func (d *testDoc) Name() string {
 	return d.name
+}
+
+func (d *testDoc) Path() string {
+	return d.path
 }
 
 func newTestDoc(name string, keywords ...string) *testDoc {
@@ -231,6 +236,42 @@ func TestSearch(t *testing.T) {
 			c.Assert(m[i].Name(), qt.Equals, fmt.Sprintf("doc%d", i))
 		}
 	})
+}
+
+// See issue 15799.
+func TestSearchStableOrderWhenTied(t *testing.T) {
+	c := qt.New(t)
+	config := Config{
+		Threshold:    80,
+		IncludeNewer: true,
+		Indices: IndicesConfig{
+			IndexConfig{Name: "topics", Weight: 1},
+		},
+	}
+
+	date := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	newDoc := func(path string) *testDoc {
+		d := newTestDocWithDate("topics", date, "shortcode")
+		d.name = "Shortcodes"
+		d.path = path
+		return d
+	}
+
+	idx := NewInvertedIndex(config)
+	for i := range 10 {
+		idx.Add(context.Background(), newDoc(fmt.Sprintf("/docs/%d", i)))
+	}
+
+	// The docs above all tie on weight, publish date and name, so the path
+	// must break the tie. The order must also be stable on repeated searches.
+	for range 20 {
+		m, err := idx.Search(context.Background(), SearchOpts{Document: newDoc("/other")})
+		c.Assert(err, qt.IsNil)
+		c.Assert(len(m), qt.Equals, 10)
+		for i := range 10 {
+			c.Assert(m[i].Path(), qt.Equals, fmt.Sprintf("/docs/%d", i))
+		}
+	}
 }
 
 func TestToKeywordsToLower(t *testing.T) {
