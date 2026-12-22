@@ -932,7 +932,7 @@ func TestRebuildEditPageTitle(t *testing.T) {
 	b.AssertFileContent("public/index.html", "all. Home|Param: |Lastmod: 2024-02-01|")
 	b.AssertFileContent("public/mysection/p1/index.html", "P1|Param: myvalue|", "Lastmod: 2020-01-01|")
 	b.EditFileReplaceAll("content/mysection/p1.md", "P1", "P1edit").Build()
-	b.AssertRenderCountPage(2)
+	b.AssertRenderCountPage(1)
 	b.AssertFileContent("public/mysection/p1/index.html", "all. P1edit|Param: myvalue|")
 }
 
@@ -992,7 +992,7 @@ func TestRebuildEditAtomicSection(t *testing.T) {
 	b := TestRunning(t, rebuildBasicFiles)
 	b.AssertFileContent("public/mysection/index.html", "My Section")
 	b.EditFileAtomicReplaceAll("content/mysection/_index.md", "My Section", "My Changed Section").Build()
-	b.AssertRenderCountPage(5)
+	b.AssertRenderCountPage(4)
 	b.AssertFileContent("public/mysection/index.html", "My Changed Section")
 }
 
@@ -2663,4 +2663,88 @@ title: "Tag A"
 	b.EditFileReplaceAll("content/_index.en.md", "v1", "v2").EditFileReplaceAll("content/p1.nn.md", `"b"`, `"a"`).Build()
 	b.AssertFileContent("public/en/tags/a/index.html", "Tag A|v2|")
 	b.AssertFileExists("public/nn/tags/a/index.html", true)
+}
+
+const rebuildAggregatedDatesFiles = `
+-- hugo.toml --
+baseURL = "https://example.org/"
+disableKinds = ["sitemap", "robotsTXT", "404", "rss"]
+-- content/_index.md --
+---
+title: Home
+---
+-- content/a/_index.md --
+---
+title: A
+---
+-- content/a/p.md --
+---
+title: P
+date: 2024-04-03T10:00:00+05:30
+tags: [t1]
+---
+Body
+-- content/b/p2.md --
+---
+title: P2
+tags: [t2]
+---
+-- layouts/all.html --
+{{ .Title }}|{{ .Lastmod.Format "2006-01-02" }}|{{ .RawContent }}
+`
+
+// See issue 15816.
+func TestRebuildAggregatedDatesRemoveDate(t *testing.T) {
+	t.Parallel()
+
+	b := TestRunning(t, rebuildAggregatedDatesFiles)
+	filenames := []string{
+		"public/index.html",
+		"public/a/index.html",
+		"public/a/p/index.html",
+		"public/tags/index.html",
+		"public/tags/t1/index.html",
+	}
+	assertDate := func(date string) {
+		t.Helper()
+		for _, filename := range filenames {
+			b.AssertFileContent(filename, "|"+date+"|")
+		}
+	}
+
+	const dateLine = "date: 2024-04-03T10:00:00+05:30\n"
+	assertDate("2024-04-03")
+	b.EditFileReplaceAll("content/a/p.md", dateLine, "").Build()
+	assertDate("0001-01-01")
+	b.EditFileReplaceAll("content/a/p.md", "title: P\n", "title: P\n"+dateLine).Build()
+	assertDate("2024-04-03")
+	b.EditFileReplaceAll("content/a/p.md", "2024-04-03", "2023-02-01").Build()
+	assertDate("2023-02-01")
+}
+
+// See issue 15816.
+func TestRebuildAggregatedDatesEditTemplate(t *testing.T) {
+	t.Parallel()
+
+	b := TestRunning(t, rebuildAggregatedDatesFiles)
+	b.EditFileReplaceAll("layouts/all.html", "{{ .Title }}", "new.{{ .Title }}").Build()
+	b.AssertFileContent("public/index.html", "new.Home|2024-04-03|")
+	b.AssertFileContent("public/a/index.html", "new.A|2024-04-03|")
+	b.AssertFileContent("public/tags/index.html", "new.Tags|2024-04-03|")
+	b.AssertFileContent("public/tags/t1/index.html", "new.T1|2024-04-03|")
+
+	// The dates are still tracked after a rebuild without page assembly.
+	b.EditFileReplaceAll("content/a/p.md", "2024-04-03", "2023-02-01").Build()
+	b.AssertFileContent("public/index.html", "new.Home|2023-02-01|")
+	b.AssertFileContent("public/tags/t1/index.html", "new.T1|2023-02-01|")
+}
+
+// See issue 15816.
+func TestRebuildAggregatedDatesEditBody(t *testing.T) {
+	t.Parallel()
+
+	b := TestRunning(t, rebuildAggregatedDatesFiles)
+	b.EditFileReplaceAll("content/a/p.md", "Body", "Edited").Build()
+	b.AssertFileContent("public/a/p/index.html", "P|2024-04-03|Edited")
+	b.AssertRenderCountPage(1)
 }
