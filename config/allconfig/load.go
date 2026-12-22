@@ -124,6 +124,11 @@ type ConfigSourceDescriptor struct {
 	// The (optional) directory for additional configuration files.
 	ConfigDir string
 
+	// Whether ConfigDir was set explicitly, e.g. with --configDir. The default
+	// config directory is not an error when it is absent, but a directory the
+	// user named and that cannot be used is.
+	ConfigDirSet bool
+
 	// production, development
 	Environment string
 
@@ -376,11 +381,18 @@ func (l *configLoader) loadConfigMain(d ConfigSourceDescriptor) (config.LoadConf
 
 	if names != nil {
 		for _, name := range names {
+			if name == "" {
+				continue
+			}
 			var filename string
 			filename, err := l.loadConfig(name)
 			if err == nil {
 				res.ConfigFiles = append(res.ConfigFiles, filename)
-			} else if err != ErrNoConfigFile {
+			} else if err == ErrNoConfigFile {
+				// The implicit lookup falls back to the defaults, but a file the
+				// user named and that does not exist is a mistake worth failing on.
+				return res, l.ModulesConfig, fmt.Errorf("config file %q not found", name)
+			} else {
 				return res, l.ModulesConfig, l.wrapFileError(err, filename)
 			}
 		}
@@ -401,6 +413,16 @@ func (l *configLoader) loadConfigMain(d ConfigSourceDescriptor) (config.LoadConf
 		absConfigDir := paths.AbsPathify(l.BaseConfig.WorkingDir, d.ConfigDir)
 		dcfg, dirnames, err := config.LoadConfigFromDir(l.Fs, absConfigDir, l.Environment)
 		if err == nil {
+			if len(dirnames) == 0 && d.ConfigDirSet {
+				// The flag was set explicitly, so say why nothing was loaded
+				// instead of silently building without the configuration.
+				if fi, serr := l.Fs.Stat(absConfigDir); serr != nil {
+					return res, l.ModulesConfig, fmt.Errorf("config directory %q not found", absConfigDir)
+				} else if !fi.IsDir() {
+					return res, l.ModulesConfig, fmt.Errorf("config directory %q is not a directory", absConfigDir)
+				}
+				l.Logger.Warnf("config directory %q contains neither a _default nor a %s subdirectory, so no configuration was loaded from it", absConfigDir, l.Environment)
+			}
 			if len(dirnames) > 0 {
 				if err := l.normalizeCfg(dcfg); err != nil {
 					return res, l.ModulesConfig, err

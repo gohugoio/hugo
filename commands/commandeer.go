@@ -127,6 +127,7 @@ type rootCommand struct {
 	source      string
 	buildWatch  bool
 	environment string
+	cfgDirSet   bool
 
 	// Common build flags.
 	baseURL         string
@@ -211,6 +212,7 @@ func (r *rootCommand) ConfigFromConfig(key configKey, oldConf *commonConfig) (*c
 				Fs:                       fs.Source,
 				Filename:                 r.cfgFile,
 				ConfigDir:                r.cfgDir,
+				ConfigDirSet:             r.cfgDirSet,
 				Logger:                   r.logger,
 				Environment:              r.environment,
 				IgnoreModuleDoesNotExist: key.ignoreModulesDoesNotExists,
@@ -269,6 +271,7 @@ func (r *rootCommand) ConfigFromProvider(key configKey, cfg config.Provider) (*c
 				Fs:                       hugofs.Os,
 				Filename:                 r.cfgFile,
 				ConfigDir:                r.cfgDir,
+				ConfigDirSet:             r.cfgDirSet,
 				Environment:              r.environment,
 				Logger:                   r.logger,
 				IgnoreModuleDoesNotExist: key.ignoreModulesDoesNotExists,
@@ -474,6 +477,10 @@ func (r *rootCommand) PreRun(cd, runner *simplecobra.Commandeer) error {
 	}
 	// Set up the global logger early to allow info deprecations during config load.
 	loggers.SetGlobalLogger(r.logger)
+
+	// Remember whether --configDir was given, so the config loader can tell an
+	// explicit directory from the default one.
+	r.cfgDirSet = cd.CobraCommand.Flags().Changed("configDir")
 
 	r.changesFromBuild = make(chan []identity.Identity, 10)
 
