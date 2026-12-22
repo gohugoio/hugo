@@ -240,14 +240,15 @@ func (a *Analyzer) forEachTokenASCII(text string, fn func(tok string)) {
 	flush()
 }
 
-// normalizeText applies locale-independent lowercase, NFD decomposition, and strips combining marks.
+// normalizeText applies locale-independent lowercase, NFD decomposition, and strips
+// all marks (Mn, Mc, Me), matching the \p{M} strip in search/internal/client/search.js.
 func normalizeText(s string) string {
 	lower := strings.ToLower(s)
 	nfd := norm.NFD.String(lower)
 	var b strings.Builder
 	b.Grow(len(nfd))
 	for _, r := range nfd {
-		if unicode.Is(unicode.Mn, r) {
+		if unicode.IsMark(r) {
 			continue
 		}
 		b.WriteRune(r)

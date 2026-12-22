@@ -58,6 +58,23 @@ func TestAnalyzer(t *testing.T) {
 	c.Assert(ja.Tokenize("日本語"), qt.DeepEquals, []string{"日本", "本語"})
 }
 
+func TestAnalyzerIndicSpacingMarks(t *testing.T) {
+	c := qt.New(t)
+
+	// Unicode Mc spacing marks (Devanagari and Tamil matras) must be stripped with
+	// all other marks, like the JS client's \p{M} strip, so that query tokens match
+	// index tokens. See issue 15810.
+	hi := search.NewAnalyzer("hi")
+	indexed := hi.Tokenize("भारत भाषा")
+	c.Assert(indexed, qt.DeepEquals, []string{"भरत", "भष"})
+	c.Assert(hi.Tokenize("भरत भष"), qt.DeepEquals, indexed)
+
+	ta := search.NewAnalyzer("ta")
+	indexedTa := ta.Tokenize("மொழி")
+	c.Assert(indexedTa, qt.DeepEquals, []string{"மழ"})
+	c.Assert(ta.Tokenize("மழ"), qt.DeepEquals, indexedTa)
+}
+
 func TestExtractHTMLFragments(t *testing.T) {
 	c := qt.New(t)
 
@@ -235,6 +252,8 @@ func TestGoJSParityAndSearch(t *testing.T) {
 		"IMAGE Processing",
 		"日本語検索",
 		"Hugo日本語",
+		"भारत भाषा",
+		"மொழி",
 	}
 	expectedTokens := make(map[string][]string, len(paritySamples))
 	for _, s := range paritySamples {
