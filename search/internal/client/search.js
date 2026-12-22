@@ -89,18 +89,23 @@ function createTokenizer(stemmer) {
 function parseQuery(query, tokenize) {
 	const phrases = [];
 	const terms = [];
+	const standaloneTerms = [];
 	const re = /"([^"]+)"|([^"\s]+)/g;
 	let m;
 	while ((m = re.exec(query)) !== null) {
 		if (m[1] !== undefined) {
 			const pt = tokenize(m[1]);
 			if (pt.length > 1) phrases.push(pt);
+			else if (pt.length === 1) standaloneTerms.push(pt[0]);
 			for (const t of pt) terms.push(t);
 		} else {
-			for (const t of tokenize(m[2])) terms.push(t);
+			for (const t of tokenize(m[2])) {
+				terms.push(t);
+				standaloneTerms.push(t);
+			}
 		}
 	}
-	return { terms, phrases };
+	return { terms, phrases, standaloneTerms };
 }
 
 function lowerBound(arr, target) {
@@ -499,7 +504,7 @@ export function createSearch(opts = {}) {
 
 	async function search(query, searchOpts = {}) {
 		await init();
-		const { terms, phrases } = parseQuery(query ?? '', tokenize);
+		const { terms, phrases, standaloneTerms } = parseQuery(query ?? '', tokenize);
 		const limit = searchOpts.limit ?? 20;
 		const offset = searchOpts.offset ?? 0;
 		const groupByPage = Boolean(searchOpts.groupByPage);
@@ -661,6 +666,29 @@ export function createSearch(opts = {}) {
 			termMatches.push(scores);
 		}
 
+		// Collapse quoted phrases into atomic record match maps before fragment inheritance
+		// so fragments inherit whole phrases and cannot satisfy a phrase with partial words.
+		if (hasPos && phrases.length) {
+			const termScores = new Map(uniqueTerms.map((t, i) => [t, termMatches[i]]));
+			termMatches.length = 0;
+			for (const phrase of phrases) {
+				const positions = phrase.map((t) => termPositions.get(t));
+				const smallest = positions.reduce((a, b) => (a.size <= b.size ? a : b));
+				const matches = new Map();
+				const tokens = new Set(phrase);
+				for (const recId of smallest.keys()) {
+					if (!positions.every((p) => p.has(recId))) continue;
+					if (!hasAdjacentPositions(positions.map((p) => p.get(recId)))) continue;
+					let score = 0;
+					for (const t of tokens) score += termScores.get(t).get(recId);
+					matches.set(recId, score);
+				}
+				if (!matches.size) return emptyResult();
+				termMatches.push(matches);
+			}
+			for (const t of new Set(standaloneTerms)) termMatches.push(termScores.get(t));
+		}
+
 		// Intersect matching records (start from smallest set).
 		termMatches.sort((a, b) => a.size - b.size);
 		const scored = [];
@@ -671,13 +699,7 @@ export function createSearch(opts = {}) {
 		const scoreRecord = (recId, baseScore) => {
 			let score = baseScore;
 			if (hasPos) {
-				// Enforce quoted exact phrases.
-				for (let pi = 0; pi < phrases.length; pi++) {
-					const pTokens = phrases[pi];
-					const pArrays = pTokens.map((pt) => termPositions.get(pt)?.get(recId) ?? []);
-					if (!hasAdjacentPositions(pArrays)) return;
-					score *= 1.25;
-				}
+				if (phrases.length) score *= 1.25 ** phrases.length;
 
 				// Gentle proximity boost for multi-term queries.
 				if (uniqueTerms.length > 1) {
