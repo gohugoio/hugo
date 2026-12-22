@@ -1606,3 +1606,135 @@ enable = true
 		})
 	}
 }
+
+// See issue 15812.
+func TestSearchFragmentQuotedPhrases(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+fragments = true
+[[search.includes]]
+kind = "page"
+-- content/p1.md --
+---
+title: "Static Site Generator"
+---
+Intro paragraph.
+
+## Getting Started {#getting-started}
+
+Setup overview.
+
+### Installation {#install}
+
+Run brew install hugo.
+
+#### Details {#install-details}
+
+Static binary notes.
+
+### Reverse Order {#uninstall}
+
+Run install then brew.
+
+### Non Adjacent {#non-adjacent}
+
+Install site tools for static builds with tarball.
+
+## Site Options {#site-options}
+
+Configure site preferences.
+
+## Other Section {#other}
+
+Run brew update.
+-- content/p2.md --
+---
+title: "Static Generator Site"
+---
+Intro paragraph.
+
+## Installation {#install}
+
+Run brew install hugo.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+`
+	b := hugolib.Test(t, files)
+
+	b.RunPublishedSearchJS("public/_search", `
+		// Quoted phrase in page title combined with section term matches the section.
+		// p2 has "Static" and "Site" non-adjacently in its title, so it must not match.
+		const rTitleTerm = await s.search('"Static Site" brew');
+		assert.deepEqual(
+			rTitleTerm.results.map((r) => r.url).sort(),
+			['/p1/#install', '/p1/#other', '/p1/#uninstall'],
+		);
+
+		// Quoted phrase alone matches only the page record, not child fragments that merely
+		// contain one word of the phrase (#site-options, #install-details) or both words non-adjacently (#non-adjacent).
+		const rPhraseOnly = await s.search('"Static Site"');
+		assert.equal(rPhraseOnly.total, 1);
+		assert.equal(rPhraseOnly.results[0].url, '/p1/');
+
+		// Multiple phrases both living in the ancestor also do not leak into child fragments.
+		const rBothAncestorPhrases = await s.search('"Static Site" "intro paragraph"');
+		assert.equal(rBothAncestorPhrases.total, 1);
+		assert.equal(rBothAncestorPhrases.results[0].url, '/p1/');
+
+		// Fragment containing the phrase tokens non-adjacently still inherits the phrase from its ancestor
+		// when another standalone term matches directly.
+		const rNonAdj = await s.search('"Static Site" tarball');
+		assert.equal(rNonAdj.total, 1);
+		assert.equal(rNonAdj.results[0].url, '/p1/#non-adjacent');
+
+		// Quoted phrase in parent heading + nested section term does not leak into sibling #other.
+		const rParentHeading = await s.search('"Getting Started" brew');
+		assert.deepEqual(
+			rParentHeading.results.map((r) => r.url).sort(),
+			['/p1/#install', '/p1/#uninstall'],
+		);
+
+		// Multiple quoted phrases across page title and parent heading + section term.
+		const rMultiAncestor = await s.search('"Static Site" "Getting Started" tarball');
+		assert.equal(rMultiAncestor.total, 1);
+		assert.equal(rMultiAncestor.results[0].url, '/p1/#non-adjacent');
+
+		// Quoted phrase in ancestor + quoted phrase in fragment.
+		const rTwoPhrases = await s.search('"Static Site" "brew install"');
+		assert.equal(rTwoPhrases.total, 1);
+		assert.equal(rTwoPhrases.results[0].url, '/p1/#install');
+
+		// Overlapping phrases across ancestor and fragment share a token ("site").
+		const rOverlapPhrases = await s.search('"Static Site" "Site Options"');
+		assert.equal(rOverlapPhrases.total, 1);
+		assert.equal(rOverlapPhrases.results[0].url, '/p1/#site-options');
+
+		// Quoted phrase in ancestor + explicit standalone term sharing a phrase token.
+		const rSharedStandalone = await s.search('"Static Site" site');
+		assert.equal(rSharedStandalone.results[0].url, '/p1/');
+		assert.deepEqual(
+			rSharedStandalone.results.map((r) => r.url).sort(),
+			['/p1/', '/p1/#non-adjacent', '/p1/#site-options'],
+		);
+
+		// Single-word quoted term behaves like a standalone term.
+		const rSingleQuoted = await s.search('"Static" tarball');
+		assert.equal(rSingleQuoted.total, 1);
+		assert.equal(rSingleQuoted.results[0].url, '/p1/#non-adjacent');
+
+		// Phrase spanning across ancestor and child record must not match.
+		const rSpan1 = await s.search('"Static Getting" brew');
+		assert.equal(rSpan1.total, 0);
+		const rSpan2 = await s.search('"Getting Installation"');
+		assert.equal(rSpan2.total, 0);
+	`)
+}
