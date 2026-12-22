@@ -1097,6 +1097,9 @@ func fromLoadConfigResult(fs afero.Fs, logger loggers.Logger, res config.LoadCon
 				if kk == "_merge" {
 					continue
 				}
+				if isProjectOnlyKey(kk) {
+					return nil, fmt.Errorf("languages.%s.%s: %s cannot be set per language, set it in the root of the project config instead", k, kk, kk)
+				}
 				if kk == "baseurl" && !all.Languages.Config.LanguageConfigs[k].Disabled {
 					// baseURL configured on an enabled language is a multihost setup.
 					isMultihost = true
