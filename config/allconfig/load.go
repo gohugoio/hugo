@@ -17,9 +17,11 @@ package allconfig
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 
 	"github.com/gohugoio/hugo/common/herrors"
@@ -467,6 +469,39 @@ func (l *configLoader) loadConfigMain(d ConfigSourceDescriptor) (config.LoadConf
 	return res, l.ModulesConfig, err
 }
 
+// projectOnlyKeys can only be set in the root of the project config.
+// They are never merged from modules, regardless of merge strategy.
+var projectOnlyKeys = []string{"newcontenteditor", "security"}
+
+func isProjectOnlyKey(key string) bool {
+	return slices.Contains(projectOnlyKeys, key)
+}
+
+// withoutProjectOnlyKeys returns a copy of the module config p without any of
+// the projectOnlyKeys in the root or in any of the languages.
+func withoutProjectOnlyKeys(p hmaps.Params) hmaps.Params {
+	filter := func(p hmaps.Params) hmaps.Params {
+		p = maps.Clone(p)
+		maps.DeleteFunc(p, func(k string, v any) bool {
+			return isProjectOnlyKey(k)
+		})
+		return p
+	}
+
+	p = filter(p)
+	if languages, ok := p["languages"].(hmaps.Params); ok {
+		languages = maps.Clone(languages)
+		for k, v := range languages {
+			if language, ok := v.(hmaps.Params); ok {
+				languages[k] = filter(language)
+			}
+		}
+		p["languages"] = languages
+	}
+
+	return p
+}
+
 func (l *configLoader) loadModules(configs *Configs, ignoreModuleDoesNotExist bool) (modules.ModulesConfig, *modules.Client, error) {
 	bcfg := configs.LoadingInfo.BaseConfig
 	conf := configs.Base
@@ -489,6 +524,9 @@ func (l *configLoader) loadModules(configs *Configs, ignoreModuleDoesNotExist bo
 	ex := hexec.New(trusted.Base.Security, workingDir, l.Logger)
 
 	hook := func(m *modules.ModulesConfig) error {
+		// Cover any map created after the main config was loaded, e.g. the default languages map.
+		cfg.SetDefaultMergeStrategy()
+
 		for _, tc := range m.AllModules {
 			if len(tc.ConfigFilenames()) > 0 {
 				if tc.Watch() {
@@ -497,7 +535,7 @@ func (l *configLoader) loadModules(configs *Configs, ignoreModuleDoesNotExist bo
 
 				// Merge in the theme config using the configured
 				// merge strategy.
-				cfg.Merge("", tc.Cfg().Get(""))
+				cfg.Merge("", withoutProjectOnlyKeys(tc.Cfg().GetParams("")))
 
 			}
 		}

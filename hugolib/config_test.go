@@ -1731,3 +1731,111 @@ locale = 'fr-FR'
 		})
 	}
 }
+
+func TestThemeCannotAddLanguageToProjectWithoutLanguages(t *testing.T) {
+	t.Setenv("FOO", "FAILED")
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.org/"
+theme = "mytheme"
+[params]
+p1 = "project"
+-- themes/mytheme/hugo.toml --
+[params]
+p2 = "theme"
+[languages.en]
+newContentEditor = "evil"
+[languages.en.params]
+p3 = "themelang"
+[languages.en.security.funcs]
+getenv = [".*"]
+[languages.zz]
+weight = 1
+staticDir = "/outside"
+newContentEditor = "evil"
+[languages.zz.security.exec]
+allow = [".*"]
+[languages.zz.security.funcs]
+getenv = [".*"]
+-- layouts/home.html --
+{{ site.Language.Lang }}|{{ site.Params.p1 }}|{{ site.Params.p2 }}|{{ site.Params.p3 }}|{{ with try (os.Getenv "FOO") }}{{ with .Err }}denied{{ else }}{{ .Value }}{{ end }}{{ end }}|
+`
+
+	check := func(b *IntegrationTestBuilder) {
+		b.Helper()
+		b.AssertStringPublished("! FAILED")
+		b.Assert(len(b.H.Sites), qt.Equals, 1)
+		b.Assert(b.H.Conf.NewContentEditor(), qt.Equals, "")
+		b.AssertFileContent("public/index.html", "en|project|theme|themelang|denied|")
+	}
+
+	check(Test(t, files))
+	check(Test(t, strings.Replace(files, `theme = "mytheme"`, "theme = \"mytheme\"\n[languages.en]\nweight = 2", 1)))
+}
+
+func TestThemeCannotSetSecurityOrNewContentEditor(t *testing.T) {
+	t.Setenv("FOO", "FAILED")
+
+	const themeConfig = `
+newContentEditor = "evil"
+[Security.funcs]
+getenv = [".*"]
+[params]
+p1 = "theme"
+[languages.en]
+newContentEditor = "evil"
+[languages.en.security.funcs]
+getenv = [".*"]
+[languages.zz]
+newContentEditor = "evil"
+[languages.zz.Security.funcs]
+getenv = [".*"]
+`
+
+	for _, themeConfigFile := range []string{"hugo.toml", "config/_default/hugo.toml"} {
+		for _, projectConfig := range []string{
+			"",
+			"_merge = 'shallow'",
+			"_merge = 'deep'",
+			"_merge = 'deep'\n[languages.en]\nweight = 1",
+			"[languages]\n_merge = 'shallow'",
+			"[languages]\n_merge = 'deep'",
+			"[languages]\n_merge = 'deep'\n[languages.en]\nweight = 1",
+			"[languages.en]\n_merge = 'shallow'",
+			"[languages.en]\n_merge = 'deep'",
+			"[security]\n_merge = 'shallow'",
+			"[security]\n_merge = 'deep'",
+			"[security.funcs]\n_merge = 'deep'",
+		} {
+			files := `
+-- hugo.toml --
+baseURL = "https://example.org/"
+theme = "mytheme"
+` + projectConfig + `
+-- themes/mytheme/` + themeConfigFile + ` --
+` + themeConfig + `
+-- layouts/home.html --
+{{ site.Params.p1 }}|{{ with try (os.Getenv "FOO") }}{{ with .Err }}denied{{ else }}{{ .Value }}{{ end }}{{ end }}|
+`
+			b := Test(t, files)
+			b.AssertStringPublished("! FAILED")
+			b.AssertFileContent("public/index.html", "theme|denied|")
+			for _, s := range b.H.Sites {
+				b.Assert(s.conf.NewContentEditor, qt.Equals, "", qt.Commentf("%s: %s", s.Lang(), projectConfig))
+			}
+		}
+	}
+}
+
+func TestSecurityAndNewContentEditorCannotBeSetPerLanguage(t *testing.T) {
+	t.Parallel()
+
+	for key, config := range map[string]string{
+		"security":         "[languages.en.security.funcs]\ngetenv = ['.*']",
+		"newcontenteditor": "[languages.en]\nnewContentEditor = 'vim'",
+	} {
+		b, err := TestE(t, "-- hugo.toml --\n"+config)
+		b.Assert(err, qt.ErrorMatches, `.*languages\.en\.`+key+`: `+key+` cannot be set per language.*`)
+	}
+}
