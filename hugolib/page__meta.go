@@ -153,7 +153,8 @@ type pageMeta struct {
 
 	content *cachedContent // The source and the parsed page content.
 
-	datesOriginal pagemeta.Dates // Original dates for rebuilds.
+	datesOriginal         pagemeta.Dates  // Original dates for rebuilds.
+	datesAfterAggregation *pagemeta.Dates // Last completed aggregation in watch mode.
 
 	// The keys in Params set from a params section, in front matter or in a cascade.
 	userParamKeys map[string]bool

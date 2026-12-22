@@ -932,7 +932,7 @@ func TestRebuildEditPageTitle(t *testing.T) {
 	b.AssertFileContent("public/index.html", "all. Home|Param: |Lastmod: 2024-02-01|")
 	b.AssertFileContent("public/mysection/p1/index.html", "P1|Param: myvalue|", "Lastmod: 2020-01-01|")
 	b.EditFileReplaceAll("content/mysection/p1.md", "P1", "P1edit").Build()
-	b.AssertRenderCountPage(2)
+	b.AssertRenderCountPage(1)
 	b.AssertFileContent("public/mysection/p1/index.html", "all. P1edit|Param: myvalue|")
 }
 
@@ -992,7 +992,7 @@ func TestRebuildEditAtomicSection(t *testing.T) {
 	b := TestRunning(t, rebuildBasicFiles)
 	b.AssertFileContent("public/mysection/index.html", "My Section")
 	b.EditFileAtomicReplaceAll("content/mysection/_index.md", "My Section", "My Changed Section").Build()
-	b.AssertRenderCountPage(5)
+	b.AssertRenderCountPage(4)
 	b.AssertFileContent("public/mysection/index.html", "My Changed Section")
 }
 
@@ -2663,4 +2663,329 @@ title: "Tag A"
 	b.EditFileReplaceAll("content/_index.en.md", "v1", "v2").EditFileReplaceAll("content/p1.nn.md", `"b"`, `"a"`).Build()
 	b.AssertFileContent("public/en/tags/a/index.html", "Tag A|v2|")
 	b.AssertFileExists("public/nn/tags/a/index.html", true)
+}
+
+// See issue 15816.
+func TestRebuildAggregatedDatesBodyAndDate(t *testing.T) {
+	t.Parallel()
+	const files = `
+-- hugo.toml --
+baseURL = "https://example.org/"
+disableKinds = ["sitemap", "robotsTXT", "404", "rss", "taxonomy", "term"]
+-- content/_index.md --
+---
+title: Home
+---
+-- content/a/_index.md --
+---
+title: A
+---
+-- content/a/p.md --
+---
+title: P
+date: 2024-05-03
+---
+Before edit
+-- content/b/_index.md --
+---
+title: B
+---
+-- content/b/q.md --
+---
+title: Q
+date: 2024-05-02
+---
+-- layouts/all.html --
+{{ .Title }}|{{ .Content }}|home={{ .Site.Home.Lastmod.Format "2006-01-02" }}|self={{ .Lastmod.Format "2006-01-02" }}|
+`
+	b := TestRunning(t, files)
+	b.AssertFileContent("public/b/q/index.html", "home=2024-05-03|self=2024-05-02|")
+	b.EditFileReplaceAll("content/a/p.md", "Before edit", "After edit").Build()
+	b.AssertFileContent("public/a/p/index.html", "After edit")
+	b.AssertRenderCountPage(1)
+
+	b.EditFileReplaceAll("content/a/p.md", "2024-05-03", "2024-05-07").Build()
+	b.AssertFileContent("public/b/q/index.html", "home=2024-05-07|self=2024-05-02|")
+	b.EditFileReplaceAll("content/a/p.md", "2024-05-07", "2024-05-01").Build()
+	b.AssertFileContent("public/b/q/index.html", "home=2024-05-02|self=2024-05-02|")
+	b.AssertFileContent("public/a/index.html", "home=2024-05-02|self=2024-05-01|")
+	b.RemoveFiles("content/a/p.md").Build()
+	b.AssertFileContent("public/a/index.html", "home=2024-05-02|self=0001-01-01|")
+}
+
+// Keep the site's maximum fixed while a child aggregate changes.
+const aggregateSectionFixture = `
+-- hugo.toml --
+baseURL = "https://example.org/"
+disableLiveReload = true
+disableKinds = ["sitemap","robotsTXT","404","taxonomy","term"]
+[outputs]
+home = ["html","rss"]
+section = ["html"]
+page = ["html"]
+-- content/_index.md --
+---
+title: Home
+---
+-- content/a/_index.md --
+---
+title: A
+---
+-- content/a/p.md --
+---
+title: P
+date: 2024-05-02
+lastmod: 2024-05-03
+---
+P body
+-- content/b/_index.md --
+---
+title: B
+---
+-- content/b/q.md --
+---
+title: Q
+date: 2024-05-09
+lastmod: 2024-05-09
+---
+Q body
+-- layouts/home.html --
+home={{ .Lastmod.Format "2006-01-02" }}|a={{ (.Site.GetPage "/a").Lastmod.Format "2006-01-02" }}|
+-- layouts/home.rss.xml --
+<feed>home={{ .Lastmod.Format "2006-01-02" }}|a={{ (.Site.GetPage "/a").Lastmod.Format "2006-01-02" }}|</feed>
+-- layouts/all.html --
+{{ if eq .Title "ERR" }}{{ errorf "aggregate fixture error" }}{{ end }}{{ .Title }}|{{ .Content }}|parent={{ .Parent.Lastmod.Format "2006-01-02" }}|
+`
+
+func TestAggregateSectionSnapshot(t *testing.T) {
+	check := func(b *IntegrationTestBuilder, a string) {
+		for _, file := range []string{"public/index.html", "public/index.xml"} {
+			b.AssertFileContent(file, "home=2024-05-09|a="+a+"|")
+		}
+	}
+	t.Run("lastmod and empty", func(t *testing.T) {
+		b := TestRunning(t, aggregateSectionFixture)
+		check(b, "2024-05-03")
+		b.EditFileReplaceAll("content/a/p.md", "2024-05-03", "2024-05-06").Build()
+		check(b, "2024-05-06")
+		b.EditFileReplaceAll("content/a/p.md", "2024-05-06", "2024-05-04").Build()
+		check(b, "2024-05-04")
+		b.RemoveFiles("content/a/p.md").Build()
+		check(b, "0001-01-01")
+	})
+	t.Run("move", func(t *testing.T) {
+		b := TestRunning(t, aggregateSectionFixture)
+		b.RenameFile("content/a/p.md", "content/b/p.md").Build()
+		check(b, "0001-01-01")
+		b.RenameFile("content/b/p.md", "content/a/p.md").Build()
+		check(b, "2024-05-03")
+	})
+	t.Run("tied dates", func(t *testing.T) {
+		b := TestRunning(t, aggregateSectionFixture)
+		b.AddFiles("content/a/r.md", "---\ntitle: R\ndate: 2024-05-03\n---\n").Build()
+		b.RemoveFiles("content/a/p.md").Build()
+		check(b, "2024-05-03")
+		b.RemoveFiles("content/a/r.md").Build()
+		check(b, "0001-01-01")
+	})
+	t.Run("after rendering error", func(t *testing.T) {
+		b := TestRunning(t, aggregateSectionFixture)
+		_, err := b.EditFileReplaceAll("content/a/p.md", "2024-05-03", "2024-05-05").EditFileReplaceAll("content/b/q.md", "title: Q", "title: ERR").BuildE()
+		b.Assert(err, qt.IsNotNil)
+		b.EditFileReplaceAll("content/b/q.md", "title: ERR", "title: Q").Build()
+		check(b, "2024-05-05")
+		b.EditFileReplaceAll("content/a/p.md", "2024-05-05", "2024-05-01").Build()
+		check(b, "2024-05-01")
+	})
+	t.Run("multilingual", func(t *testing.T) {
+		files := aggregateSectionFixture + `
+-- content/_index.fr.md --
+---
+title: Accueil
+---
+-- content/a/_index.fr.md --
+---
+title: A FR
+---
+-- content/a/p.fr.md --
+---
+title: P FR
+date: 2024-05-01
+lastmod: 2024-05-04
+---
+-- content/b/_index.fr.md --
+---
+title: B FR
+---
+-- content/b/q.fr.md --
+---
+title: Q FR
+date: 2024-05-09
+---
+`
+		files = strings.Replace(files, "[outputs]", "[languages.en]\nweight=1\n[languages.fr]\nweight=2\n[outputs]", 1)
+		b := TestRunning(t, files)
+		check(b, "2024-05-03")
+		b.EditFileReplaceAll("content/a/p.fr.md", "2024-05-04", "2024-05-07").Build()
+		check(b, "2024-05-03")
+		b.AssertFileContent("public/fr/index.xml", "home=2024-05-09|a=2024-05-07|")
+		b.EditFileReplaceAll("content/a/p.md", "2024-05-03", "2024-05-06").Build()
+		check(b, "2024-05-06")
+		b.AssertFileContent("public/fr/index.html", "home=2024-05-09|a=2024-05-07|")
+	})
+}
+
+// Verify every page from Hugo's affected seven-output fixture against a fresh build.
+func TestWatchParity(t *testing.T) {
+	for _, tc := range []struct {
+		label, file, old, replacement string
+		atomic                        bool
+	}{
+		{"article-title", "content/mysection/p1.md", "P1", "P1edit", false},
+		{"section-atomic", "content/mysection/_index.md", "My Section", "My Changed Section", true},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			b := TestRunning(t, rebuildBasicFiles)
+			if tc.atomic {
+				b.EditFileAtomicReplaceAll(tc.file, tc.old, tc.replacement).Build()
+			} else {
+				b.EditFileReplaceAll(tc.file, tc.old, tc.replacement).Build()
+			}
+			fresh := TestRunning(t, strings.ReplaceAll(rebuildBasicFiles, tc.old, tc.replacement))
+			files := []string{"index.html", "mysection/index.html", "mysection/p1/index.html", "mysection/p2/index.html", "mysection/p3/index.html", "categories/index.html", "tags/index.html"}
+			for _, f := range files {
+				f = "public/" + f
+				got, want := b.FileContent(f), fresh.FileContent(f)
+				b.Assert(got, qt.Not(qt.Equals), "")
+				b.Assert(got, qt.Equals, want, qt.Commentf("%s", f))
+			}
+
+		})
+	}
+}
+
+func TestWatchExplicitTitleDependency(t *testing.T) {
+	files := rebuildBasicFiles + "\n-- layouts/home.html --\nfirst={{ (.Site.GetPage \"/mysection/p1\").Title }}|section={{ (.Site.GetPage \"/mysection\").Title }}|latest={{ .Lastmod.Format \"2006-01-02\" }}|\n"
+	b := TestRunning(t, files)
+	b.AssertFileContent("public/index.html", "first=P1|section=My Section|latest=2024-02-01|")
+	b.EditFileReplaceAll("content/mysection/p1.md", "P1", "Edited P1").Build()
+	b.AssertFileContent("public/index.html", "first=Edited P1|section=My Section|latest=2024-02-01|")
+	b.EditFileAtomicReplaceAll("content/mysection/_index.md", "My Section", "Replaced Section").Build()
+	b.AssertFileContent("public/index.html", "first=Edited P1|section=Replaced Section|latest=2024-02-01|")
+}
+
+func TestWatchAfterAssemblyFailure(t *testing.T) {
+	const invalid = "title: \"P3\"\nbuild: broken"
+	b := TestRunning(t, rebuildBasicFiles)
+	_, err := b.EditFileReplaceAll("content/mysection/p2.md", "2021-02-01", "2025-04-02").EditFileReplaceAll("content/mysection/p3.md", "title: \"P3\"", invalid).BuildE()
+	b.Assert(err, qt.ErrorMatches, "(?s).*assemble:.*")
+
+	b.EditFileReplaceAll("content/mysection/p3.md", invalid, "title: \"P3\"").Build()
+	b.AssertFileContent("public/index.html", "Lastmod: 2025-04-02|")
+	b.AssertFileContent("public/mysection/p2/index.html", "Lastmod: 2025-04-02|")
+}
+
+func TestWatchEmptyAfterAssemblyFailure(t *testing.T) {
+	const files = `
+-- hugo.toml --
+baseURL = "https://example.org/"
+disableKinds = ["sitemap","robotsTXT","404","taxonomy","term","rss"]
+disableLiveReload = true
+-- content/_index.md --
+---
+title: Home
+---
+-- content/a/_index.md --
+---
+title: A
+---
+-- content/a/p.md --
+---
+title: P
+date: 2024-04-03
+---
+-- content/z/_index.md --
+---
+title: Z
+---
+-- content/z/q.md --
+---
+title: Q
+---
+-- layouts/all.html --
+{{ .Title }}|{{ .Lastmod.Format "2006-01-02" }}|
+`
+	b := TestRunning(t, files)
+	b.AssertFileContent("public/index.html", "Home|2024-04-03|")
+	_, err := b.EditFileReplaceAll("content/a/p.md", "date: 2024-04-03", "").EditFileReplaceAll("content/z/q.md", "title: Q", "title: Q\nbuild: broken").BuildE()
+	b.Assert(err, qt.ErrorMatches, "(?s).*assemble:.*")
+	b.EditFileReplaceAll("content/z/q.md", "title: Q\nbuild: broken", "title: Q").Build()
+	for _, f := range []string{"public/index.html", "public/a/index.html", "public/a/p/index.html"} {
+		b.AssertFileContent(f, "0001-01-01|")
+	}
+}
+
+func TestWatchLayoutOnly(t *testing.T) {
+	b := TestRunning(t, rebuildBasicFiles)
+	b.AssertFileContent("public/index.html", "Lastmod: 2024-02-01|")
+	b.EditFileReplaceAll("layouts/all.html", "all.", "all-edited.").Build()
+	b.AssertFileContent("public/index.html", "all-edited. Home|Param: |Lastmod: 2024-02-01|")
+	b.EditFileAppend("content/mysection/p1.md", "\nNew body text\n").Build()
+	b.AssertFileContent("public/index.html", "Lastmod: 2024-02-01|")
+}
+
+func TestWatchRemoveOnlyDate(t *testing.T) {
+	const files = `
+-- hugo.toml --
+baseURL = "https://example.org/"
+disableKinds = ["sitemap","robotsTXT","404","taxonomy","term","rss"]
+disableLiveReload = true
+-- content/_index.md --
+---
+title: Home
+---
+-- content/a/_index.md --
+---
+title: A
+---
+-- content/a/p.md --
+---
+title: P
+date: 2024-04-03
+---
+-- layouts/all.html --
+{{ .Title }}|{{ .Lastmod.Format "2006-01-02" }}|
+`
+	b := TestRunning(t, files)
+	b.AssertFileContent("public/index.html", "Home|2024-04-03|")
+	b.EditFileReplaceAll("content/a/p.md", "date: 2024-04-03", "").Build()
+	clean := TestRunning(t, strings.ReplaceAll(files, "date: 2024-04-03", ""))
+	for _, f := range []string{"public/index.html", "public/a/index.html", "public/a/p/index.html"} {
+		b.Assert(b.FileContent(f), qt.Equals, clean.FileContent(f), qt.Commentf("%s", f))
+	}
+}
+
+// Compare the incremental result to a build from exactly the same sources.
+func TestRebuildTermAndTaxonomyDates(t *testing.T) {
+	for _, path := range []string{"/tags/foo", "/tags"} {
+		for _, p := range []string{"partial", "partialCached"} {
+			t.Run(p+path, func(t *testing.T) {
+				files := strings.ReplaceAll(aggregateSectionFixture, `,"taxonomy","term"`, "")
+				files = strings.Replace(files, "title: P\n", "title: P\ntags: [foo]\n", 1)
+				files = strings.ReplaceAll(files, `{{ (.Site.GetPage "/a").Lastmod.Format "2006-01-02" }}`, `{{ `+p+` "term-date.html" . }}`)
+				files += `
+-- layouts/_partials/term-date.html --
+{{- (.Site.GetPage "` + path + `").Lastmod.Format "2006-01-02" -}}
+`
+				b := TestRunning(t, files)
+				b.AssertFileContent("public/index.html", "home=2024-05-09|a=2024-05-03|")
+				b.EditFileReplaceAll("content/a/p.md", "2024-05-03", "2024-05-06").Build()
+				fresh := TestRunning(t, strings.ReplaceAll(files, "2024-05-03", "2024-05-06"))
+				for _, f := range []string{"public/index.html", "public/index.xml"} {
+					fresh.AssertFileContent(f, "home=2024-05-09|a=2024-05-06|")
+					b.Assert(b.FileContent(f), qt.Equals, fresh.FileContent(f), qt.Commentf("%s", f))
+				}
+			})
+		}
+	}
 }

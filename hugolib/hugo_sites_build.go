@@ -267,11 +267,6 @@ func (h *HugoSites) initRebuild(config *BuildCfg) error {
 		return errors.New("rebuild called when not in watch mode")
 	}
 
-	h.pageTrees.treePagesResources.WalkPrefixRaw("", func(key string, n contentNode) (radix.WalkFlag, contentNode, error) {
-		cnh.resetBuildState(n)
-		return radix.WalkContinue, nil, nil
-	})
-
 	for _, s := range h.Sites {
 		s.resetBuildState(config.WhatChanged.needsPagesAssembly)
 	}
@@ -315,6 +310,15 @@ func (h *HugoSites) assemble(ctx context.Context, l logg.LevelLogger, bcfg *Buil
 			}
 		}
 		return nil
+	}
+
+	// Preserve aggregate dates on template-only rebuilds.
+	if h.isRebuild() {
+		h.pageTrees.treePagesResources.WalkPrefixRaw("", func(key string, n contentNode) (radix.WalkFlag, contentNode, error) {
+			cnh.resetBuildState(n)
+			return radix.WalkContinue, nil, nil
+		})
+
 	}
 
 	h.translationKeyPages.Reset()
@@ -382,6 +386,14 @@ func (h *HugoSites) assemble(ctx context.Context, l logg.LevelLogger, bcfg *Buil
 	if len(changes) > 0 {
 		if err := h.resolveAndClearStateForIdentities(ctx, l, nil, changes); err != nil {
 			return err
+		}
+	}
+
+	// Do not consume an aggregate change until invalidation succeeds.
+	for _, s := range assemblers {
+		for _, m := range s.updatedDates {
+			dates := m.pageConfig.Dates
+			m.datesAfterAggregation = &dates
 		}
 	}
 

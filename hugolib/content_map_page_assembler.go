@@ -98,6 +98,7 @@ func newAllPagesAssembler(
 type sitePagesAssembler struct {
 	s               *Site
 	assembleChanges *WhatChanged
+	updatedDates    []*pageMeta
 	a               *allPagesAssembler
 	ctx             context.Context
 }
@@ -954,7 +955,6 @@ func (sa *sitePagesAssembler) applyAggregates() error {
 	rw := pw.Extend()
 	rw.Tree = sa.s.pageMap.treeResources
 	sa.s.lastmod = time.Time{}
-	rebuild := sa.s.h.isRebuild()
 
 	pw.Handle = func(keyPage string, n contentNode) (radix.WalkFlag, error) {
 		pageBundle := n.(*pageState)
@@ -969,20 +969,8 @@ func (sa *sitePagesAssembler) applyAggregates() error {
 			sectionPageCount[rootSection]++
 		}
 
-		if rebuild {
-			if pageBundle.IsHome() || pageBundle.IsSection() {
-				oldDates := pageBundle.m.pageConfig.Dates
-
-				// We need to wait until after the walk to determine if any of the dates have changed.
-				pw.WalkContext.HooksPost().Push(
-					func() error {
-						if oldDates != pageBundle.m.pageConfig.Dates {
-							sa.assembleChanges.Add(pageBundle)
-						}
-						return nil
-					},
-				)
-			}
+		if pageBundle.IsHome() || pageBundle.IsSection() {
+			sa.watchAggregatedDates(pw.WalkContext, pageBundle)
 		}
 
 		const eventName = "dates"
@@ -1096,6 +1084,7 @@ func (sa *sitePagesAssembler) applyAggregatesToTaxonomiesAndTerms() error {
 					return radix.WalkContinue, nil
 				}
 
+				sa.watchAggregatedDates(walkContext, p)
 				const eventName = "dates"
 
 				if p.Kind() == kinds.KindTerm {
@@ -1509,4 +1498,22 @@ func (a *allPagesAssembler) createMissingPages() error {
 		}
 	}
 	return nil
+}
+
+// Both aggregate walks can change dates read by another page, even if the
+// home page's date is unchanged. Check each branch after its own events.
+func (sa *sitePagesAssembler) watchAggregatedDates(walk *doctree.WalkContext[contentNode], p *pageState) {
+	if !sa.s.h.Conf.Watching() {
+		return
+	}
+	m := p.m
+	walk.HooksPost().Push(func() error {
+		if m.datesAfterAggregation == nil || *m.datesAfterAggregation != m.pageConfig.Dates {
+			if sa.s.h.isRebuild() {
+				sa.assembleChanges.Add(p)
+			}
+			sa.updatedDates = append(sa.updatedDates, m)
+		}
+		return nil
+	})
 }
