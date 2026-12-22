@@ -16,6 +16,7 @@
 package tplimpl
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io/fs"
@@ -115,6 +116,10 @@ var (
 )
 
 func (t *templateExecHelper) CheckReceiver(receiver reflect.Value) error {
+	return checkTemplateReceiver(&t.blockedTypes, receiver)
+}
+
+func checkTemplateReceiver(cache *sync.Map, receiver reflect.Value) error {
 	if !receiver.IsValid() {
 		return nil
 	}
@@ -125,18 +130,114 @@ func (t *templateExecHelper) CheckReceiver(receiver reflect.Value) error {
 	if typ.Kind() != reflect.Struct && typ.Kind() != reflect.Interface {
 		return nil
 	}
-	if blocked, ok := t.blockedTypes.Load(typ); ok {
+	if blocked, ok := cache.Load(typ); ok {
 		if blocked.(bool) {
 			return fmt.Errorf("access to internal type %s is not allowed in templates", receiver.Type())
 		}
 		return nil
 	}
 	blocked := isBlockedTemplateType(typ)
-	t.blockedTypes.Store(typ, blocked)
+	cache.Store(typ, blocked)
 	if blocked {
 		return fmt.Errorf("access to internal type %s is not allowed in templates", receiver.Type())
 	}
 	return nil
+}
+
+// TextTemplateParser parses and executes standalone text templates with Hugo's
+// receiver security checks and context propagation, using only Go's built-in
+// template functions.
+type TextTemplateParser struct {
+	executer texttemplate.Executer
+}
+
+// TextTemplate is a parsed standalone text template.
+type TextTemplate struct {
+	tmpl     *texttemplate.Template
+	executer texttemplate.Executer
+}
+
+// NewTextTemplateParser returns a new TextTemplateParser.
+func NewTextTemplateParser() *TextTemplateParser {
+	return &TextTemplateParser{
+		executer: texttemplate.NewExecuter(&restrictedExecHelper{}),
+	}
+}
+
+// Parse parses src with the given delimiters.
+func (p *TextTemplateParser) Parse(src, leftDelim, rightDelim string) (*TextTemplate, error) {
+	if leftDelim == "" {
+		leftDelim = "{{"
+	}
+	if rightDelim == "" {
+		rightDelim = "}}"
+	}
+	tmpl, err := texttemplate.New("").Delims(leftDelim, rightDelim).Option("missingkey=default").Parse(src)
+	if err != nil {
+		return nil, err
+	}
+	return &TextTemplate{
+		tmpl:     tmpl,
+		executer: p.executer,
+	}, nil
+}
+
+// Execute runs the template against data with ctx.
+func (t *TextTemplate) Execute(ctx context.Context, data any) (string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	var buf bytes.Buffer
+	if err := t.executer.ExecuteWithContext(ctx, t.tmpl, &buf, data); err != nil {
+		return "", err
+	}
+	return buf.String(), nil
+}
+
+type restrictedExecHelper struct {
+	blockedTypes sync.Map
+}
+
+var _ texttemplate.ExecHelper = (*restrictedExecHelper)(nil)
+
+func (*restrictedExecHelper) Init(context.Context, texttemplate.Preparer) {}
+
+func (*restrictedExecHelper) GetFunc(context.Context, texttemplate.Preparer, string) (reflect.Value, reflect.Value, bool) {
+	return zero, zero, false
+}
+
+func (*restrictedExecHelper) GetMapValue(_ context.Context, _ texttemplate.Preparer, receiver, key reflect.Value) (reflect.Value, bool) {
+	if params, ok := receiver.Interface().(hmaps.Params); ok {
+		v, found := params[strings.ToLower(key.String())]
+		if !found {
+			return zero, false
+		}
+		return reflect.ValueOf(v), true
+	}
+	v := receiver.MapIndex(key)
+	return v, v.IsValid()
+}
+
+func (*restrictedExecHelper) GetMethod(ctx context.Context, _ texttemplate.Preparer, receiver reflect.Value, name string) (reflect.Value, reflect.Value) {
+	fn := hreflect.GetMethodByName(receiver, name)
+	if !fn.IsValid() {
+		return zero, zero
+	}
+	if fn.Type().NumIn() > 0 && hreflect.IsContextType(fn.Type().In(0)) {
+		return fn, reflect.ValueOf(ctx)
+	}
+	return fn, zero
+}
+
+func (*restrictedExecHelper) RedirectField(context.Context, texttemplate.Preparer, reflect.Value, string, string) (string, bool) {
+	return "", false
+}
+
+func (h *restrictedExecHelper) CheckReceiver(receiver reflect.Value) error {
+	return checkTemplateReceiver(&h.blockedTypes, receiver)
+}
+
+func (*restrictedExecHelper) OnCalled(context.Context, texttemplate.Preparer, string, []reflect.Value, reflect.Value) {
 }
 
 func isBlockedTemplateType(typ reflect.Type) bool {

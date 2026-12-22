@@ -248,3 +248,33 @@ hello: Greetings from pt!
 	runTest(strings.ReplaceAll(filesTemplate, "pt:", "PT:"))
 	runTest(strings.ReplaceAll(filesTemplate, "-- i18n/pt.yml --", "-- i18n/pT.yml --"))
 }
+
+func TestI18nBlocksInternalTypes(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+-- content/_index.md --
+---
+title: "Home"
+params:
+  greeting: "Hello"
+---
+Some content here.
+-- i18n/en.toml --
+[meta]
+other = '{{ .File.FileInfo.Meta.Filename }}'
+[open]
+other = '{{ with .File.Open }}{{ .Stat }}{{ end }}'
+[ok]
+other = "It's {{ .Page.Params.Greeting }} ({{ .Page.WordCount }})"
+-- layouts/home.html --
+meta={{ i18n "meta" . }}|open={{ i18n "open" . }}|ok={{ i18n "ok" (dict "Page" .) | safeHTML }}|
+`
+
+	b := hugolib.Test(t, files, hugolib.TestOptOsFs(), hugolib.TestOptWarn())
+
+	b.AssertFileContent("public/index.html", "meta=|open=|ok=It's Hello (3)|")
+	b.AssertLogContains("access to internal type *hugofs.FileMeta is not allowed in templates")
+	b.AssertLogContains("access to internal type *hugofs.baseFileDecoratorFile is not allowed in templates")
+}

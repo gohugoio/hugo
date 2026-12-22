@@ -25,9 +25,10 @@ import (
 	"github.com/gohugoio/hugo/common/loggers"
 	"github.com/gohugoio/hugo/config"
 	"github.com/gohugoio/hugo/langs"
-	"github.com/gohugoio/hugo/resources/page"
+	"github.com/gohugoio/hugo/tpl/tplimpl"
 
 	"github.com/gohugoio/go-i18n/v2/i18n"
+	i18ntemplate "github.com/gohugoio/go-i18n/v2/i18n/template"
 )
 
 // Translator handles i18n translations.
@@ -35,11 +36,17 @@ type Translator struct {
 	translateFuncs map[string]langs.TranslateFunc
 	cfg            config.AllProvider
 	logger         loggers.Logger
+	parser         i18ntemplate.Parser
 }
 
 // NewTranslator creates a new Translator for the given language bundle and configuration.
 func NewTranslator(b *i18n.Bundle, cfg config.AllProvider, logger loggers.Logger) Translator {
-	t := Translator{cfg: cfg, logger: logger, translateFuncs: make(map[string]langs.TranslateFunc)}
+	t := Translator{
+		cfg:            cfg,
+		logger:         logger,
+		translateFuncs: make(map[string]langs.TranslateFunc),
+		parser:         &i18nTemplateParser{p: tplimpl.NewTextTemplateParser()},
+	}
 	t.initFuncs(b)
 	return t
 }
@@ -85,23 +92,14 @@ func (t Translator) initFuncs(bndl *i18n.Bundle) {
 					// and we keep it like this to avoid breaking
 					// lots of sites in the wild.
 					templateData = intCount(cast.ToInt(templateData))
-				} else {
-					if p, ok := templateData.(page.Page); ok {
-						// See issue 10782.
-						// The i18n has its own template handling and does not know about
-						// the context.Context.
-						// A common pattern is to pass Page to i18n, and use .ReadingTime etc.
-						// We need to improve this, but that requires some upstream changes.
-						// For now, just create a wrapper.
-						templateData = page.PageWithContext{Page: p, Ctx: ctx}
-					}
 				}
 			}
 
 			translated, translatedLang, err := localizer.LocalizeWithTag(&i18n.LocalizeConfig{
-				MessageID:    translationID,
-				TemplateData: templateData,
-				PluralCount:  pluralCount,
+				MessageID:      translationID,
+				TemplateData:   i18nTemplateData{ctx: ctx, data: templateData},
+				PluralCount:    pluralCount,
+				TemplateParser: t.parser,
 			})
 
 			sameLang := currentLang == translatedLang
@@ -142,6 +140,51 @@ type intCount int
 
 func (c intCount) Count() int {
 	return int(c)
+}
+
+type i18nTemplateData struct {
+	ctx  context.Context
+	data any
+}
+
+type i18nTemplateParser struct {
+	p *tplimpl.TextTemplateParser
+}
+
+func (p *i18nTemplateParser) Cacheable() bool {
+	return true
+}
+
+func (p *i18nTemplateParser) Parse(src, leftDelim, rightDelim string) (i18ntemplate.ParsedTemplate, error) {
+	if leftDelim == "" {
+		leftDelim = "{{"
+	}
+	if !strings.Contains(src, leftDelim) {
+		return identityTemplate(src), nil
+	}
+	tmpl, err := p.p.Parse(src, leftDelim, rightDelim)
+	if err != nil {
+		return nil, err
+	}
+	return parsedI18nTemplate{tmpl: tmpl}, nil
+}
+
+type identityTemplate string
+
+func (t identityTemplate) Execute(any) (string, error) {
+	return string(t), nil
+}
+
+type parsedI18nTemplate struct {
+	tmpl *tplimpl.TextTemplate
+}
+
+func (t parsedI18nTemplate) Execute(data any) (string, error) {
+	ctx := context.Background()
+	if td, ok := data.(i18nTemplateData); ok {
+		ctx, data = td.ctx, td.data
+	}
+	return t.tmpl.Execute(ctx, data)
 }
 
 const countFieldName = "Count"
