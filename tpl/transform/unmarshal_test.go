@@ -188,6 +188,24 @@ a;b;c`, mime: media.Builtin.CSVType}, map[string]any{"DElimiter": ";", "Comment"
 	}
 }
 
+// See issue 15835.
+func TestUnmarshalOptionsMapNotMutated(t *testing.T) {
+	b := hugolib.Test(t, "")
+
+	ns := transform.New(b.H.Deps)
+
+	opts := map[string]any{"delimiter": ";", "comment": "#"}
+	data := "# a comment\na;b;c"
+
+	for i := 0; i < 2; i++ {
+		r, err := ns.Unmarshal(opts, data)
+		b.Assert(err, qt.IsNil)
+		b.Assert(r, qt.DeepEquals, [][]string{{"a", "b", "c"}})
+	}
+
+	b.Assert(opts, qt.DeepEquals, map[string]any{"delimiter": ";", "comment": "#"})
+}
+
 func BenchmarkUnmarshalString(b *testing.B) {
 	bb := hugolib.Test(b, "")
 

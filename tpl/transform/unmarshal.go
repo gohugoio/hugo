@@ -16,6 +16,7 @@ package transform
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/gohugoio/hugo/resources"
@@ -170,6 +171,10 @@ func decodeDecoder(m map[string]any) (metadecoders.Decoder, error) {
 	if m == nil {
 		return opts, nil
 	}
+
+	// Work on a copy: the Delimiter and Comment keys are deleted below,
+	// and the caller's map must not be mutated.
+	m = maps.Clone(m)
 
 	// mapstructure does not support string to rune conversion, so do that manually.
 	// See https://github.com/mitchellh/mapstructure/issues/151
