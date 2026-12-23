@@ -318,3 +318,65 @@ await assert.rejects(bad.init(), IndexCompatibilityError);
 	cmdOut, err := cmd.CombinedOutput()
 	c.Assert(err, qt.IsNil, qt.Commentf("node output:\n%s", string(cmdOut)))
 }
+
+// See issue 15830.
+func TestPhrasePositionsDoNotCrossFieldBoundaries(t *testing.T) {
+	c := qt.New(t)
+
+	cfg := search.DefaultConfig()
+	cfg.Enable = true
+
+	store := search.NewStore(cfg, "en")
+	page := search.IndexPage(cfg, store.Analyzer(), store.Schema(), search.PageInput{
+		Key:         "/p1",
+		URL:         "/p1/",
+		Title:       "Hello",
+		Description: "World summary",
+		Keywords:    []string{"alpha", "beta"},
+		ContentHTML: "<h2>Overview</h2><p>Delta content.</p>",
+	})
+	store.ReplaceAll([]*search.IndexedPage{page})
+
+	out, err := store.BuildOutput(false)
+	c.Assert(err, qt.IsNil)
+
+	var meta struct {
+		Inline struct {
+			W []string `json:"w"`
+			P [][]int  `json:"p"`
+		} `json:"inline"`
+	}
+	for _, f := range out.Files {
+		if f.Name == "meta.json" {
+			c.Assert(json.Unmarshal(f.Data, &meta), qt.IsNil)
+		}
+	}
+
+	positions := make(map[string][]int)
+	for i, w := range meta.Inline.W {
+		flat := meta.Inline.P[i]
+		// Single record: [recDelta, fieldMask, tf, firstPos, posDeltas...].
+		pos := flat[3]
+		positions[w] = append(positions[w], pos)
+		for _, d := range flat[4:] {
+			pos += d
+			positions[w] = append(positions[w], pos)
+		}
+	}
+
+	posOf := func(word string) int {
+		toks := store.Analyzer().Tokenize(word)
+		c.Assert(toks, qt.HasLen, 1, qt.Commentf("word: %q", word))
+		c.Assert(positions[toks[0]], qt.HasLen, 1, qt.Commentf("word: %q", word))
+		return positions[toks[0]][0]
+	}
+
+	// Phrases within one field stay adjacent.
+	c.Assert(posOf("summary")-posOf("world"), qt.Equals, 1)
+	c.Assert(posOf("content")-posOf("delta"), qt.Equals, 1)
+
+	// Adjacent fields and keyword items must not form a phrase.
+	c.Assert(posOf("world")-posOf("hello") > 1, qt.IsTrue)
+	c.Assert(posOf("beta")-posOf("alpha") > 1, qt.IsTrue)
+	c.Assert(posOf("delta")-posOf("overview") > 1, qt.IsTrue)
+}

@@ -190,6 +190,11 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 			count++
 		})
 		rec.wordCount += count
+		if count > 0 {
+			// Leave a gap so quoted phrases cannot match across field
+			// boundaries or between separate items such as keywords.
+			*pos++
+		}
 		return count
 	}
 
