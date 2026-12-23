@@ -17,6 +17,7 @@ package images
 import (
 	"fmt"
 	"image/color"
+	"maps"
 	"strings"
 	"time"
 
@@ -107,7 +108,8 @@ func (*Filters) Text(text string, options ...any) gift.Filter {
 
 	var opt hmaps.Params
 	if len(options) > 0 {
-		opt = hmaps.MustToParamsAndPrepare(options[0])
+		// Copy the options so replacing the font with its key below does not mutate the caller's map.
+		opt = maps.Clone(hmaps.MustToParamsAndPrepare(options[0]))
 		for option, v := range opt {
 			switch option {
 			case "color":

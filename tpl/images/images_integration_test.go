@@ -238,3 +238,29 @@ Image: {{ $img.RelPermalink }}
 
 	}
 }
+
+func TestImagesTextDoesNotMutateOptionsIssue15841(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = 'http://example.com/'
+-- assets/font.ttf --
+sourcefilename: ../../media/testdata/resource.ttf
+-- assets/sunset.jpg --
+sourcefilename: ../../resources/testdata/sunset.jpg
+-- layouts/home.html --
+{{ $img := resources.Get "sunset.jpg" }}
+{{ $font := resources.Get "font.ttf" }}
+{{ $opts := dict "size" 24 "font" $font }}
+{{ $f1 := $img.Filter (images.Text "Title" $opts) }}
+{{ $f2 := $img.Filter (images.Text "Subtitle" $opts) }}
+Text 1: {{ $f1.RelPermalink }}
+Text 2: {{ $f2.RelPermalink }}
+Font type after: {{ printf "%T" $opts.font }}
+`
+
+	b := hugolib.Test(t, files)
+	b.AssertFileContent("public/index.html", "Font type after: ")
+	b.AssertFileContent("public/index.html", "! Font type after: string")
+}
