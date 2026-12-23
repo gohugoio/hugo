@@ -71,7 +71,8 @@ Content: {{ .Content }}|
 	b := Test(t, files)
 
 	b.AssertNoRenderShortcodesArtifacts()
-	b.AssertFileContent("public/p1/index.html",
+	b.AssertFileContent(
+		"public/p1/index.html",
 		"Fragments: [p1-h1 p2-h1 p2-h2 p2-h3 p2-withmarkdown p3-h1 p3-h2 p3-withmarkdown]|",
 		"HasShortcode Level 1: true|",
 		"HasShortcode Level 2: true|",
@@ -321,7 +322,8 @@ iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAA
 
 	b.AssertNoRenderShortcodesArtifacts()
 
-	b.AssertFileContent("public/markdown/index.html",
+	b.AssertFileContent(
+		"public/markdown/index.html",
 		// Images.
 		"Image: /posts/p1/pixel1.png|\nImage: /posts/p1/pixel2.png|\n|\nImage: /markdown/pixel3.png|</p>\n|",
 		// Links.
@@ -371,7 +373,7 @@ Hello <b>world</b>. Some **bold** text. Some Unicode: 神真美好.
 	b := TestRunning(t, files, TestOptWarn())
 
 	b.AssertNoRenderShortcodesArtifacts()
-	b.AssertLogContains(filepath.ToSlash("WARN  .RenderShortcodes detected inside HTML block in \"/content/p1.md\"; this may not be what you intended, see https://gohugo.io/methods/page/rendershortcodes/#limitations\nYou can suppress this warning by adding the following to your project configuration:\nignoreLogs = ['warning-rendershortcodes-in-html']"))
+	b.AssertLogContains(filepath.ToSlash("WARN  .RenderShortcodes detected inside HTML block in \"/content/p1.md\"; this may not be what you intended, see https://gohugo.io/methods/page/rendershortcodes/#usage\nYou can suppress this warning by adding the following to your project configuration:\nignoreLogs = ['warning-rendershortcodes-in-html']"))
 	b.AssertFileContent("public/p1/index.html", "<div>Hello <b>world</b>. Some **bold** text. Some Unicode: 神真美好.\n</div>")
 	b.EditFileReplaceAll("content/p2.md", "Hello", "Hello Edited").Build()
 	b.AssertNoRenderShortcodesArtifacts()
@@ -519,7 +521,8 @@ not emphasized
 
 	b := Test(t, files)
 	b.AssertNoRenderShortcodesArtifacts()
-	b.AssertFileContentEquals("public/index.html",
+	b.AssertFileContentEquals(
+		"public/index.html",
 		"<p>a</p>\n<p><em>emphasized</em></p>\n<p>not emphasized</p>\n<p>b</p>\n",
 	)
 }
