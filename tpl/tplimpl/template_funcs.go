@@ -202,8 +202,10 @@ var _ texttemplate.ExecHelper = (*restrictedExecHelper)(nil)
 
 func (*restrictedExecHelper) Init(context.Context, texttemplate.Preparer) {}
 
-func (*restrictedExecHelper) GetFunc(context.Context, texttemplate.Preparer, string) (reflect.Value, reflect.Value, bool) {
-	return zero, zero, false
+// GetFunc resolves Go's built-in functions here to disable "call", as in regular templates.
+func (*restrictedExecHelper) GetFunc(_ context.Context, _ texttemplate.Preparer, name string) (reflect.Value, reflect.Value, bool) {
+	fn, found := texttemplate.GoFuncs[name]
+	return fn, zero, found
 }
 
 func (*restrictedExecHelper) GetMapValue(_ context.Context, _ texttemplate.Preparer, receiver, key reflect.Value) (reflect.Value, bool) {
@@ -243,6 +245,11 @@ func (*restrictedExecHelper) OnCalled(context.Context, texttemplate.Preparer, st
 func isBlockedTemplateType(typ reflect.Type) bool {
 	switch typ {
 	case typeOsFile, typeExecCmd, typeTextTemplate, typeHTMLTemplate:
+		return true
+	}
+
+	// Exposed by e.g. JSON and YAML errors. These give access to any type and method in the program.
+	if typ.PkgPath() == "reflect" {
 		return true
 	}
 

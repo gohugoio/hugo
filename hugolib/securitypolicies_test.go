@@ -493,3 +493,37 @@ ok
 		b.Assert(err, qt.ErrorMatches, `(?s).*can't evaluate field Fs in type hugolib\.sitemapSite.*`)
 	})
 }
+
+func TestTemplateSandboxReflectTypesInErrors(t *testing.T) {
+	t.Parallel()
+
+	const unwrapType = `{{ $e := (try (%s)).Err }}{{ range seq 9 }}{{ with $e }}{{ if in (printf "%%T" .) %q }}{{ .Type.Name }}{{ end }}{{ $e = (try .Unwrap).Value }}{{ end }}{{ end }}`
+
+	for _, tc := range []struct {
+		name string
+		expr string
+	}{
+		{"jsonify Value", `{{ $s := newScratch }}{{ $s.Set "a" $s.Values }}{{ (try (jsonify $s.Values)).Err.Cause.Value.Kind }}`},
+		{"jsonify Type", fmt.Sprintf(unwrapType, `jsonify (site.GetPage "/p")`, "MarshalerError")},
+		{"Remarshal", `{{ (try (transform.Remarshal "json" "a: .nan")).Err.Cause.Value.Kind }}`},
+		{"openapi3 JSON", fmt.Sprintf(unwrapType, `openapi3.Unmarshal (resources.FromString "a.json" "{\"openapi\": []}")`, "UnmarshalTypeError")},
+		{"openapi3 YAML", `{{ (try (openapi3.Unmarshal (resources.FromString "a.yaml" "openapi: []"))).Err.Cause.DstType.Name }}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			files := `
+-- hugo.toml --
+baseURL = "https://example.org"
+-- content/p.md --
+---
+title: "P"
+rating: .nan
+---
+-- layouts/page.html --
+-- layouts/home.html --
+` + tc.expr
+			b, err := TestE(t, files)
+			b.Assert(err, qt.ErrorMatches, `(?s).*access to internal type \*?reflect\.\w+ is not allowed in templates.*`)
+		})
+	}
+}
