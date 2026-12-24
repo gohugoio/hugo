@@ -177,6 +177,13 @@ func resolveBlockQuoteAlert(s string) blockQuoteAlert {
 	if len(m) == 4 {
 		title := strings.TrimSpace(m[3])
 		title = strings.TrimSuffix(title, "</p>")
+		title = strings.TrimSpace(title)
+		// With hardWraps enabled Goldmark puts a <br> at the end of the
+		// alert line, and that ends up in the title if we do not strip it.
+		for _, br := range []string{"<br />", "<br/>", "<br>"} {
+			title = strings.TrimSuffix(title, br)
+		}
+		title = strings.TrimSpace(title)
 		return blockQuoteAlert{
 			typ:   strings.ToLower(m[1]),
 			sign:  m[2],
