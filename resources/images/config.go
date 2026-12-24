@@ -178,7 +178,7 @@ const (
 	defaultCompression      = "lossy"
 	defaultWebpUseSharpYuv  = false
 	defaultWebpMethod       = 2
-	defaultAvifEncoderSpeed = 10
+	defaultAvifEncoderSpeed = 9
 )
 
 func DecodeConfig(in map[string]any) (*config.ConfigNamespace[ImagingConfig, ImagingConfigInternal], error) {
@@ -711,12 +711,16 @@ type AvifConfig struct {
 	Hint string
 
 	// Encoder quality/speed trade-off, 1 (slowest, best quality / smallest
-	// files) to 10 (fastest). Default is 10 — fast enough for incremental
-	// builds with quality indistinguishable from slower settings at typical
-	// web thumbnail sizes. Lower values reduce file size at the cost of
-	// build time.
-	// We recommend sticking with the default of 10 unless you have a specific reason to change it,
-	// and to stay above 5 to avoid very long build times and timeouts.
+	// files) to 10 (fastest). The default is 9, and 10 is accepted for
+	// compatibility but treated as 9: libavif clamps the top speed to
+	// libaom cpu-used 9, so 9 and 10 produce identical files.
+	// Slower settings are not just a build time cost. In measurements on
+	// typical web images, 8 gave roughly 5 to 20 percent smaller files at
+	// the same quality settings for about 2 to 3 times the encode time,
+	// and lower values cost progressively more.
+	// We recommend sticking with the default unless you have a specific
+	// reason to change it, and to stay above 5 to avoid very long build
+	// times and timeouts.
 	EncoderSpeed int
 }
 
@@ -748,6 +752,11 @@ func (c *AvifConfig) init(ic *ImagingConfig) error {
 	}
 	if c.EncoderSpeed < 1 || c.EncoderSpeed > 10 {
 		return fmt.Errorf("imaging.avif.encoderSpeed must be between 1 and 10, got %d", c.EncoderSpeed)
+	}
+	// libavif has no speed above 9 (it clamps to libaom cpu-used 9), so
+	// normalize 10 to 9 and let both settings share a cache key.
+	if c.EncoderSpeed == 10 {
+		c.EncoderSpeed = 9
 	}
 
 	if c.Compression != "" && !compressionMethods[c.Compression] {

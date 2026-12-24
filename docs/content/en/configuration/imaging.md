@@ -65,7 +65,7 @@ These settings apply when encoding AVIF images.
 : (`string`) The encoding strategy. Options are `lossy` or `lossless`. Default is `lossy`.
 
 `encoderSpeed`
-: (`int`) The encoder speed. Expressed as a whole number from `1` to `10`, inclusive, equivalent to the `-s` flag for the [`avifenc`][] CLI. Lower numbers reduce file size at the cost of build time. At typical web image sizes, quality is indistinguishable across settings. Values below `5` may cause significantly longer build times. Default is `10`.
+: (`int`) The encoder speed. Expressed as a whole number from `1` to `10`, inclusive, equivalent to the `-s` flag for the [`avifenc`][] CLI. Lower numbers reduce file size at the cost of build time. `9` and `10` produce identical files (10 is treated as 9), and `8` typically gives 5 to 20 percent smaller files at the same quality settings for about 2 to 3 times the encode time. Values below `5` may cause significantly longer build times. Default is `9`.
 
 `hint`
 : {{< new-in 0.163.0 />}}

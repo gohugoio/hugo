@@ -101,7 +101,7 @@ func TestDecodeConfig(t *testing.T) {
 	c.Assert(conf.Imaging.Exif.DisableLatLong, qt.Equals, true)
 	c.Assert(conf.Imaging.Exif.ExcludeFields, qt.Equals, "GPS|Exif|Exposure[M|P|B]|Contrast|Resolution|Sharp|JPEG|Metering|Sensing|Saturation|ColorSpace|Flash|WhiteBalance")
 
-	// AVIF: default is speed 10.
+	// AVIF: default is speed 9.
 	imagingConfig, err = DecodeConfig(map[string]any{})
 	c.Assert(err, qt.IsNil)
 	c.Assert(imagingConfig.Config.Imaging.Avif.EncoderSpeed, qt.Equals, defaultAvifEncoderSpeed)
@@ -112,6 +112,13 @@ func TestDecodeConfig(t *testing.T) {
 	})
 	c.Assert(err, qt.IsNil)
 	c.Assert(imagingConfig.Config.Imaging.Avif.EncoderSpeed, qt.Equals, 5)
+
+	// AVIF: 10 is accepted but normalized to 9, as libavif clamps to that.
+	imagingConfig, err = DecodeConfig(map[string]any{
+		"avif": map[string]any{"encoderSpeed": 10},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(imagingConfig.Config.Imaging.Avif.EncoderSpeed, qt.Equals, 9)
 
 	// AVIF: out-of-range rejected.
 	_, err = DecodeConfig(map[string]any{

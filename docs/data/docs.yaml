@@ -1447,7 +1447,7 @@ config:
     anchor: smart
     avif:
       compression: lossy
-      encoderSpeed: 10
+      encoderSpeed: 9
       hint: photo
       quality: 60
     bgColor: ffffff
