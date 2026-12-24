@@ -18,11 +18,12 @@ require (
 	github.com/bep/lazycache v0.9.0
 	github.com/bep/logg v0.4.0
 	github.com/bep/mclib v1.20401.20400
+	github.com/bep/myminify v0.3.1
 	github.com/bep/overlayfs v0.11.0
 	github.com/bep/simplecobra v0.7.0
 	github.com/bep/textandbinarywriter v0.1.0
 	github.com/bep/tmc v0.7.0
-	github.com/bits-and-blooms/bitset v1.30.0
+	github.com/bits-and-blooms/bitset v1.30.1
 	github.com/cespare/xxhash/v2 v2.3.0
 	github.com/clbanning/mxj/v2 v2.7.0
 	github.com/dustin/go-humanize v1.1.0
@@ -123,7 +124,6 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/sts v1.41.2 // indirect
 	github.com/aws/smithy-go v1.25.0 // indirect
 	github.com/aymerick/douceur v0.2.0 // indirect
-	github.com/bep/myminify v0.3.1 // indirect
 	github.com/clipperhouse/displaywidth v0.10.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.6.0 // indirect
 	github.com/cncf/xds/go v0.0.0-20260202195803-dba9d589def2 // indirect
