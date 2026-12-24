@@ -176,7 +176,19 @@ func resolveBlockQuoteAlert(s string) blockQuoteAlert {
 	m := blockQuoteAlertRe.FindStringSubmatch(strings.TrimSpace(s))
 	if len(m) == 4 {
 		title := strings.TrimSpace(m[3])
-		title = strings.TrimSuffix(title, "</p>")
+		// With hardWraps enabled, the rendered title may end with a
+		// line break (e.g. "<br>") before the closing paragraph tag.
+		for {
+			trimmed := title
+			for _, suffix := range []string{"</p>", "<br />", "<br/>", "<br>"} {
+				trimmed = strings.TrimSuffix(trimmed, suffix)
+			}
+			trimmed = strings.TrimSpace(trimmed)
+			if trimmed == title {
+				break
+			}
+			title = trimmed
+		}
 		return blockQuoteAlert{
 			typ:   strings.ToLower(m[1]),
 			sign:  m[2],

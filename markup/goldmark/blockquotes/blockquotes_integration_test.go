@@ -283,3 +283,38 @@ title: p1
 	b = hugolib.Test(t, files)
 	b.AssertFileContent("public/p1/index.html", want)
 }
+
+// With hardWraps enabled, Goldmark appends a <br> to the alert line,
+// which must not leak into the alert title.
+func TestBlockquoteAlertTitleHardWraps(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ['page','rss','section','sitemap','taxonomy','term']
+[markup]
+  [markup.goldmark]
+    [markup.goldmark.renderer]
+      hardWraps = true
+-- layouts/home.html --
+{{ .Content }}
+-- layouts/_markup/render-blockquote.html --
+AlertType: {{ .AlertType }}|AlertTitle: {{ .AlertTitle }}|Text: {{ .Text }}|
+-- content/_index.md --
+---
+title: home
+---
+
+> [!NOTE]
+> Some text.
+
+> [!TIP] My title
+> Some text.
+`
+
+	b := hugolib.Test(t, files)
+	b.AssertFileContent("public/index.html",
+		"AlertType: note|AlertTitle: |Text: <p>Some text.</p>|",
+		"AlertType: tip|AlertTitle: My title|Text: <p>Some text.</p>|",
+	)
+}
