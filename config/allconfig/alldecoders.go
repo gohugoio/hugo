@@ -449,6 +449,9 @@ var allDecoderSetups = map[string]decodeWeight{
 	"security": {
 		key: "security",
 		decode: func(d decodeWeight, p decodeConfig) error {
+			if p.p.IsSet("enableInlineShortcodes") {
+				hugo.DeprecateWithLogger("project config key enableInlineShortcodes", "Use security.enableInlineShortcodes instead.", "v0.174.0", p.logger.Logger())
+			}
 			var err error
 			p.c.Security, err = security.DecodeConfig(p.p)
 			return err

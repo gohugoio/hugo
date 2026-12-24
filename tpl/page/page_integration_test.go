@@ -28,10 +28,11 @@ func TestThatPageIsAvailableEverywhere(t *testing.T) {
 -- hugo.toml --
 baseURL = 'http://example.com/'
 disableKinds = ["taxonomy", "term"]
-enableInlineShortcodes = true
 enableRobotsTXT = true
 [pagination]
 pagerSize = 1
+[security]
+enableInlineShortcodes = true
 LANG_CONFIG
 -- content/_index.md --
 ---
