@@ -1046,12 +1046,9 @@ type frontmatterFieldHandlers int
 
 func (f *frontmatterFieldHandlers) newDateFieldHandler(key string, setter func(d *FrontMatterDescriptor, t time.Time)) frontMatterFieldHandler {
 	return func(d *FrontMatterDescriptor) (bool, error) {
-		v, found := d.PageConfigEarly.Frontmatter[key]
+		v, found, paramKey, params := lookupDateField(key, d)
 		if found {
-			d.PageConfigLate.Params[key] = v
-		} else {
-			// Reentry from previous handlers.
-			v, found = d.PageConfigLate.Params[key]
+			d.PageConfigLate.Params[paramKey] = v
 		}
 
 		if !found || v == "" || v == nil {
@@ -1067,7 +1064,10 @@ func (f *frontmatterFieldHandlers) newDateFieldHandler(key string, setter func(d
 			if err != nil {
 				return false, fmt.Errorf("the %q front matter field is not a parsable date: see %s", key, d.PathOrTitle)
 			}
-			d.PageConfigLate.Params[key] = date
+			d.PageConfigLate.Params[paramKey] = date
+			if params != nil {
+				params[paramKey] = date
+			}
 		}
 
 		// We map several date keys to one, so, for example,
@@ -1076,6 +1076,55 @@ func (f *frontmatterFieldHandlers) newDateFieldHandler(key string, setter func(d
 
 		return true, nil
 	}
+}
+
+// lookupDateField resolves a configured date source name to a front matter
+// value. A "params." prefix looks up the key only in the params section.
+// Without a prefix, the top level wins, with a fallback to the params
+// section for custom names. The predefined date fields and their aliases
+// never fall back, so e.g. a date key under params is not a date source.
+// The returned paramKey is the key to store the parsed date under in
+// Params, and params is the params section map when the value came from
+// there, so the parsed date can replace the raw value in place.
+func lookupDateField(key string, d *FrontMatterDescriptor) (any, bool, string, hmaps.Params) {
+	params, _ := hmaps.ToParamsAndPrepare(d.PageConfigEarly.Frontmatter["params"])
+
+	if name, found := strings.CutPrefix(key, "params."); found {
+		if v, found := params[name]; found {
+			return v, true, name, params
+		}
+		// Reentry from previous handlers.
+		v, found := d.PageConfigLate.Params[name]
+		return v, found, name, nil
+	}
+
+	if v, found := d.PageConfigEarly.Frontmatter[key]; found {
+		return v, true, key, nil
+	}
+
+	if !isPredefinedDateField(key) {
+		if v, found := params[key]; found {
+			return v, true, key, params
+		}
+	}
+
+	// Reentry from previous handlers.
+	v, found := d.PageConfigLate.Params[key]
+	return v, found, key, nil
+}
+
+func isPredefinedDateField(key string) bool {
+	for field, aliases := range dateFieldAliases {
+		if key == field {
+			return true
+		}
+		for _, alias := range aliases {
+			if key == alias {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (f *frontmatterFieldHandlers) newDateFilenameHandler(setter func(d *FrontMatterDescriptor, t time.Time)) frontMatterFieldHandler {

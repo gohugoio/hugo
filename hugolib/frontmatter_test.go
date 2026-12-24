@@ -37,3 +37,50 @@ Strings: {{ printf "%T" .Params.strings }} {{ range .Params.strings }}Strings: {
 	b.AssertFileContent("public/post/one/index.html", "Mixed: []interface {} Mixed: 1 (string)|Mixed: 2 (uint64)|Mixed: 3 (uint64)|")
 	b.AssertFileContent("public/post/one/index.html", "Strings: []string Strings: 1 (string)|Strings: 2 (string)|Strings: 3 (string)|")
 }
+
+// See issue 15849.
+func TestFrontMatterDateSourceUnderParams(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ['home','section','taxonomy','term','rss','sitemap','404']
+[frontmatter]
+date = ['myDate', 'params.prefixDate', 'date']
+-- content/top.md --
++++
+title = 'top'
+myDate = 2020-01-01
+[params]
+myDate = 2019-01-01
++++
+-- content/params.md --
++++
+title = 'params'
+[params]
+myDate = 2021-01-01
++++
+-- content/prefix.md --
++++
+title = 'prefix'
+prefixDate = 2018-01-01
+[params]
+prefixDate = 2022-01-01
++++
+-- content/paramsdate.md --
++++
+title = 'paramsdate'
+[params]
+date = 2023-01-01
++++
+-- layouts/page.html --
+{{ .Title }}|{{ .Date.Format "2006-01-02" }}|
+`
+
+	b := Test(t, files)
+
+	b.AssertFileContent("public/top/index.html", "top|2020-01-01|")
+	b.AssertFileContent("public/params/index.html", "params|2021-01-01|")
+	b.AssertFileContent("public/prefix/index.html", "prefix|2022-01-01|")
+	b.AssertFileContent("public/paramsdate/index.html", "paramsdate|0001-01-01|")
+}
