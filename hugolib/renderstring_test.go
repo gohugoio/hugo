@@ -100,6 +100,7 @@ func TestRenderStringWithShortcode(t *testing.T) {
 	filesTemplate := `
 -- hugo.toml --
 title = "Hugo Rocks!"
+[security]
 enableInlineShortcodes = true
 -- content/p1/index.md --
 ---

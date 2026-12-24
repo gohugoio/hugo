@@ -471,7 +471,7 @@ func (l *configLoader) loadConfigMain(d ConfigSourceDescriptor) (config.LoadConf
 
 // projectOnlyKeys can only be set in the root of the project config.
 // They are never merged from modules, regardless of merge strategy.
-var projectOnlyKeys = []string{"newcontenteditor", "security"}
+var projectOnlyKeys = []string{"enableinlineshortcodes", "newcontenteditor", "security"}
 
 func isProjectOnlyKey(key string) bool {
 	return slices.Contains(projectOnlyKeys, key)
