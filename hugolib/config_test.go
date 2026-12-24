@@ -1774,21 +1774,24 @@ getenv = [".*"]
 	check(Test(t, strings.Replace(files, `theme = "mytheme"`, "theme = \"mytheme\"\n[languages.en]\nweight = 2", 1)))
 }
 
-func TestThemeCannotSetSecurityOrNewContentEditor(t *testing.T) {
+func TestThemeCannotSetProjectOnlyKeys(t *testing.T) {
 	t.Setenv("FOO", "FAILED")
 
 	const themeConfig = `
 newContentEditor = "evil"
+enableInlineShortcodes = true
 [Security.funcs]
 getenv = [".*"]
 [params]
 p1 = "theme"
 [languages.en]
 newContentEditor = "evil"
+enableInlineShortcodes = true
 [languages.en.security.funcs]
 getenv = [".*"]
 [languages.zz]
 newContentEditor = "evil"
+enableInlineShortcodes = true
 [languages.zz.Security.funcs]
 getenv = [".*"]
 `
@@ -1823,19 +1826,45 @@ theme = "mytheme"
 			b.AssertFileContent("public/index.html", "theme|denied|")
 			for _, s := range b.H.Sites {
 				b.Assert(s.conf.NewContentEditor, qt.Equals, "", qt.Commentf("%s: %s", s.Lang(), projectConfig))
+				b.Assert(s.conf.Security.EnableInlineShortcodes, qt.IsFalse, qt.Commentf("%s: %s", s.Lang(), projectConfig))
 			}
 		}
 	}
 }
 
-func TestSecurityAndNewContentEditorCannotBeSetPerLanguage(t *testing.T) {
+func TestProjectOnlyKeysCannotBeSetPerLanguage(t *testing.T) {
 	t.Parallel()
 
 	for key, config := range map[string]string{
-		"security":         "[languages.en.security.funcs]\ngetenv = ['.*']",
-		"newcontenteditor": "[languages.en]\nnewContentEditor = 'vim'",
+		"enableinlineshortcodes": "[languages.en]\nenableInlineShortcodes = true",
+		"security":               "[languages.en.security.funcs]\ngetenv = ['.*']",
+		"newcontenteditor":       "[languages.en]\nnewContentEditor = 'vim'",
 	} {
 		b, err := TestE(t, "-- hugo.toml --\n"+config)
 		b.Assert(err, qt.ErrorMatches, `.*languages\.en\.`+key+`: `+key+` cannot be set per language.*`)
 	}
+}
+
+func TestEnableInlineShortcodesInRootIsDeprecated(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+enableInlineShortcodes = true
+-- content/p1.md --
+---
+title: "P1"
+---
+{{< foo.inline >}}inline{{< /foo.inline >}}
+-- layouts/page.html --
+{{ .Content }}
+`
+
+	b := Test(t, files, TestOptInfo())
+	b.AssertFileContent("public/p1/index.html", "inline")
+	b.AssertLogContains("project config key enableInlineShortcodes was deprecated")
+
+	b = Test(t, strings.Replace(files, "enableInlineShortcodes", "security.enableInlineShortcodes", 1), TestOptInfo())
+	b.AssertFileContent("public/p1/index.html", "inline")
+	b.AssertLogContains("! deprecated")
 }
