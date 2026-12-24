@@ -60,6 +60,22 @@ func TestResolveBlockQuoteAlert(t *testing.T) {
 			input:    "[!NOTE]\nThis is not.",
 			expected: blockQuoteAlert{typ: "note"},
 		},
+		{
+			input:    "[!NOTE]<br>",
+			expected: blockQuoteAlert{typ: "note"},
+		},
+		{
+			input:    "[!NOTE]<br/>",
+			expected: blockQuoteAlert{typ: "note"},
+		},
+		{
+			input:    "[!NOTE]<br />",
+			expected: blockQuoteAlert{typ: "note"},
+		},
+		{
+			input:    "[!NOTE] My title<br>",
+			expected: blockQuoteAlert{typ: "note", title: "My title"},
+		},
 	}
 
 	for i, test := range tests {
