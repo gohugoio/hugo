@@ -51,7 +51,7 @@ type PageMatcher struct {
 
 	// The sites to apply this to.
 	// Note that we currently only use the Matrix field for cascade matching.
-	Sites sitesmatrix.Sites
+	Sites sitesmatrix.Sites `mapstructure:"sites"`
 
 	// A Glob pattern matching the Page's Environment, e.g. "{production,development}".
 	Environment string
@@ -332,7 +332,21 @@ func splitLeadingBraces(s string) (int, []string) {
 
 // decodePageMatcher decodes m into v.
 func (d cascadeConfigDecoder) decodePageMatcher(m any, v *PageMatcher) error {
-	if err := mapstructure.WeakDecode(m, v); err != nil {
+	m = stringifyMapKeys(m)
+	var md mapstructure.Metadata
+	dec, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
+		WeaklyTypedInput: true,
+		Metadata:         &md,
+		Result:           v,
+	})
+	if err != nil {
+		return err
+	}
+	if err := dec.Decode(m); err != nil {
+		return err
+	}
+
+	if err := validateUnusedPageMatcherKeys(md.Unused); err != nil {
 		return err
 	}
 
@@ -353,6 +367,100 @@ func (d cascadeConfigDecoder) decodePageMatcher(m any, v *PageMatcher) error {
 	}
 
 	return nil
+}
+
+func isIgnoredPageMatcherUnusedKey(klc string) bool {
+	switch klc {
+	case hmaps.MergeStrategyKey,
+		"sites." + hmaps.MergeStrategyKey,
+		"sites.matrix." + hmaps.MergeStrategyKey,
+		"sites.complements." + hmaps.MergeStrategyKey:
+		return true
+	}
+	return false
+}
+
+func validateUnusedPageMatcherKeys(unused []string) error {
+	if len(unused) == 0 {
+		return nil
+	}
+	var filtered []string
+	var hasTopLevel bool
+	for _, k := range unused {
+		klc := strings.ToLower(k)
+		if isIgnoredPageMatcherUnusedKey(klc) {
+			continue
+		}
+		if !strings.HasPrefix(klc, "sites.") {
+			hasTopLevel = true
+		}
+		filtered = append(filtered, k)
+	}
+	if len(filtered) == 0 {
+		return nil
+	}
+
+	slices.Sort(filtered)
+	var suffix string
+	if hasTopLevel {
+		suffix = "; supported keys are environment, kind, path, sites"
+	}
+	if len(filtered) == 1 {
+		return fmt.Errorf("invalid page matcher key %q%s", filtered[0], suffix)
+	}
+	quoted := make([]string, len(filtered))
+	for i, k := range filtered {
+		quoted[i] = fmt.Sprintf("%q", k)
+	}
+	return fmt.Errorf("invalid page matcher keys %s%s", strings.Join(quoted, ", "), suffix)
+}
+
+func needsStringifyMapKeys(in any) bool {
+	switch m := in.(type) {
+	case map[any]any:
+		return true
+	case map[string]any:
+		for _, v := range m {
+			if needsStringifyMapKeys(v) {
+				return true
+			}
+		}
+	case hmaps.Params:
+		for _, v := range m {
+			if needsStringifyMapKeys(v) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func stringifyMapKeys(in any) any {
+	if !needsStringifyMapKeys(in) {
+		return in
+	}
+	switch m := in.(type) {
+	case map[any]any:
+		out := make(map[string]any, len(m))
+		for k, v := range m {
+			out[fmt.Sprint(k)] = stringifyMapKeys(v)
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(m))
+		for k, v := range m {
+			out[k] = stringifyMapKeys(v)
+		}
+		return out
+	case hmaps.Params:
+		out := make(map[string]any, len(m))
+		for k, v := range m {
+			out[k] = stringifyMapKeys(v)
+		}
+		return out
+	default:
+		return in
+	}
 }
 
 func (v *PageMatcher) compileGlobs() error {

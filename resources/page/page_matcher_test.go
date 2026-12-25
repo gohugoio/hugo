@@ -83,6 +83,26 @@ func TestPageMatcher(t *testing.T) {
 		c.Assert(dec.decodePageMatcher(map[string]any{"kind": "*"}, &v), qt.IsNil)
 		c.Assert(dec.decodePageMatcher(map[string]any{"kind": "home", "path": filepath.FromSlash("/a/b/**")}, &v), qt.IsNil)
 		c.Assert(v, qt.DeepEquals, PageMatcher{Kind: "home", Path: "/a/b/**"})
+
+		// Empty matcher and _merge directive are allowed.
+		v = PageMatcher{}
+		c.Assert(DecodePageMatcher(map[string]any{}, &v), qt.IsNil)
+		c.Assert(v, qt.DeepEquals, PageMatcher{})
+		c.Assert(DecodePageMatcher(map[string]any{"_merge": "deep", "kind": "page", "sites": map[string]any{"_merge": "deep", "matrix": map[string]any{"_merge": "deep"}}}, &v), qt.IsNil)
+		c.Assert(v, qt.DeepEquals, PageMatcher{Kind: "page"})
+
+		// Unknown / unsupported keys return an error.
+		v = PageMatcher{}
+		c.Assert(DecodePageMatcher(map[string]any{"params": map[string]any{"exclude": true}}, &v), qt.ErrorMatches, `invalid page matcher key "params"; supported keys are environment, kind, path, sites`)
+		c.Assert(DecodePageMatcher(map[string]any{"params.exclude": true}, &v), qt.ErrorMatches, `invalid page matcher key "params\.exclude"; supported keys are environment, kind, path, sites`)
+		c.Assert(DecodePageMatcher(map[string]any{"foo._merge": "deep"}, &v), qt.ErrorMatches, `invalid page matcher key "foo\._merge"; supported keys are environment, kind, path, sites`)
+		c.Assert(DecodePageMatcher(map[string]any{"kind": "page", "params": true}, &v), qt.ErrorMatches, `invalid page matcher key "params"; supported keys are environment, kind, path, sites`)
+		c.Assert(DecodePageMatcher(map[string]any{"kinds": "page"}, &v), qt.ErrorMatches, `invalid page matcher key "kinds"; supported keys are environment, kind, path, sites`)
+		c.Assert(DecodePageMatcher(map[string]any{"sitesMatrixCompiled": "x"}, &v), qt.ErrorMatches, `invalid page matcher key "sitesMatrixCompiled"; supported keys are environment, kind, path, sites`)
+		c.Assert(DecodePageMatcher(map[string]any{"sites": map[string]any{"languages": []string{"en"}}}, &v), qt.ErrorMatches, `invalid page matcher key "sites\.languages"`)
+		c.Assert(DecodePageMatcher(map[string]any{"sites": map[string]any{"matrix": map[string]any{"language": []string{"en"}}}}, &v), qt.ErrorMatches, `invalid page matcher key "sites\.matrix\.language"`)
+		c.Assert(DecodePageMatcher(map[any]any{123: "foo"}, &v), qt.ErrorMatches, `invalid page matcher key "123"; supported keys are environment, kind, path, sites`)
+		c.Assert(DecodePageMatcher(map[string]any{"sites": map[any]any{123: "foo"}}, &v), qt.ErrorMatches, `invalid page matcher key "sites\.123"`)
 	})
 
 	c.Run("mapToPageMatcherParamsConfig", func(c *qt.C) {

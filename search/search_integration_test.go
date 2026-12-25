@@ -1607,6 +1607,107 @@ enable = true
 	}
 }
 
+// See issue 15866.
+func TestSearchInvalidMatcherKeys(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name   string
+		config string
+		want   string
+	}{
+		{
+			name: "excludes_params_table",
+			config: `
+[search.excludes]
+params = { exclude_search = true }
+`,
+			want: `.*search\.excludes: invalid page matcher key "params"; supported keys are environment, kind, path, sites`,
+		},
+		{
+			name: "excludes_params_array_mixed",
+			config: `
+[[search.excludes]]
+kind = "page"
+params = { exclude_search = true }
+`,
+			want: `.*search\.excludes: invalid page matcher key "params"; supported keys are environment, kind, path, sites`,
+		},
+		{
+			name: "includes_typo",
+			config: `
+[[search.includes]]
+kinds = "page"
+`,
+			want: `.*search\.includes: invalid page matcher key "kinds"; supported keys are environment, kind, path, sites`,
+		},
+		{
+			name: "excludes_sites_missing_matrix",
+			config: `
+[[search.excludes]]
+[search.excludes.sites]
+languages = ["en"]
+`,
+			want: `.*search\.excludes: invalid page matcher key "sites\.languages"`,
+		},
+		{
+			name: "excludes_sites_matrix_typo",
+			config: `
+[[search.excludes]]
+[search.excludes.sites.matrix]
+language = ["en"]
+`,
+			want: `.*search\.excludes: invalid page matcher key "sites\.matrix\.language"`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+` + tc.config + `
+-- content/p1.md --
+---
+title: "Hello"
+---
+Body text.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+`
+			_, err := hugolib.TestE(t, files)
+			qt.Assert(t, err, qt.ErrorMatches, tc.want)
+		})
+	}
+
+	t.Run("yaml_excludes_params", func(t *testing.T) {
+		t.Parallel()
+		files := `
+-- hugo.yaml --
+baseURL: "https://example.com/"
+search:
+  enable: true
+  excludes:
+    - params:
+        exclude_search: true
+-- content/p1.md --
+---
+title: "Hello"
+---
+Body text.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+`
+		_, err := hugolib.TestE(t, files)
+		qt.Assert(t, err, qt.ErrorMatches, `.*search\.excludes: invalid page matcher key "params"; supported keys are environment, kind, path, sites`)
+	})
+}
+
 // See issue 15812.
 func TestSearchFragmentQuotedPhrases(t *testing.T) {
 	t.Parallel()

@@ -21,8 +21,151 @@ import (
 	"testing"
 
 	qt "github.com/frankban/quicktest"
+	"github.com/gohugoio/hugo/hugolib/sitesmatrix"
+	"github.com/gohugoio/hugo/resources/page"
 	"github.com/gohugoio/hugo/search"
 )
+
+func TestDecodeConfigMatchers(t *testing.T) {
+	c := qt.New(t)
+
+	// Valid matchers: all supported PageMatcher keys, mixed case, _merge, and empty matcher.
+	cfg, err := search.DecodeConfig(map[string]any{
+		"enable": true,
+		"includes": []map[string]any{
+			{
+				"Kind":        "page",
+				"Path":        "/posts/**",
+				"Environment": "production",
+				"Lang":        "en",
+				"Sites": map[string]any{
+					"_merge": "deep",
+					"Matrix": map[string]any{
+						"Languages": []string{"en"},
+						"Versions":  []string{"v1"},
+						"Roles":     []string{"guest"},
+					},
+				},
+				"_merge": "deep",
+			},
+			{},
+		},
+		"excludes": map[string]any{
+			"path": "/secret/**",
+		},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(cfg.Includes, qt.HasLen, 2)
+	c.Assert(cfg.Includes[0], qt.DeepEquals, page.PageMatcher{
+		Kind:        "page",
+		Path:        "/posts/**",
+		Environment: "production",
+		Lang:        "en",
+		Sites: sitesmatrix.Sites{
+			Matrix: sitesmatrix.StringSlices{
+				Languages: []string{"en"},
+				Versions:  []string{"v1"},
+				Roles:     []string{"guest"},
+			},
+		},
+	})
+	c.Assert(cfg.Includes[1], qt.DeepEquals, page.PageMatcher{})
+	c.Assert(cfg.Excludes, qt.DeepEquals, []page.PageMatcher{{Path: "/secret/**"}})
+
+	// Invalid / unsupported keys in search.includes and search.excludes must return an error.
+	for _, tc := range []struct {
+		name string
+		in   map[string]any
+		want string
+	}{
+		{
+			name: "excludes_params_map",
+			in: map[string]any{
+				"excludes": map[string]any{
+					"params": map[string]any{"exclude_search": true},
+				},
+			},
+			want: `search\.excludes: invalid page matcher key "params"; supported keys are environment, kind, path, sites`,
+		},
+		{
+			name: "excludes_params_slice",
+			in: map[string]any{
+				"excludes": []map[string]any{
+					{"params": map[string]any{"exclude_search": true}},
+				},
+			},
+			want: `search\.excludes: invalid page matcher key "params"; supported keys are environment, kind, path, sites`,
+		},
+		{
+			name: "excludes_mixed_valid_and_unknown",
+			in: map[string]any{
+				"excludes": []map[string]any{
+					{"kind": "page", "params": map[string]any{"exclude_search": true}},
+				},
+			},
+			want: `search\.excludes: invalid page matcher key "params"; supported keys are environment, kind, path, sites`,
+		},
+		{
+			name: "includes_typo_key",
+			in: map[string]any{
+				"includes": []map[string]any{
+					{"kinds": "page"},
+				},
+			},
+			want: `search\.includes: invalid page matcher key "kinds"; supported keys are environment, kind, path, sites`,
+		},
+		{
+			name: "includes_multiple_unknown_keys",
+			in: map[string]any{
+				"includes": []map[string]any{
+					{"params": true, "foo": "bar"},
+				},
+			},
+			want: `search\.includes: invalid page matcher keys "foo", "params"; supported keys are environment, kind, path, sites`,
+		},
+		{
+			name: "excludes_dotted_top_level_key",
+			in: map[string]any{
+				"excludes": []map[string]any{
+					{"params.exclude_search": true},
+				},
+			},
+			want: `search\.excludes: invalid page matcher key "params\.exclude_search"; supported keys are environment, kind, path, sites`,
+		},
+		{
+			name: "excludes_unknown_dotted_merge_key",
+			in: map[string]any{
+				"excludes": []map[string]any{
+					{"foo._merge": "deep"},
+				},
+			},
+			want: `search\.excludes: invalid page matcher key "foo\._merge"; supported keys are environment, kind, path, sites`,
+		},
+		{
+			name: "excludes_nested_unknown_sites_key",
+			in: map[string]any{
+				"excludes": []map[string]any{
+					{"sites": map[string]any{"languages": []string{"en"}}},
+				},
+			},
+			want: `search\.excludes: invalid page matcher key "sites\.languages"`,
+		},
+		{
+			name: "excludes_nested_typo_matrix_key",
+			in: map[string]any{
+				"excludes": []map[string]any{
+					{"sites": map[string]any{"matrix": map[string]any{"language": []string{"en"}}}},
+				},
+			},
+			want: `search\.excludes: invalid page matcher key "sites\.matrix\.language"`,
+		},
+	} {
+		c.Run(tc.name, func(c *qt.C) {
+			_, err := search.DecodeConfig(tc.in)
+			c.Assert(err, qt.ErrorMatches, tc.want)
+		})
+	}
+}
 
 func TestAnalyzer(t *testing.T) {
 	c := qt.New(t)
