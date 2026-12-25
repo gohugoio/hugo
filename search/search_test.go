@@ -44,6 +44,7 @@ func TestAnalyzer(t *testing.T) {
 		{"日本語検索", []string{"日本", "本語", "語検", "検索"}},
 		{"日", []string{"日"}},
 		{"Hugo日本語", []string{"hugo", "日本", "本語"}},
+		{"280 m² villa, 6½ rooms", []string{"280", "m²", "villa", "6½", "room"}},
 	}
 	for _, tc := range cases {
 		c.Assert(en.Tokenize(tc.in), qt.DeepEquals, tc.want, qt.Commentf("input: %q", tc.in))
@@ -235,6 +236,7 @@ func TestGoJSParityAndSearch(t *testing.T) {
 		"IMAGE Processing",
 		"日本語検索",
 		"Hugo日本語",
+		"280 m² villa, 6½ rooms",
 	}
 	expectedTokens := make(map[string][]string, len(paritySamples))
 	for _, s := range paritySamples {

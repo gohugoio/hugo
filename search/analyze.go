@@ -158,7 +158,9 @@ func (a *Analyzer) ForEachToken(text string, fn func(tok string)) {
 			continue
 		}
 		flushCJK()
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+		// IsNumber, not IsDigit, so that ² and ½ stay part of the word, as
+		// with \p{N} in the search client.
+		if unicode.IsLetter(r) || unicode.IsNumber(r) {
 			word = append(word, r)
 		} else if (r == '\'' || r == '\u2019') && len(word) > 0 {
 			word = append(word, '\'')
