@@ -34,10 +34,21 @@ var Provider converter.ProviderProvider = provider{}
 type provider struct{}
 
 func (p provider) New(cfg converter.ProviderConfig) (converter.Provider, error) {
+	// Converters are created per document; probe once per provider.
+	pandocSupportsMathMethod := sync.OnceValue(func() bool {
+		cmd, err := cfg.Exec.New(
+			pandocBinary, mathMethodFlag, "--dump-args",
+			hexec.WithStdout(io.Discard),
+			hexec.WithStderr(io.Discard),
+			hexec.WithStdin(bytes.NewReader(nil)),
+		)
+		return err == nil && cmd.Run() == nil
+	})
 	return converter.NewProvider("pandoc", func(ctx converter.DocumentContext) (converter.Converter, error) {
 		return &pandocConverter{
-			ctx: ctx,
-			cfg: cfg,
+			ctx:                      ctx,
+			cfg:                      cfg,
+			pandocSupportsMathMethod: pandocSupportsMathMethod,
 		}, nil
 	}), nil
 }
@@ -46,8 +57,7 @@ type pandocConverter struct {
 	ctx converter.DocumentContext
 	cfg converter.ProviderConfig
 
-	mathMethodSupportedOnce sync.Once
-	mathMethodSupported     bool
+	pandocSupportsMathMethod func() bool
 }
 
 func (c *pandocConverter) Convert(ctx converter.RenderContext) (converter.ResultRender, error) {
@@ -87,23 +97,6 @@ func getPandocBinaryName() string {
 
 // mathMethodFlag replaces the deprecated --mathjax flag in pandoc 3.11 and later.
 const mathMethodFlag = "--math-method=mathjax"
-
-// pandocSupportsMathMethod reports whether the installed pandoc binary
-// supports the --math-method flag.
-func (c *pandocConverter) pandocSupportsMathMethod() bool {
-	c.mathMethodSupportedOnce.Do(func() {
-		cmd, err := c.cfg.Exec.New(
-			pandocBinary, mathMethodFlag, "--dump-args",
-			hexec.WithStdout(io.Discard),
-			hexec.WithStderr(io.Discard),
-			hexec.WithStdin(bytes.NewReader(nil)),
-		)
-		if err == nil {
-			c.mathMethodSupported = cmd.Run() == nil
-		}
-	})
-	return c.mathMethodSupported
-}
 
 // Supports returns whether Pandoc is installed on this computer.
 func Supports() bool {
