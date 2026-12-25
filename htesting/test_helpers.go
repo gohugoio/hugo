@@ -103,7 +103,7 @@ func RandBool() bool {
 // DiffStringSlices returns the difference between two string slices.
 // Useful in tests.
 // See:
-// http://stackoverflow.com/questions/19374219/how-to-find-the-difference-between-two-slices-of-strings-in-golang
+// https://stackoverflow.com/questions/19374219/how-to-find-the-difference-between-two-slices-of-strings-in-golang
 func DiffStringSlices(slice1 []string, slice2 []string) []string {
 	diffStr := []string{}
 	m := map[string]int{}
