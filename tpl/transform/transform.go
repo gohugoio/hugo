@@ -18,7 +18,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"encoding/xml"
 	"errors"
 	"fmt"
 	"html"
@@ -209,14 +208,20 @@ func (ns *Namespace) XMLEscape(s any) (string, error) {
 		return -1
 	}, ss)
 
-	var buf bytes.Buffer
-	err = xml.EscapeText(&buf, []byte(cleaned))
-	if err != nil {
-		return "", err
-	}
-
-	return buf.String(), nil
+	return xmlEscaper.Replace(cleaned), nil
 }
+
+// xmlEscaper escapes the same characters as xml.EscapeText.
+var xmlEscaper = strings.NewReplacer(
+	`"`, "&#34;",
+	"'", "&#39;",
+	"&", "&amp;",
+	"<", "&lt;",
+	">", "&gt;",
+	"\t", "&#x9;",
+	"\n", "&#xA;",
+	"\r", "&#xD;",
+)
 
 // Markdownify renders s from Markdown to HTML.
 func (ns *Namespace) Markdownify(ctx context.Context, s any) (template.HTML, error) {
