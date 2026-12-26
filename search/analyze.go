@@ -187,7 +187,7 @@ func (a *Analyzer) ForEachToken(text string, fn func(tok string)) {
 			continue
 		}
 		flushCJK()
-		if unicode.IsLetter(r) || unicode.IsDigit(r) || (len(word) > 0 && unicode.IsMark(r)) {
+		if unicode.IsLetter(r) || unicode.IsNumber(r) || (len(word) > 0 && unicode.IsMark(r)) {
 			word = append(word, r)
 		} else if (r == '\'' || r == '\u2019') && len(word) > 0 {
 			word = append(word, '\'')
