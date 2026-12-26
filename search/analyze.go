@@ -121,14 +121,19 @@ func (a *Analyzer) Tokenize(text string) []string {
 		return nil
 	}
 	var tokens []string
-	a.ForEachToken(text, func(tok string) {
-		tokens = append(tokens, tok)
+	a.ForEachToken(text, func(tok string, tail bool) {
+		if !tail {
+			tokens = append(tokens, tok)
+		}
 	})
 	return tokens
 }
 
 // ForEachToken normalizes, splits (with CJK/Thai bigrams), stems, and streams tokens to fn.
-func (a *Analyzer) ForEachToken(text string, fn func(tok string)) {
+// The last character in a CJK/Thai run is not the prefix of any bigram, so it's also passed on
+// its own with tail set to true. It's only needed in the index, and has the same position as
+// the bigram before it.
+func (a *Analyzer) ForEachToken(text string, fn func(tok string, tail bool)) {
 	if text == "" {
 		return
 	}
@@ -158,7 +163,7 @@ func (a *Analyzer) ForEachToken(text string, fn func(tok string)) {
 			if end-start > maxTokenRunes {
 				end = start + maxTokenRunes
 			}
-			fn(a.Stem(string(word[start:end])))
+			fn(a.Stem(string(word[start:end])), false)
 		}
 		word = word[:0]
 	}
@@ -169,13 +174,14 @@ func (a *Analyzer) ForEachToken(text string, fn func(tok string)) {
 			return
 		}
 		if n == 1 {
-			fn(string(cjk[0]))
+			fn(string(cjk[0]), false)
 		} else {
 			var pair [2]rune
 			for i := 0; i < n-1; i++ {
 				pair[0], pair[1] = cjk[i], cjk[i+1]
-				fn(string(pair[:]))
+				fn(string(pair[:]), false)
 			}
+			fn(string(cjk[n-1]), true)
 		}
 		cjk = cjk[:0]
 	}
@@ -208,7 +214,7 @@ func isASCII(s string) bool {
 	return true
 }
 
-func (a *Analyzer) forEachTokenASCII(text string, fn func(tok string)) {
+func (a *Analyzer) forEachTokenASCII(text string, fn func(tok string, tail bool)) {
 	local := a.localStemPool.Get().(map[string]string)
 	defer a.localStemPool.Put(local)
 
@@ -229,14 +235,14 @@ func (a *Analyzer) forEachTokenASCII(text string, fn func(tok string)) {
 		if end > 0 {
 			b := buf[:end]
 			if stemmed, ok := local[string(b)]; ok {
-				fn(stemmed)
+				fn(stemmed, false)
 			} else {
 				w := string(b)
 				stemmed := a.Stem(w)
 				if len(local) < maxPoolStemCache {
 					local[w] = stemmed
 				}
-				fn(stemmed)
+				fn(stemmed, false)
 			}
 		}
 		n = 0

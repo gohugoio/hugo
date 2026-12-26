@@ -939,6 +939,48 @@ title: "Villa à Pully · 4 chambres"
 	`)
 }
 
+func TestSearchSingleCJKCharacter(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+defaultContentLanguage = "ja"
+[languages.ja]
+[search]
+enable = true
+-- content/p1.md --
+---
+title: "黒猫 Hugo"
+---
+-- content/p2.md --
+---
+title: "猫が好き"
+---
+-- content/p3.md --
+---
+title: "우리집"
+---
+-- layouts/all.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+`
+	b := hugolib.Test(t, files)
+
+	b.RunPublishedSearchJS("public/_search", `
+		const urls = async (q) => (await s.search(q)).results.map((r) => r.url).sort();
+		assert.deepEqual(await urls('猫'), ['/p1/', '/p2/']);
+		assert.deepEqual(await urls('黒猫'), ['/p1/']);
+		assert.deepEqual(await urls('집'), ['/p3/']);
+		// The extra token must not break up phrases or count towards the length.
+		assert.deepEqual(await urls('"黒猫 hugo"'), ['/p1/']);
+		assert.deepEqual(await urls('"猫 hugo"'), ['/p1/']);
+		assert.deepEqual(await urls('"hugo 猫"'), []);
+		const meta = await s.init();
+		const p1 = meta.pages.findIndex((p) => p[0] === '/p1/');
+		assert.equal(meta.tlen[p1], 2);
+	`)
+}
+
 func TestSearchFragmentSnippets(t *testing.T) {
 	t.Parallel()
 
