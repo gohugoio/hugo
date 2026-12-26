@@ -909,6 +909,36 @@ title: "Kafé"
 	`)
 }
 
+// See issue 15852.
+func TestSearchNonDecimalNumbers(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+-- content/p1.md --
+---
+title: "Villa à Lutry · 6½ chambres, 280 m²"
+---
+-- content/p2.md --
+---
+title: "Villa à Pully · 4 chambres"
+---
+-- layouts/all.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+`
+	b := hugolib.Test(t, files)
+
+	b.RunPublishedSearchJS("public/_search", `
+		for (const q of ['280', 'm²', '280 m²', '6½', '6']) {
+			const r = await s.search(q);
+			assert.deepEqual(r.results.map((r) => r.url), ['/p1/'], q);
+		}
+	`)
+}
+
 func TestSearchFragmentSnippets(t *testing.T) {
 	t.Parallel()
 
