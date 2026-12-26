@@ -15,9 +15,11 @@ package search_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -29,7 +31,7 @@ func TestAnalyzer(t *testing.T) {
 
 	en := search.NewAnalyzer("en-US")
 	c.Assert(en.Algorithm(), qt.Equals, "english")
-	c.Assert(en.ID(), qt.Equals, "english:snowball-3.1.0:v1")
+	c.Assert(en.ID(), qt.Equals, "english:snowball-3.1.0:v2")
 
 	// Snowball 3.1.0 edge cases, diacritics, apostrophes, compounds, Turkish I.
 	cases := []struct {
@@ -54,8 +56,59 @@ func TestAnalyzer(t *testing.T) {
 
 	ja := search.NewAnalyzer("ja")
 	c.Assert(ja.Algorithm(), qt.Equals, "")
-	c.Assert(ja.ID(), qt.Equals, "none:none:v1")
+	c.Assert(ja.ID(), qt.Equals, "none:none:v2")
 	c.Assert(ja.Tokenize("日本語"), qt.DeepEquals, []string{"日本", "本語"})
+}
+
+// See issue 15871.
+func TestAnalyzerNativeLetters(t *testing.T) {
+	c := qt.New(t)
+
+	samples := []struct {
+		lang string
+		in   string
+		want []string
+	}{
+		{"nb", "på Å idé kafé Malmö", []string{"på", "å", "ide", "kaf", "malmo"}},
+		{"da", "på æø", []string{"på", "æø"}},
+		{"sv", "Malmö på idé", []string{"malmö", "på", "ide"}},
+		{"sv", "Malmo\u0308", []string{"malmö"}},
+		{"fi", "pää", []string{"pää"}},
+		{"de", "Häuser Haus", []string{"haus", "haus"}},
+		{"fr", "générée générer", []string{"gener", "gener"}},
+		{"ru", "мой ёлка елка", []string{"мо", "елк", "елк"}},
+		{"ko", "한국어", []string{"한국", "국어"}},
+		{"ja", "ガイド カイト", []string{"ガイ", "イド", "カイ", "イト"}},
+		{"ja", "カ\u3099イド", []string{"ガイ", "イド"}},
+		{"en", "280 m² 6½ Ⅳ", []string{"280", "m²", "6½", "ⅳ"}},
+		{"xx", "हिन्दी", []string{"हिन्दी"}},
+		{"xx", "é İ שָׁלוֹם مُحَمَّد 1\ufe0f\u20e3", []string{"e", "i", "שלום", "محمد", "1"}},
+	}
+
+	for _, tc := range samples {
+		c.Check(search.NewAnalyzer(tc.lang).Tokenize(tc.in), qt.DeepEquals, tc.want, qt.Commentf("%s: %q", tc.lang, tc.in))
+	}
+
+	nodeBin, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node not installed")
+	}
+	dir := t.TempDir()
+	var js strings.Builder
+	js.WriteString("import assert from 'node:assert/strict';\n")
+	for i, tc := range samples {
+		client, err := search.BuildClientJS(tc.lang, "/")
+		c.Assert(err, qt.IsNil)
+		name := fmt.Sprintf("client%d.mjs", i)
+		c.Assert(os.WriteFile(filepath.Join(dir, name), []byte(client), 0o644), qt.IsNil)
+		in, _ := json.Marshal(tc.in)
+		want, _ := json.Marshal(tc.want)
+		fmt.Fprintf(&js, "assert.deepEqual((await import('./%s')).createSearch().tokenize(%s), %s);\n", name, in, want)
+	}
+	main := filepath.Join(dir, "main.mjs")
+	c.Assert(os.WriteFile(main, []byte(js.String()), 0o644), qt.IsNil)
+	out, err := exec.Command(nodeBin, main).CombinedOutput()
+	c.Assert(err, qt.IsNil, qt.Commentf("%s", out))
 }
 
 func TestExtractHTMLFragments(t *testing.T) {
