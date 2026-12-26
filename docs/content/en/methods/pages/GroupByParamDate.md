@@ -1,8 +1,6 @@
 ---
 title: GroupByParamDate
-description: Returns the given page collection grouped by the given date parameter in descending order.
-categories: []
-keywords: []
+description: Returns the given page collection grouped by the date in the given page parameter, in descending order.
 params:
   functions_and_methods:
     returnType: page.PagesGroup
@@ -11,11 +9,26 @@ params:
 
 ## Usage
 
-The [layout string](#layout-string) has the same format as the layout string for the [`time.Format`][] function. The resulting group key is [localized](g) for language and region.
+The `GroupByParamDate` method on a `Pages` object returns the given page collection grouped by the date in the given [page parameter](g), with the groups in descending order by default. To group by a predefined date field, use the corresponding grouping method: [`GroupByDate`][], [`GroupByExpiryDate`][], [`GroupByLastmod`][], or [`GroupByPublishDate`][].
 
-{{% include "/_common/methods/pages/group-sort-order.md" %}}
+{{< deprecated-in 0.169.0 >}}
+Passing the name of a predefined field, such as `date`, to the `GroupByParamDate` method is deprecated. Use the corresponding grouping method instead, such as `GroupByDate`. Hugo does not log a deprecation warning in every case.
+{{< /deprecated-in >}}
 
-To group content by year and month:
+Hugo converts the value of the parameter to a date. If a page does not have the parameter, or if Hugo cannot convert its value to a date, Hugo uses the zero time value. With a `LAYOUT` of `January 2006`, the [`Key`](#key) method on its group returns `January 0001`.
+
+{{% include "/_common/pages-group-methods.md" %}}
+
+## Arguments
+
+`PARAM`
+: (`string`) The name of the parameter. The name is case-insensitive. Use dot notation to access a nested parameter, such as `event.date`.
+
+{{% include "/_common/pages-group-date-arguments.md" %}}
+
+## Examples
+
+Grouping by year and month:
 
 ```go-html-template
 {{ range .Pages.GroupByParamDate "eventDate" "January 2006" }}
@@ -28,7 +41,7 @@ To group content by year and month:
 {{ end }}
 ```
 
-To sort the groups in ascending order:
+Grouping by year and month in ascending order:
 
 ```go-html-template
 {{ range .Pages.GroupByParamDate "eventDate" "January 2006" "asc" }}
@@ -41,7 +54,7 @@ To sort the groups in ascending order:
 {{ end }}
 ```
 
-The pages within each group will also be sorted by the parameter date, either ascending or descending depending on your grouping option. To sort the pages within each group, use one of the sorting methods. For example, to sort the pages within each group by title:
+Grouping by year and month, and sorting the pages within each group by title:
 
 ```go-html-template
 {{ range .Pages.GroupByParamDate "eventDate" "January 2006" }}
@@ -54,8 +67,7 @@ The pages within each group will also be sorted by the parameter date, either as
 {{ end }}
 ```
 
-## Layout string
-
-{{% include "/_common/time-layout-string.md" %}}
-
-[`time.Format`]: /functions/time/format/
+[`GroupByDate`]: /methods/pages/groupbydate/
+[`GroupByExpiryDate`]: /methods/pages/groupbyexpirydate/
+[`GroupByLastmod`]: /methods/pages/groupbylastmod/
+[`GroupByPublishDate`]: /methods/pages/groupbypublishdate/

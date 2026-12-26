@@ -1,71 +1,13 @@
 ---
 title: TranslationKey
 description: Returns the translation key of the given page.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     returnType: string
     signatures: [PAGE.TranslationKey]
+expiryDate: 2028-12-18 # deprecated 2026-12-18 in v0.173.0
 ---
 
-The translation key creates a relationship between all translations of a given page. The translation key is derived from the file path, or from the `translationKey` parameter if defined in front matter.
-
-With this project configuration:
-
-{{< code-toggle file=hugo >}}
-defaultContentLanguage = 'en'
-
-[languages.en]
-contentDir = 'content/en'
-label = 'English'
-locale = 'en-US'
-weight = 1
-
-[languages.de]
-contentDir = 'content/de'
-label = 'Deutsch'
-locale = 'de-DE'
-weight = 2
-{{< /code-toggle >}}
-
-And this content:
-
-```tree
-content/
-├── de/
-│   ├── books/
-│   │   ├── buch-1.md
-│   │   └── book-2.md
-│   └── _index.md
-├── en/
-│   ├── books/
-│   │   ├── book-1.md
-│   │   └── book-2.md
-│   └── _index.md
-└── _index.md
-```
-
-And this front matter:
-
-{{< code-toggle file=content/en/books/book-1.md fm=true >}}
-title = 'Book 1'
-translationKey = 'foo'
-{{< /code-toggle >}}
-
-{{< code-toggle file=content/de/books/buch-1.md fm=true >}}
-title = 'Buch 1'
-translationKey = 'foo'
-{{< /code-toggle >}}
-
-When rendering either of the pages above:
-
-```go-html-template
-{{ .TranslationKey }} → page/foo
-```
-
-If the front matter of Book 2, in both languages, does not include a translation key:
-
-```go-html-template
-{{ .TranslationKey }} → page/books/book-2
-```
+{{< deprecated-in 0.173.0 >}}
+Use the [`Path`](/methods/page/path/) method instead. To migrate your project, follow these [migration steps](https://discourse.gohugo.io/t/58364).
+{{< /deprecated-in >}}

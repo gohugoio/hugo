@@ -1,6 +1,11 @@
 chroma:
   lexers:
   - Aliases:
+    - 1c
+    - bsl
+    - onec
+    Name: 1C Enterprise
+  - Aliases:
     - abap
     Name: ABAP
   - Aliases:
@@ -62,6 +67,9 @@ chroma:
     - art
     Name: Arturo
   - Aliases:
+    - astro
+    Name: Astro
+  - Aliases:
     - atl
     Name: ATL
   - Aliases:
@@ -109,6 +117,10 @@ chroma:
     - bicep
     Name: Bicep
   - Aliases:
+    - blade
+    - html+blade
+    Name: Blade
+  - Aliases:
     - blitzbasic
     - b3d
     - bplus
@@ -153,6 +165,9 @@ chroma:
     - cassandra
     - cql
     Name: Cassandra CQL
+  - Aliases:
+    - cedar
+    Name: Cedar
   - Aliases:
     - ceylon
     Name: Ceylon
@@ -230,6 +245,9 @@ chroma:
     - dax
     Name: Dax
   - Aliases:
+    - dbml
+    Name: DBML
+  - Aliases:
     - desktop
     - desktop_entry
     Name: Desktop file
@@ -254,6 +272,9 @@ chroma:
     - dockerfile
     - containerfile
     Name: Docker
+  - Aliases:
+    - docopt
+    Name: docopt
   - Aliases:
     - dtd
     Name: DTD
@@ -310,6 +331,14 @@ chroma:
     - fsharp
     Name: FSharp
   - Aliases:
+    - gcode
+    - g-code
+    - nc
+    Name: G-code
+  - Aliases:
+    - garden
+    Name: Garden
+  - Aliases:
     - gas
     - asm
     Name: GAS
@@ -355,6 +384,10 @@ chroma:
     - Gherkin
     Name: Gherkin
   - Aliases:
+    - gitconfig
+    - git-config
+    Name: Git Config
+  - Aliases:
     - gleam
     Name: Gleam
   - Aliases:
@@ -372,10 +405,11 @@ chroma:
     Name: Go HTML Template
   - Aliases:
     - go-template
+    - go-text-template
     Name: Go Template
   - Aliases:
-    - go-text-template
-    Name: Go Text Template
+    - gooo
+    Name: Gooo
   - Aliases:
     - graphql
     - graphqls
@@ -406,8 +440,9 @@ chroma:
     - hxsl
     Name: Haxe
   - Aliases:
-    - hcl
-    Name: HCL
+    - hemlock
+    - hml
+    Name: Hemlock
   - Aliases:
     - hexdump
     Name: Hexdump
@@ -427,8 +462,15 @@ chroma:
     - http
     Name: HTTP
   - Aliases:
+    - hurl
+    Name: Hurl
+  - Aliases:
     - hylang
     Name: Hy
+  - Aliases:
+    - hyprlang
+    - hypr
+    Name: Hyprlang
   - Aliases:
     - idris
     - idr
@@ -438,6 +480,10 @@ chroma:
     - igorpro
     Name: Igor
   - Aliases:
+    - lp
+    - line-protocol
+    Name: InfluxDB Line Protocol
+  - Aliases:
     - ini
     - cfg
     - dosini
@@ -445,6 +491,9 @@ chroma:
   - Aliases:
     - io
     Name: Io
+  - Aliases:
+    - isabelle
+    Name: Isabelle
   - Aliases:
     - iscdhcpd
     Name: ISCdhcpd
@@ -462,8 +511,12 @@ chroma:
     - javascript
     Name: JavaScript
   - Aliases:
+    - jq
+    Name: JQ
+  - Aliases:
     - json
     - jsonl
+    - ndjson
     Name: JSON
   - Aliases:
     - jsonata
@@ -505,6 +558,10 @@ chroma:
   - Aliases:
     - lilypond
     Name: LilyPond
+  - Aliases:
+    - lispex
+    - lspx
+    Name: Lispex
   - Aliases:
     - llvm
     Name: LLVM
@@ -551,6 +608,10 @@ chroma:
     - mcfunction
     - mcf
     Name: MCFunction
+  - Aliases:
+    - mdx
+    - mdxjs
+    Name: MDX
   - Aliases:
     - meson
     - meson.build
@@ -693,6 +754,9 @@ chroma:
     - pkgconfig
     Name: PkgConfig
   - Aliases:
+    - pkl
+    Name: Pkl
+  - Aliases:
     - plpgsql
     Name: PL/pgSQL
   - Aliases:
@@ -700,6 +764,10 @@ chroma:
     - plain
     - no-highlight
     Name: plaintext
+  - Aliases:
+    - plan9rc
+    - rc
+    Name: Plan 9 rc
   - Aliases:
     - plutus-core
     - plc
@@ -778,6 +846,9 @@ chroma:
     - qml
     - qbs
     Name: QML
+  - Aliases:
+    - quint
+    Name: Quint
   - Aliases:
     - splus
     - s
@@ -871,6 +942,9 @@ chroma:
     - sieve
     Name: Sieve
   - Aliases:
+    - slim
+    Name: Slim
+  - Aliases:
     - smali
     Name: Smali
   - Aliases:
@@ -908,6 +982,11 @@ chroma:
     - squid.conf
     - squid
     Name: SquidConf
+  - Aliases:
+    - sshconfig
+    - ssh-config
+    - ssh_config
+    Name: SSH config
   - Aliases:
     - sml
     Name: Standard ML
@@ -968,8 +1047,16 @@ chroma:
     - thrift
     Name: Thrift
   - Aliases:
+    - tlaplus
+    - tla
+    Name: TLA+
+  - Aliases:
     - toml
     Name: TOML
+  - Aliases:
+    - topaz
+    - tpz
+    Name: Topaz
   - Aliases:
     - tradingview
     - tv
@@ -978,6 +1065,9 @@ chroma:
     - tsql
     - t-sql
     Name: Transact-SQL
+  - Aliases:
+    - tsrx
+    Name: TSRX
   - Aliases:
     - turing
     Name: Turing
@@ -992,6 +1082,10 @@ chroma:
     - tsx
     - typescript
     Name: TypeScript
+  - Aliases:
+    - typespec
+    - tsp
+    Name: TypeSpec
   - Aliases:
     - typoscript
     Name: TypoScript
@@ -1026,6 +1120,9 @@ chroma:
     - verilog
     - v
     Name: verilog
+  - Aliases:
+    - verse
+    Name: Verse
   - Aliases:
     - vhdl
     Name: VHDL
@@ -1285,6 +1382,21 @@ chroma:
   - counterpart: ''
     mode: dark
     name: tokyonight-storm
+  - counterpart: tomorrow-night
+    mode: light
+    name: tomorrow
+  - counterpart: tomorrow
+    mode: dark
+    name: tomorrow-night
+  - counterpart: tomorrow
+    mode: dark
+    name: tomorrow-night-blue
+  - counterpart: tomorrow
+    mode: dark
+    name: tomorrow-night-bright
+  - counterpart: tomorrow
+    mode: dark
+    name: tomorrow-night-eighties
   - counterpart: ''
     mode: light
     name: trac
@@ -1306,6 +1418,9 @@ chroma:
   - counterpart: xcode
     mode: dark
     name: xcode-dark
+  - counterpart: ''
+    mode: dark
+    name: zenblue
 config:
   HTTPCache:
     cache:
@@ -1787,6 +1902,7 @@ config:
     disableJSON: false
     disableSVG: false
     disableXML: false
+    minifier: tdewolff
     minifyOutput: false
     tdewolff:
       css:
@@ -3078,8 +3194,8 @@ tpl:
         - format
         - args
         Description: |-
-          Errorf formats args according to a format specifier and logs an ERROR.
-          It returns an empty string.
+          Errorf formats args according to a format specifier, logs an ERROR
+          and returns an error to stop template execution.
         Examples:
         - - '{{ errorf "%s." "failed" }}'
           - ''
@@ -3093,7 +3209,7 @@ tpl:
         Description: |-
           Erroridf formats args according to a format specifier and logs an ERROR and
           an information text that the error with the given id can be suppressed in config.
-          It returns an empty string.
+          Unless suppressed, it returns an error to stop template execution.
         Examples:
         - - '{{ erroridf "my-err-id" "%s." "failed" }}'
           - ''

@@ -54,16 +54,31 @@ string = 'foo'
 {{- $examples := $examples | append $example }}
 
 {{- /* Render */}}
-{{- range hugo.Data.docs.chroma.styles }}
+{{- $allStyles := hugo.Data.docs.chroma.styles }}
+{{- range $allStyles }}
 	{{- $style := .name }}
-	{{- $counterpart := .counterpart }}
 	{{- $mode := .mode }}
+	{{- $oppositeMode := cond (eq $mode "light") "dark" "light" }}
+
+	{{- /* A style may have more than one counterpart in the opposite mode. */}}
+	{{- $counterparts := slice }}
+	{{- with .counterpart }}
+		{{- $counterparts = $counterparts | append . }}
+	{{- end }}
+	{{- range where (where $allStyles "mode" $oppositeMode) "counterpart" $style }}
+		{{- $counterparts = $counterparts | append .name }}
+	{{- end }}
+	{{- $counterparts = $counterparts | uniq | sort }}
 
 ### {{ $style }} {class="!mt-7 !mb-6"}{{/* Do not indent. */}}
 
-	{{- if $counterpart }}
-		{{- $oppositeMode := cond (eq $mode "light") "dark" "light" }}
-{{ printf "mode: %[1]s\\\n%[2]s mode counterpart: [%[3]s](#%[3]s)"  $mode $oppositeMode $counterpart }}{{/* Do not indent. */}}
+	{{- with $counterparts }}
+		{{- $links := slice }}
+		{{- range . }}
+			{{- $links = $links | append (printf "[%[1]s](#%[1]s)" .) }}
+		{{- end }}
+		{{- $label := cond (gt (len .) 1) "counterparts" "counterpart" }}
+{{ printf "mode: %[1]s\\\n%[2]s mode %[3]s: %[4]s" $mode $oppositeMode $label (delimit $links ", ") }}{{/* Do not indent. */}}
 {class="!mb-8 !-mt-3"}{{/* Do not indent. */}}
 	{{- else }}
 {{ printf "mode: %s" $mode }}{{/* Do not indent. */}}

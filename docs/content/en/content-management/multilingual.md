@@ -1,9 +1,7 @@
 ---
 title: Multilingual mode
 linkTitle: Multilingual
-description: Localize your project for each language and region, including translations, images, dates, currencies, numbers, percentages, and collation sequence. Hugo's multilingual framework supports single-host and multihost configurations.
-categories: []
-keywords: []
+description: Localize your project for each language and region, including translations, images, dates, currencies, numbers, percentages, and collation sequence. Hugo's multilingual framework supports single-host and multihost projects.
 ---
 
 ## Configuration
@@ -12,31 +10,30 @@ See [configure languages][].
 
 ## Translate your content
 
-There are two ways to manage your content translations. Both ensure each page is assigned a language and is linked to its counterpart translations.
+There are two ways to manage your content translations: by file name or by directory. Both assign a language to each page.
+
+Hugo identifies each page by its [logical path](g), which does not include the language. Pages with the same logical path in different languages are translations of each other. Give each translation the same logical path, and [localize its URL](#localizing-permalinks) with the `slug` field in front matter.
 
 ### Translation by file name
 
-Considering the following example:
+With this content:
 
-1. `/content/about.en.md`
-1. `/content/about.fr.md`
+```tree
+content/
+├── about.en.md
+└── about.fr.md
+```
 
-The first file is assigned the English language and is linked to the second.
-The second file is assigned the French language and is linked to the first.
-
-Their language is assigned according to the language code added as a suffix to the file name.
-
-By having the same path and base file name, the content pieces are linked together as translated pages.
+Hugo assigns a language to each page based on the language key in the file name, `en` or `fr`. Both pages have the same logical path, `/about`, so they are translations of each other.
 
 > [!NOTE]
-> The language code in a file name must be lowercase. For example, use `about.en-us.md` instead of `about.en-US.md`.
+> The language key in a file name must be lowercase. For example, use `about.en-us.md` instead of `about.en-US.md`.
 
-> [!NOTE]
-> If a file has no language code, it will be assigned the default language.
+If a file name has no language key, Hugo assigns the page to the default language.
 
 ### Translation by directory
 
-This system uses different content directories for each of the languages. Each language's `content` directory is set using the `contentDir` parameter.
+To use a different content directory for each language, set the `contentDir` of each language in your project configuration:
 
 {{< code-toggle file=hugo >}}
 [languages.en]
@@ -50,41 +47,51 @@ label = "Français"
 weight = 20
 {{< /code-toggle >}}
 
-The value of `contentDir` can be any valid path -- even absolute path references. The only restriction is that the content directories cannot overlap.
+The value of `contentDir` can be any valid path, including an absolute path. The content directories must not overlap.
 
-Considering the following example in conjunction with the configuration above:
+With the configuration above and this content:
 
-1. `/content/english/about.md`
-1. `/content/french/about.md`
+```tree
+content/
+├── english/
+│   └── about.md
+└── french/
+    └── about.md
+```
 
-The first file is assigned the English language and is linked to the second.
-The second file is assigned the French language and is linked to the first.
+Hugo assigns a language to each page based on the content directory that contains it. The logical path of a page is relative to its content directory, so both pages have the same logical path, `/about`, and they are translations of each other.
 
-Their language is assigned according to the `content` directory they are placed in.
-
-By having the same path and basename (relative to their language `content` directory), the content pieces are linked together as translated pages.
-
-### Bypassing default linking
-
-Any pages sharing the same `translationKey` set in front matter will be linked as translated pages regardless of basename or location.
-
-Considering the following example:
-
-1. `/content/about-us.en.md`
-1. `/content/om.nn.md`
-1. `/content/presentation/a-propos.fr.md`
+You can also assign a language to each content directory with a [mount](g). Mount each directory to the `content` directory, and set a [sites matrix](g) on the mount to select the language:
 
 {{< code-toggle file=hugo >}}
-translationKey: "about"
+[languages.en]
+label = 'English'
+weight = 10
+
+[languages.fr]
+label = 'Français'
+weight = 20
+
+[[module.mounts]]
+source = 'content/english'
+target = 'content'
+[module.mounts.sites.matrix]
+languages = 'en'
+
+[[module.mounts]]
+source = 'content/french'
+target = 'content'
+[module.mounts.sites.matrix]
+languages = 'fr'
 {{< /code-toggle >}}
 
-By setting the `translationKey` front matter parameter to `about` in all three pages, they will be linked as translated pages.
+With the content structure above, this configuration produces the same result as setting the `contentDir` of each language. Do not set `contentDir` when you define content mounts. With mounts, you can also [fill in missing content][] with the pages from another language.
 
 ### Localizing permalinks
 
-Because paths and file names are used to handle linking, all translated pages will share the same URL (apart from the language subdirectory).
+By default, translations with the same logical path have the same URL, apart from the language prefix.
 
-To localize URLs, set either [`slug`][] or [`url`][] in front matter.
+To localize URLs, set either [`slug`][] or [`url`][] in front matter. Do not change the file name, because a translation with a different logical path is a different page.
 
 For example, a French translation can have its own localized slug.
 
@@ -93,7 +100,7 @@ title: A Propos
 slug: "a-propos"
 {{< /code-toggle >}}
 
-The resulting URLs will be:
+The resulting URLs are:
 
 ```text
 content/about.md    → https://example.org/about/
@@ -111,7 +118,7 @@ title: Produits
 slug: "produits"
 {{< /code-toggle >}}
 
-The resulting URLs will be:
+The resulting URLs are:
 
 ```text
 content/products/_index.fr.md             → https://example.org/fr/produits/
@@ -121,17 +128,23 @@ content/products/electronics/tv.fr.md     → https://example.org/fr/produits/el
 
 ### Page bundles
 
-To avoid the burden of having to duplicate files, each Page Bundle inherits the resources of its linked translated pages' bundles except for the content files (Markdown files, HTML files etc.).
+Hugo assigns a language to each [page resource](g) the same way it assigns a language to a page, either by file name, such as `header.fr.jpg`, or by content directory, such as `french/about/header.jpg`. A page resource without a language key in its file name belongs to every language.
 
-Therefore, from within a template, the page will have access to the files from all linked pages' bundles.
+To avoid duplicating files, a [page bundle](g) also includes the page resources of the bundles of its translations, except for content files such as Markdown files. For example, with this content:
 
-If, across the linked bundles, two or more files share the same basename, only one will be included and chosen as follows:
+```tree
+content/
+└── about/
+    ├── header.en.jpg
+    ├── index.de.md
+    ├── index.en.md
+    ├── index.fr.md
+    └── map.fr.jpg
+```
 
-- File from current language bundle, if present.
-- First file found across bundles by order of language `Weight`.
+The German page has two page resources, `header.en.jpg` and `map.fr.jpg`, even though the bundle contains no German resources.
 
-> [!NOTE]
-> Page Bundle resources follow the same language assignment logic as content files, both by file name (`image.jpg`, `image.fr.jpg`) and by directory (`english/about/header.jpg`, `french/about/header.jpg`).
+If two or more translations have a page resource with the same name, apart from the language key, the page uses the page resource in its own language. If its own language has no such page resource, Hugo uses the page resource from one of the other languages. To control which page resource each language uses, add one for each language.
 
 ## Translation of strings
 
@@ -322,7 +335,7 @@ weight = 20
 
 ### Use translation tables
 
-When rendering the text that appears in menu each entry, the [example menu template][] does this:
+When rendering the text that appears in each menu entry, the [example menu template][] does this:
 
 ```go-html-template
 {{ or (T .Identifier) .Name | safeHTML }}
@@ -359,14 +372,14 @@ services = 'Leistungen'
 
 ## Missing translations
 
-If a string does not have a translation for the current language, Hugo will use the value from the default language. If no default value is set, an empty string will be shown.
+If a string does not have a translation for the current language, Hugo uses the value from the default language. If the default language does not have a translation either, Hugo renders an empty string.
 
-While translating a Hugo website, it can be helpful to have a visual indicator of missing translations. The [`enableMissingTranslationPlaceholders`][] configuration setting will flag all untranslated strings with the placeholder `[i18n] identifier`, where `identifier` is the id of the missing translation.
+While translating a Hugo website, it can be helpful to have a visual indicator of missing translations. When you enable the [`enableMissingTranslationPlaceholders`][] configuration setting, Hugo replaces each string that has no translation for the current language with the placeholder `[i18n] identifier`, where `identifier` is the id of the missing translation.
 
 > [!NOTE]
-> Hugo will generate your website with these missing translation placeholders. It might not be suitable for production environments.
+> Hugo publishes these placeholders. Do not enable this setting for production builds.
 
-For merging of content from other languages (i.e. missing content translations), see [lang.Merge].
+To fill in missing content translations with pages from other languages, see [fill in missing content][], or use the [`lang.Merge`][] function to fill in a single page collection.
 
 To track down missing translation strings, run Hugo with the `--printI18nWarnings` flag:
 
@@ -382,7 +395,7 @@ To support Multilingual mode in your themes, some considerations must be taken f
 - Come from the built-in `.Permalink` or `.RelPermalink`
 - Be constructed with the [`urls.RelLangURL`][] or [`urls.AbsLangURL`][] function, or be prefixed with `{{ .LanguagePrefix }}`
 
-If there is more than one language defined, the `LanguagePrefix` method will return `/en` (or whatever the current language is). If not enabled, it will be an empty string (and is therefore harmless for single-language Hugo websites).
+In a multilingual project, the `LanguagePrefix` method returns the language prefix of the current site, such as `/en`. It returns an empty string in a monolingual project, and for the default language unless you set `defaultContentLanguageInSubdir` to `true`.
 
 ## Generate multilingual content
 
@@ -401,6 +414,7 @@ hugo new content content/de/post/test.md
 ```
 
 [`enableMissingTranslationPlaceholders`]: /configuration/all/#enablemissingtranslationplaceholders
+[`lang.Merge`]: /functions/lang/merge/
 [`lang.Translate`]: /functions/lang/translate/
 [`slug`]: /content-management/urls/#slug
 [`time.Format`]: /functions/time/format/
@@ -411,11 +425,11 @@ hugo new content content/de/post/test.md
 [configuration directory]: /configuration/introduction/#configuration-directory
 [configure languages]: /configuration/languages/
 [example menu template]: /templates/menu/#example
+[fill in missing content]: /content-management/content-dimensions/#fill-in-missing-content
 [front matter]: /content-management/menus/#define-in-front-matter
 [lang.FormatAccounting]: /functions/lang/formataccounting/
 [lang.FormatCurrency]: /functions/lang/formatcurrency/
 [lang.FormatNumberCustom]: /functions/lang/formatnumbercustom/
 [lang.FormatNumber]: /functions/lang/formatnumber/
 [lang.FormatPercent]: /functions/lang/formatpercent/
-[lang.Merge]: /functions/lang/merge/
 [project configuration]: /content-management/menus/#define-in-project-configuration

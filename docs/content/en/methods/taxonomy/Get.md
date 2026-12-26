@@ -1,67 +1,34 @@
 ---
 title: Get
 description: Returns a slice of weighted pages to which the given term has been assigned.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     returnType: page.WeightedPages
     signatures: [TAXONOMY.Get TERM]
 ---
 
-The `Get` method on a `Taxonomy` object returns a slice of [weighted pages](g) to which the given [term](g) has been assigned.
+## Usage
 
-{{% include "/_common/methods/taxonomy/get-a-taxonomy-object.md" %}}
+The `Get` method on a `Taxonomy` object returns a slice of [weighted pages](g) to which the given [term](g) has been assigned, sorted by [taxonomic weight](g), then by the [default sort order](g). The `TERM` argument must be a string, and the comparison is case-insensitive. The method returns an empty slice if the term does not exist. Any other data type, including `nil`, causes the build to fail.
 
-## Get the weighted pages
+You can also access the weighted pages by [chaining](g) the term to the `Taxonomy` object, such as `site.Taxonomies.genres.suspense`, or by using the [`collections.Index`][] function. Unlike the `Get` method, these forms are case-sensitive and require the term in lowercase. You can chain the term only if it is a valid [identifier](g), so use the `Get` method for a term such as `my-genre` that contains a hyphen.
 
-Now that we have captured the `genres` `Taxonomy` object, let's get the weighted pages to which the `suspense` term has been assigned:
+{{% include "/_common/taxonomy-get-object.md" %}}
 
-```go-html-template
-{{ $weightedPages := $taxonomyObject.Get "suspense" }}
-```
-
-The above is equivalent to:
+## Examples
 
 ```go-html-template
-{{ $weightedPages := $taxonomyObject.suspense }}
-```
-
-If the term is not a valid [identifier](g), you cannot use the [chaining](g) syntax. For example, this will throw an error because the identifier contains a hyphen:
-
-```go-html-template
-{{ $weightedPages := $taxonomyObject.my-genre }}
-```
-
-You could also use the [`index`][] function, but the syntax is more verbose:
-
-```go-html-template
-{{ $weightedPages := index $taxonomyObject "my-genre" }}
-```
-
-To inspect the data structure:
-
-```go-html-template
-<pre>{{ debug.Dump $weightedPages }}</pre>
-```
-
-## Example
-
-With this template:
-
-```go-html-template
-{{ $weightedPages := $taxonomyObject.Get "suspense" }}
-{{ range $weightedPages }}
+{{ range site.Taxonomies.genres.Get "suspense" }}
   <h2><a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a></h2>
 {{ end }}
 ```
 
-Hugo renders:
+Hugo renders this to:
 
 ```html
-<h2><a href="/books/jamaica-inn/">Jamaica inn</a></h2>
-<h2><a href="/books/death-on-the-nile/">Death on the nile</a></h2>
 <h2><a href="/books/and-then-there-were-none/">And then there were none</a></h2>
+<h2><a href="/books/death-on-the-nile/">Death on the nile</a></h2>
+<h2><a href="/books/jamaica-inn/">Jamaica inn</a></h2>
 ```
 
-[`index`]: /functions/collections/indexfunction/
+[`collections.Index`]: /functions/collections/indexfunction/

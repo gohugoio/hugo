@@ -1,7 +1,4 @@
 ---
 title: Configuration
-description: Configure your site.
-categories: []
-keywords: []
-weight: 10
+description: Configure your project.
 ---

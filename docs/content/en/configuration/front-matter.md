@@ -1,10 +1,36 @@
 ---
 title: Configure front matter
 linkTitle: Front matter
-description: Configure front matter.
-categories: []
-keywords: []
+description: Configure how Hugo determines page dates from front matter fields, file names, and Git information.
 ---
+
+## Usage
+
+The `frontmatter` key determines which front matter fields and other sources Hugo uses to set the date, expiry date, last modification date, and publish date of each page.
+
+You can define these settings separately for each language, as described in [localized settings][].
+
+## Settings
+
+This is the default configuration:
+
+{{< code-toggle config=frontmatter />}}
+
+`date`
+: (`[]string`) The ordered list of sources for the value returned by the [`Date`][] method on a `Page` object.
+
+`expiryDate`
+: (`[]string`) The ordered list of sources for the value returned by the [`ExpiryDate`][] method on a `Page` object.
+
+`lastmod`
+: (`[]string`) The ordered list of sources for the value returned by the [`Lastmod`][] method on a `Page` object.
+
+`publishDate`
+: (`[]string`) The ordered list of sources for the value returned by the [`PublishDate`][] method on a `Page` object.
+
+Each source is either a front matter field or one of the [tokens](#tokens). Hugo uses the first source that provides a date, skipping any front matter field that is missing or empty. If a front matter field contains a value that Hugo cannot parse as a date, the build fails.
+
+The setting names are case-insensitive. Hugo ignores any other key in the `frontmatter` configuration without reporting an error, so check the spelling of each setting name.
 
 ## Dates
 
@@ -17,17 +43,13 @@ Method|Description
 [`Lastmod`][]|Returns the last modification date of the given page.
 [`PublishDate`][]|Returns the publish date of the given page.
 
-Hugo determines the values to return based on this configuration:
+Hugo determines the values to return based on the configuration [settings](#settings). The `ExpiryDate` method, for example, returns the `expirydate` value if it exists, otherwise it returns `unpublishdate`.
 
-{{< code-toggle config=frontmatter />}}
-
-The `ExpiryDate` method, for example, returns the `expirydate` value if it exists, otherwise it returns `unpublishdate`.
-
-You can also use custom date parameters:
+You can also use other front matter fields as date sources:
 
 {{< code-toggle file=hugo >}}
 [frontmatter]
-date = ["myDate", "date"]
+date = ['myDate', 'date']
 {{< /code-toggle >}}
 
 In the example above, the `Date` method returns the `myDate` value if it exists, otherwise it returns `date`.
@@ -36,7 +58,7 @@ To fall back to the default sequence of dates, use the `:default` token:
 
 {{< code-toggle file=hugo >}}
 [frontmatter]
-date = ["myDate", ":default"]
+date = ['myDate', ':default']
 {{< /code-toggle >}}
 
 In the example above, the `Date` method returns the `myDate` value if it exists, otherwise it returns the first valid date from `date`, `publishdate`, `pubdate`, `published`, `lastmod`, and `modified`.
@@ -51,11 +73,11 @@ Front matter field|Aliases
 `lastmod`|`modified`
 `publishDate`|`pubdate`, `published`
 
-The default front matter configuration includes these aliases.
+The default front matter configuration includes these aliases. When you list a front matter field in your own configuration, Hugo also adds its aliases immediately after it. For example, with `publishDate = ['publishDate']`, Hugo also checks the `pubdate` and `published` fields.
 
 ## Tokens
 
-Hugo provides the following [tokens](g) to help you configure your front matter:
+Hugo provides the following [tokens](g) to use as date sources:
 
 `:default`
 : The default ordered sequence of date fields.
@@ -69,18 +91,22 @@ Hugo provides the following [tokens](g) to help you configure your front matter:
   - `YYYY-MM-DD`
   - `YYYY-MM-DD-HH-MM-SS` {{< new-in 0.148.0 />}}
 
-  Within the `YYYY-MM-DD-HH-MM-SS` format, the date and time values may be separated by any character including a space (e.g., `2025-02-01T14-30-00`).
+  Within the `YYYY-MM-DD-HH-MM-SS` format, the date and time values may be separated by any character including a space, such as `2025-02-01T14-30-00`.
 
-  Hugo resolves the extracted date to the [`timeZone`][] defined in your project configuration, falling back to the system time zone. Hugo also derives the page [`slug`][] from the remaining file name, unless the page already defines a `slug` in its front matter.
+  Hugo resolves the extracted date to the [`timeZone`][] defined in your project configuration, falling back to UTC. Hugo also derives the page [`slug`][] from the remaining file name, unless the page already defines a `slug` in its front matter.
 
-  Slug inference only occurs when `:filename` is the winning date source. If an earlier entry in the list provides a valid date, Hugo skips `:filename` entirely. For example, with `date = ["date", ":filename"]`, a page that defines `date` in its front matter will use that value, and the slug will not be inferred from the file name.
+  For example, if you name your file `2025-02-01-article.md`, Hugo sets the date to `2025-02-01` and the slug to `article`.
 
-  For example, if you name your file `2025-02-01-article.md`, Hugo will set the date to `2025-02-01` and the slug to `article`.
+  For a [page bundle](g), Hugo extracts the date and slug from the name of the bundle directory instead of the file name. For example, with `content/posts/2025-02-01-article/index.md`, Hugo sets the date to `2025-02-01` and the slug to `article`.
+
+  Slug inference only occurs when `:filename` is the winning date source. If an earlier entry in the list provides a valid date, Hugo skips `:filename` entirely. For example, with `date = ['date', ':filename']`, a page that defines `date` in its front matter uses that value, and Hugo does not infer the slug from the file name.
 
 `:git`
 : The Git author date for the file's last revision. To enable access to the Git author date, set [`enableGitInfo`][] to `true`.
 
-## Example
+For pages created by a [content adapter][], Hugo uses only the sources named `date`, `expiryDate`, `lastmod`, or `publishDate`, in the order listed, and skips any other source, such as these tokens, an alias, or another key such as `myDate`.
+
+## Examples
 
 Consider this project configuration:
 
@@ -102,3 +128,5 @@ To determine `lastmod`, Hugo looks for a `lastmod` field in front matter, fallin
 [`enableGitInfo`]: /configuration/all/#enablegitinfo
 [`slug`]: /content-management/front-matter/#slug
 [`timeZone`]: /configuration/all/#timezone
+[content adapter]: /content-management/content-adapters/
+[localized settings]: /configuration/languages/#localized-settings

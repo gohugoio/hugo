@@ -1,5 +1,6 @@
 ---
-_comment: Do not remove front matter.
+params:
+  comment: Do not remove front matter.
 ---
 
 `anchorLineNos`
@@ -12,7 +13,7 @@ _comment: Do not remove front matter.
 : (`bool`) Whether to automatically detect the language if the `LANG` argument is blank or set to a language for which there is no corresponding [lexer](g). Falls back to a plain text lexer if unable to automatically detect the language. Default is `false`.
 
   > [!NOTE]
-  > The syntax highlighter includes lexers for approximately 300 languages, but only 5 of these have implemented automatic language detection.
+  > The syntax highlighter includes lexers for approximately 300 languages, but only a few of these implement automatic language detection, and detection is unreliable.
 
 `hl_Lines`
 : (`string`) A space-delimited list of lines to emphasize within the highlighted code. To emphasize lines 2, 3, 4, and 7, set this value to `2-4 7`. This option is independent of the `lineNoStart` option.
@@ -27,7 +28,7 @@ _comment: Do not remove front matter.
 : (`int`) The number to display at the beginning of the first line. Irrelevant if `lineNos` is `false`. Default is `1`.
 
 `lineNos`
-: (`any`) Controls line number display. Default is `false`.
+: (`bool` or `string`) Controls line number display. Default is `false`.
 
   - `true`: Enable line numbers, controlled by `lineNumbersInTable`.
   - `false`: Disable line numbers.
@@ -38,7 +39,9 @@ _comment: Do not remove front matter.
 : (`bool`) Whether to render the highlighted code in an HTML table with two cells. The left table cell contains the line numbers, while the right table cell contains the code. Irrelevant if `lineNos` is `false`. Default is `true`.
 
 `noClasses`
-: (`bool`) Whether to use inline CSS styles instead of an external CSS file. Default is `true`. To use an external CSS file, set this value to `false` and generate the CSS file using the [`hugo gen chromastyles`][] command:
+: (`bool`) Whether to use inline CSS styles instead of an external CSS file. Default is `true`.
+
+  To use an external CSS file, set this value to `false` and generate the CSS file using the [`hugo gen chromastyles`][] command:
 
   ```sh
   hugo gen chromastyles --style=github > assets/css/highlight.css
@@ -46,25 +49,24 @@ _comment: Do not remove front matter.
 
   {{< new-in 0.164.0 />}}
   
-  Some styles provide separate light and dark color palettes. Use the `--mode` flag to generate a stylesheet for a specific mode, and the `--modeSelector` flag to scope each selector under a top-level mode class (e.g., `.dark .chroma`):
+  Some styles provide separate light and dark color palettes. Use the `--mode` flag to generate a stylesheet for a specific mode, and the `--modeSelector` flag to scope each selector under a top-level mode class, such as `.dark .chroma`:
 
   ```sh
   hugo gen chromastyles --style=monokai --mode=light > assets/css/highlight.css
   hugo gen chromastyles --style=monokai --mode=dark --modeSelector > assets/css/highlight-dark.css
   ```
 
-  Toggle dark mode by adding or removing the `dark` class on the root element. If `--mode` is omitted, Hugo generates the stylesheet using the style's default mode.
+  Toggle dark mode by adding or removing the `dark` class on the root element. To use a class name other than `dark` or `light`, set the `--classDark` or `--classLight` flag. If `--mode` is omitted, Hugo generates the stylesheet using the style's default mode.
 
   Alternatively, use the [`css.ChromaStyles`][] function to generate the stylesheet within your templates.
 
 `style`
-: (`string`) The CSS styles to apply to the highlighted code. This value is case-insensitive. Default is `monokai`. See [syntax highlighting styles][].
+: (`string`) The CSS styles to apply to the highlighted code, one of the [syntax highlighting styles][]. This value is case-insensitive. Default is `monokai`.
 
 `tabWidth`
-: (`int`) Substitute this number of spaces for each tab character in your highlighted code. Irrelevant if `noClasses` is `false`. Default is `4`.
+: (`int`) The width of a tab character, in spaces, set with the CSS `tab-size` property. Irrelevant if `noClasses` is `false`. Default is `4`.
 
 `wrapperClass`
-: {{< new-in 0.140.2 />}}
 : (`string`) The class or classes to use for the outermost element of the highlighted code. Default is `highlight`.
 
 [`css.ChromaStyles`]: /functions/css/chromastyles/

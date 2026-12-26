@@ -1,0 +1,68 @@
+{{/*
+Validates the front matter of each page.
+
+We use the params.topics front matter field to determine related content. To
+ensure consistency, during site build we validate each topic against the
+entries in data/topics.yaml.
+
+Do not define a taxonomy named topics. Hugo would treat each value of
+params.topics as a term of that taxonomy.
+
+The front matter keywords field is free-form. We use it for search terms, and
+do not validate it.
+
+The style guide requires the title and description fields, so we verify that
+each page has them, except for command pages, which are generated, and taxonomy
+and term pages.
+
+Set params.validation.front_matter.errorLevel in the project configuration to
+ignore, warning, or error. The default is ignore.
+*/}}
+
+{{- $t := debug.Timer "validateFrontMatter" }}
+
+{{- /* Error level when validation fails: ignore, warning, or error. */}}
+{{- $errorLevel := or site.Params.validation.front_matter.errorLevel "ignore" | lower }}
+
+{{- /* Validate error level. */}}
+{{- if not (in (slice "ignore" "warning" "error") $errorLevel) }}
+	{{- errorf "The %q template is misconfigured. The errorLevel %q is invalid. Please check your project configuration." templates.Current.Name $errorLevel }}
+{{- end }}
+
+{{- if ne $errorLevel "ignore" }}
+	{{- $allowedTopics := collections.Apply hugo.Data.topics "strings.ToLower" "." }}
+	{{- range $p := site.Pages }}
+
+		{{- /* Verify that topics exist in data/topics.yaml. */}}
+		{{- with .Params.topics }}
+			{{- if reflect.IsSlice . }}
+				{{- range . }}
+					{{- if not (in $allowedTopics (lower .)) }}
+						{{- partial "inline/validate-front-matter/report.html" (dict "errorLevel" $errorLevel "msg" (printf "The word or phrase %q is not in the topics data file. See %s." . $p.Page.String)) }}
+					{{- end }}
+				{{- end }}
+			{{- else }}
+				{{- partial "inline/validate-front-matter/report.html" (dict "errorLevel" $errorLevel "msg" (printf "The topics field must be an array. See %s." $p.Page.String)) }}
+			{{- end }}
+		{{- end }}
+
+		{{- /* Verify that title and description are not empty. */}}
+		{{- if and (not (in .CurrentSection.Path "/commands")) (ne .Kind "taxonomy") (ne .Kind "term") }}
+			{{- if not .Title }}
+				{{- partial "inline/validate-front-matter/report.html" (dict "errorLevel" $errorLevel "msg" (printf "Missing title: %s" $p.Page.String)) }}
+			{{- end }}
+			{{- if not .Description }}
+				{{- partial "inline/validate-front-matter/report.html" (dict "errorLevel" $errorLevel "msg" (printf "Missing description: %s" $p.Page.String)) }}
+			{{- end }}
+		{{- end }}
+	{{- end }}
+{{- end }}
+{{- $t.Stop }}
+
+{{- define "_partials/inline/validate-front-matter/report.html" }}
+{{- if eq .errorLevel "warning" }}
+	{{- warnf "%s" .msg }}
+{{- else if eq .errorLevel "error" }}
+	{{- errorf "%s" .msg }}
+{{- end }}
+{{- end }}

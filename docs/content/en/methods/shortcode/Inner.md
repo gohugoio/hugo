@@ -1,15 +1,23 @@
 ---
 title: Inner
-description: Returns the content between opening and closing shortcode tags, applicable when the shortcode call includes a closing tag.
-categories: []
-keywords: []
+description: Returns the content between the opening and closing tags of the given shortcode call.
 params:
   functions_and_methods:
     returnType: template.HTML
     signatures: [SHORTCODE.Inner]
 ---
 
-This content:
+## Usage
+
+The `Inner` method on a `Shortcode` object returns the content between the opening and closing shortcode tags, preserving any whitespace after the opening tag and before the closing tag. If the shortcode call is [self-closing](g), the method returns an empty string.
+
+{{% include "/_common/shortcode-inner-content.md" %}}
+
+To remove the indentation that precedes the content, use the [`InnerDeindent`][] method instead.
+
+## Examples
+
+Calling the `card` shortcode using [post-render notation][]:
 
 ```md {file="content/services.md"}
 {{</* card title="Product Design" */>}}
@@ -17,7 +25,7 @@ We design the **best** widgets in the world.
 {{</* /card */>}}
 ```
 
-With this shortcode:
+A _shortcode_ template that does not pass the inner content to the `RenderString` method:
 
 ```go-html-template {file="layouts/_shortcodes/card.html"}
 <div class="card">
@@ -30,7 +38,7 @@ With this shortcode:
 </div>
 ```
 
-Is rendered to:
+Hugo renders this to:
 
 ```html
 <div class="card">
@@ -41,15 +49,7 @@ Is rendered to:
 </div>
 ```
 
-> [!NOTE]
-> Content between opening and closing shortcode tags may include leading and/or trailing newlines, depending on placement within the Markdown. Use the [`strings.TrimSpace`][] function as shown above to remove carriage returns and newlines.
-
-> [!NOTE]
-> In the example above, the value returned by `Inner` is Markdown, but it was rendered as plain text. Use either of the following approaches to render Markdown to HTML.
-
-## Use RenderString
-
-Let's modify the example above to pass the value returned by `Inner` through the [`RenderString`][] method on the `Page` object:
+A _shortcode_ template that passes the inner content to the [`RenderString`][] method:
 
 ```go-html-template {file="layouts/_shortcodes/card.html"}
 <div class="card">
@@ -66,18 +66,14 @@ Hugo renders this to:
 
 ```html
 <div class="card">
-  <div class="card-title">Product design</div>
+  <div class="card-title">Product Design</div>
   <div class="card-content">
-    We produce the <strong>best</strong> widgets in the world.
+    We design the <strong>best</strong> widgets in the world.
   </div>
 </div>
 ```
 
-You can use the [`markdownify`][] function instead of the `RenderString` method, but the latter is more flexible. See [details][].
-
-## Alternative notation
-
-Instead of calling the shortcode with the `{{</* */>}}` notation, use the `{{%/* */%}}` notation:
+Calling the `card` shortcode using [pre-render notation][]:
 
 ```md {file="content/services.md"}
 {{%/* card title="Product Design" */%}}
@@ -85,18 +81,7 @@ We design the **best** widgets in the world.
 {{%/* /card */%}}
 ```
 
-When you use the `{{%/* */%}}` notation, Hugo renders the entire shortcode as Markdown, requiring the following changes.
-
-First, configure the renderer to allow raw HTML within Markdown:
-
-{{< code-toggle file=hugo >}}
-[markup.goldmark.renderer]
-unsafe = true
-{{< /code-toggle >}}
-
-This configuration is not unsafe if _you_ control the content. Read more about Hugo's [security model][].
-
-Second, because we are rendering the entire shortcode as Markdown, we must adhere to the rules governing [indentation][] and inclusion of [raw HTML blocks][] as provided in the [CommonMark][] specification.
+With pre-render notation, the Markdown renderer processes the entire output of the shortcode, so the template must follow the rules for [indentation][] and [raw HTML blocks][] in the CommonMark specification. Compared to the previous template, this template changes the indentation, adds a blank line, and removes the `RenderString` method:
 
 ```go-html-template {file="layouts/_shortcodes/card.html"}
 <div class="card">
@@ -110,34 +95,30 @@ Second, because we are rendering the entire shortcode as Markdown, we must adher
 </div>
 ```
 
-The difference between this and the previous example is subtle but required. Note the change in indentation, the addition of a blank line, and removal of the `RenderString` method.
+The Markdown renderer omits the raw HTML in the output of the shortcode unless you allow it in your project configuration:
 
-```diff
---- layouts/_shortcodes/a.html
-+++ layouts/_shortcodes/b.html
-@@ -1,8 +1,9 @@
- <div class="card">
-   {{ with .Get "title" }}
--    <div class="card-title">{{ . }}</div>
-+  <div class="card-title">{{ . }}</div>
-   {{ end }}
-   <div class="card-content">
--    {{ .Inner | strings.TrimSpace | .Page.RenderString }}
-+
-+  {{ .Inner | strings.TrimSpace }}
-   </div>
- </div>
+{{< code-toggle file=hugo >}}
+[markup.goldmark.renderer]
+unsafe = true
+{{< /code-toggle >}}
+
+This configuration is not unsafe if _you_ control the content. Read more about Hugo's [security model][].
+
+Hugo renders this to:
+
+```html
+<div class="card">
+  <div class="card-title">Product Design</div>
+  <div class="card-content">
+<p>We design the <strong>best</strong> widgets in the world.</p>
+  </div>
+</div>
 ```
 
-> [!NOTE]
-> Don't process the `Inner` value with `RenderString` or `markdownify` when using [Markdown notation][] to call the shortcode.
-
-[CommonMark]: https://spec.commonmark.org/current/
-[Markdown notation]: /content-management/shortcodes/#notation
+[`InnerDeindent`]: /methods/shortcode/innerdeindent/
 [`RenderString`]: /methods/page/renderstring/
-[`markdownify`]: /functions/transform/markdownify/
-[`strings.TrimSpace`]: /functions/strings/trimspace/
-[details]: /methods/page/renderstring/
 [indentation]: https://spec.commonmark.org/current/#indented-code-blocks
+[post-render notation]: /content-management/shortcodes/#post-render-notation
+[pre-render notation]: /content-management/shortcodes/#pre-render-notation
 [raw HTML blocks]: https://spec.commonmark.org/current/#html-blocks
 [security model]: /about/security/

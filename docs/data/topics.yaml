@@ -1,0 +1,25 @@
+# We use the params.topics front matter field to determine related content. To
+# ensure consistency, during site build we validate each topic against the
+# entries in data/topics.yaml.
+
+# Do not define a taxonomy named topics. Hugo would treat each value of
+# params.topics as a term of that taxonomy.
+
+# The front matter keywords field is free-form. We use it for search terms, and
+# do not validate it.
+
+- build hook
+- content adapter
+- decorator
+- filter
+- highlight
+- menu
+- metadata
+- module
+- mount
+- page collection
+- process
+- random
+- render hook
+- shortcode
+- site collection

@@ -1,8 +1,6 @@
 ---
 title: Deploy to Codeberg Pages
 description: Deploy your project to Codeberg Pages.
-categories: []
-keywords: []
 ---
 
 Use these instructions to enable continuous deployment from a Codeberg repository to Codeberg Pages.
@@ -11,7 +9,7 @@ Use these instructions to enable continuous deployment from a Codeberg repositor
 
 ## Prerequisites
 
-Please complete the following tasks before continuing:
+Complete the following tasks before continuing:
 
 1. [Create](https://codeberg.org/user/sign_up) a Codeberg account.
 1. [Log in](https://codeberg.org/user/login) to your Codeberg account.
@@ -23,12 +21,12 @@ Please complete the following tasks before continuing:
 ## Procedure
 
 Step 1
-: Visit your Codeberg repository. Go to **Settings**&nbsp;>&nbsp;**Units**&nbsp;>&nbsp;**Overview**. Enable **Actions** and press the **Save Settings** button.
+: Visit your Codeberg repository. Go to **Settings** > **Units** > **Overview**. Enable **Actions** and press the **Save Settings** button.
 
   ![screen capture](cb-pages-01.png)
 
 Step 2
-: Create a `hugo.yaml` file in the `.forgejo/workflows` directory, adjusting the tool versions and time zone as needed.
+: Create a `hugo.yaml` file in the `.forgejo/workflows` directory, adjusting the tool versions and [build time zone](#build-time-zone) as needed.
 
   ```yaml {file=".forgejo/workflows/hugo.yaml" copy=true}
   name: Build and deploy
@@ -46,10 +44,10 @@ Step 2
       runs-on: codeberg-small
       env:
         # Define tool versions
-        DART_SASS_VERSION: 1.105.0
-        GO_VERSION: 1.27.1
-        HUGO_VERSION: 0.167.0
-        NODE_VERSION: 24.21.0
+        DART_SASS_VERSION: 2.3.0
+        GO_VERSION: 1.27.5
+        HUGO_VERSION: 0.173.1
+        NODE_VERSION: 26.15.1
 
         # Set the build time zone
         TZ: Europe/Oslo
@@ -247,14 +245,20 @@ Runner|Notes
 `codeberg-small`|A reasonable middle ground for projects with a moderate amount of image processing. Queue times can exceed 30 minutes under heavy load. If your deployment is not time-sensitive, consider using `codeberg-small-lazy` instead.
 `codeberg-medium`|Demand for these runners is high, making queue times impractical for routine deployments.
 
+## Build time zone
+
+{{% include "/_common/build-time-zone.md" %}}
+
 ## Related resources
 
 For more information on hosting and managing your site with Codeberg Pages, consult the official documentation:
 
 - [General documentation][]
 - [Custom domain setup][]
+- [Custom 404 page][]
 
 [Codeberg documentation]: https://docs.codeberg.org/codeberg-pages/forgejo-actions/
+[Custom 404 page]: https://docs.codeberg.org/codeberg-pages/advanced-usage/#custom-error-page-for-404s
 [Custom domain setup]: https://docs.codeberg.org/codeberg-pages/using-custom-domain/
 [General documentation]: https://docs.codeberg.org/codeberg-pages/
 [`cacheDir`]: /configuration/all/#cachedir

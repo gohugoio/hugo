@@ -1,8 +1,6 @@
 ---
 title: Deploy to Azure Static Web Apps
 description: Deploy your project to Azure Static Web Apps.
-categories: []
-keywords: []
 ---
 
 Use these instructions to enable continuous deployment from a GitHub repository. The same general steps apply for other Git providers such as GitLab or Bitbucket.
@@ -11,7 +9,7 @@ Use these instructions to enable continuous deployment from a GitHub repository.
 
 ## Prerequisites
 
-Please complete the following tasks before continuing:
+Complete the following tasks before continuing:
 
 1. [Create](https://signup.live.com/) a Microsoft account.
 1. [Create](https://azure.microsoft.com/free/) an Azure account.
@@ -84,16 +82,16 @@ Step 2
   1. Press the **Add secret** button.
 
 Step 3
-: Create a `hugo.yaml` file in the `.github/workflows` directory, adjusting the tool versions and time zone as needed.
+: Create a `hugo.yaml` file in the `.github/workflows` directory, adjusting the tool versions and [build time zone](#build-time-zone) as needed.
 
   ```yaml {file=".github/workflows/hugo.yaml" copy=true}
   name: Build and deploy
   env:
     # Define tool versions
-    DART_SASS_VERSION: 1.105.0
-    GO_VERSION: 1.27.1
-    HUGO_VERSION: 0.167.0
-    NODE_VERSION: 24.21.0
+    DART_SASS_VERSION: 2.3.0
+    GO_VERSION: 1.27.5
+    HUGO_VERSION: 0.173.1
+    NODE_VERSION: 26.15.1
 
     # Set the build time zone
     TZ: Europe/Oslo
@@ -277,13 +275,19 @@ Step 7
 
 In the future, whenever you push a change from your local Git repository, GitHub will rebuild and deploy your site.
 
+## Build time zone
+
+{{% include "/_common/build-time-zone.md" %}}
+
 ## Related resources
 
 For more information on hosting and managing your site with Azure Static Web Apps, consult the official documentation:
 
 - [General documentation][]
 - [Custom domain setup][]
+- [Custom 404 page][]
 
+[Custom 404 page]: https://learn.microsoft.com/en-us/azure/static-web-apps/configuration#response-overrides
 [Custom domain setup]: https://learn.microsoft.com/en-us/azure/static-web-apps/custom-domain-external
 [General documentation]: https://learn.microsoft.com/en-us/azure/static-web-apps/overview
 [Static Web Apps]: https://portal.azure.com/#browse/Microsoft.Web%2FStaticSites

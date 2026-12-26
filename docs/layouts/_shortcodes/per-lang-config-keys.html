@@ -1,6 +1,10 @@
 {{/*
 Renders a responsive grid of the configuration keys that can be defined
 separately for each language.
+
+This list is curated. It omits keys that Hugo accepts per language but that are
+not useful to localize, such as cascade, mediaTypes, and outputFormats. It also
+omits newContentEditor and security, which Hugo rejects per language.
 */}}
 
 {{- $siteConfigKeys := slice
@@ -17,15 +21,13 @@ separately for each language.
 	(dict "disableKinds" "/configuration/all/#disablekinds")
 	(dict "disableLiveReload" "/configuration/all/#disablelivereload")
 	(dict "disablePathToLower" "/configuration/all/#disablepathtolower")
-	(dict "enableEmoji " "/configuration/all/#enableemoji")
+	(dict "enableEmoji" "/configuration/all/#enableemoji")
 	(dict "frontmatter" "/configuration/front-matter/")
 	(dict "hasCJKLanguage" "/configuration/all/#hascjklanguage")
 	(dict "locale" "/configuration/all/#locale")
 	(dict "mainSections" "/configuration/all/#mainsections")
 	(dict "markup" "/configuration/markup/")
-	(dict "mediaTypes" "/configuration/media-types/")
 	(dict "menus" "/configuration/menus/")
-	(dict "outputFormats" "/configuration/output-formats")
 	(dict "outputs" "/configuration/outputs/")
 	(dict "page" "/configuration/page/")
 	(dict "pagination" "/configuration/pagination/")
@@ -38,12 +40,10 @@ separately for each language.
 	(dict "related" "/configuration/related-content/")
 	(dict "relativeURLs" "/configuration/all/#relativeurls")
 	(dict "removePathAccents" "/configuration/all/#removepathaccents")
-	(dict "renderSegments" "/configuration/all/#rendersegments")
+	(dict "search" "/configuration/search/")
 	(dict "sectionPagesMenu" "/configuration/all/#sectionpagesmenu")
-	(dict "security" "/configuration/security/")
 	(dict "services" "/configuration/services/")
 	(dict "sitemap" "/configuration/sitemap/")
-	(dict "staticDir" "/configuration/all/#staticdir")
 	(dict "summaryLength" "/configuration/all/#summarylength")
 	(dict "taxonomies" "/configuration/taxonomies/")
 	(dict "timeZone" "/configuration/all/#timezone")

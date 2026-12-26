@@ -1,8 +1,6 @@
 ---
 title: Deploy to Vercel
 description: Deploy your project to Vercel.
-categories: []
-keywords: []
 ---
 
 Use these instructions to enable continuous deployment from a GitHub repository. The same general steps apply for other Git providers such as GitLab or Bitbucket.
@@ -11,7 +9,7 @@ Use these instructions to enable continuous deployment from a GitHub repository.
 
 ## Prerequisites
 
-Please complete the following tasks before continuing:
+Complete the following tasks before continuing:
 
 1. [Create](https://vercel.com/signup) a Vercel account.
 1. [Log in](https://vercel.com/login) to your Vercel account.
@@ -37,7 +35,7 @@ Step 1
   ```
 
 Step 2
-: Create a `build.sh` file in the root of your project, adjusting the tool versions and time zone as needed.
+: Create a `build.sh` file in the root of your project, adjusting the tool versions and [build time zone](#build-time-zone) as needed.
 
   ```sh {file="build.sh" copy=true}
   #!/usr/bin/env bash
@@ -51,10 +49,10 @@ Step 2
   set -euo pipefail
 
   # Define tool versions
-  DART_SASS_VERSION=1.105.0
-  GO_VERSION=1.27.1
-  HUGO_VERSION=0.167.0
-  NODE_VERSION=24.21.0
+  DART_SASS_VERSION=2.3.0
+  GO_VERSION=1.27.5
+  HUGO_VERSION=0.173.1
+  NODE_VERSION=26.15.1
 
   # Set the build time zone
   TZ=Europe/Oslo
@@ -194,7 +192,7 @@ Step 10
 
   ![screen capture](vercel-06.png)
 
-  Your browser will be redirected to the Cloudflare dashboard.
+  Your browser will be redirected to the Vercel dashboard.
 
 Step 11
 : Press the **Import** button to the right of the name of your GitHub repository.
@@ -218,14 +216,20 @@ Step 14
 
 In the future, whenever you push a change from your local Git repository, Vercel will rebuild and deploy your site.
 
+## Build time zone
+
+{{% include "/_common/build-time-zone.md" %}}
+
 ## Related resources
 
 For more information on hosting and managing your site with Vercel, consult the official documentation:
 
 - [General documentation][]
 - [Custom domain setup][]
+- [Custom 404 page][]
 
-[Custom domain setup]: https://vercel.com/docs/domains/overview
+[Custom 404 page]: https://vercel.com/docs/routing/custom-404-pages
+[Custom domain setup]: https://vercel.com/docs/domains/working-with-domains/add-a-domain
 [General documentation]: https://vercel.com/docs
 [`cacheDir`]: /configuration/all/#cachedir
 [configure file caches]: /configuration/caches/

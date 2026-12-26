@@ -1,8 +1,6 @@
 ---
 title: Ref
-description: Returns the absolute URL of the page with the given path, language, and output format.
-categories: []
-keywords: []
+description: Returns the absolute URL of the page with the given logical path.
 params:
   functions_and_methods:
     returnType: string
@@ -11,15 +9,19 @@ params:
 
 ## Usage
 
-The `Ref` method requires a single argument: an options map.
+The `Ref` method on a `Shortcode` object returns the absolute URL of the page with the given [logical path](g). By default, the URL is for the target page in the current language. To return the URL for a different language or output format, set the `lang` or `outputFormat` option.
+
+Unlike the [`urls.Ref`][] function, the `Ref` method accepts only an options map, not a path. To return a relative URL, use the [`RelRef`][] method instead.
+
+{{% include "/_common/ref-and-relref-error-handling.md" %}}
 
 ## Options
 
-{{% include "_common/ref-and-relref-options.md" %}}
+{{% include "/_common/ref-and-relref-options.md" %}}
 
 ## Examples
 
-The following examples show the rendered output for a page on the English version of the site:
+These examples use a shortcode called from a page in the English site of a multilingual project:
 
 ```go-html-template
 {{ $opts := dict "path" "/books/book-1" }}
@@ -32,6 +34,5 @@ The following examples show the rendered output for a page on the English versio
 {{ .Ref $opts }} → https://example.org/de/books/book-1/index.json
 ```
 
-## Error handling
-
-{{% include "_common/ref-and-relref-error-handling.md" %}}
+[`RelRef`]: /methods/shortcode/relref/
+[`urls.Ref`]: /functions/urls/ref/

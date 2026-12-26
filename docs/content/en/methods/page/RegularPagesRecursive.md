@@ -1,25 +1,30 @@
 ---
 title: RegularPagesRecursive
-description: Returns a collection of regular pages within the current section, and regular pages within all descendant sections.
-categories: []
-keywords: []
+description: Returns a collection of regular pages within the given section, and regular pages within all descendant sections.
 params:
   functions_and_methods:
     returnType: page.Pages
     signatures: [PAGE.RegularPagesRecursive]
+  topics: [page collection]
 ---
 
-The `RegularPagesRecursive` method on a `Page` object is available to these [page kinds](g): `home`, `section`, `taxonomy`, and `term`. The templates for these page kinds receive a page [collection](g) in [context](g), in the [default sort order](g).
+## Usage
 
-Range through the page collection in your template:
+The `RegularPagesRecursive` method on a `Page` object returns a collection of [regular pages](g) within the given [section](g), and regular pages within all descendant sections, in the [default sort order](g). The pages in the collection depend on the [page kind](g) of the given page:
 
-```go-html-template
-{{ range .RegularPagesRecursive.ByTitle }}
-  <h2><a href="{{ .RelPermalink }}">{{ .Title }}</a></h2>
-{{ end }}
-```
+Page kind|Pages in the collection
+:--|:--
+`home`|Every regular page in the site
+`section`|Regular pages within the section and all descendant sections
+`taxonomy`|None
+`term`|Regular pages to which the term has been assigned
+`page`|None
 
-Consider this content structure:
+The `Site` object does not have a `RegularPagesRecursive` method. To get every regular page in the site, use the [`RegularPages`][site-regularpages] method on a `Site` object. To change the sort order or group the pages, use any of the `Pages` [sorting methods][] or [grouping methods][].
+
+## Examples
+
+These examples use this content structure. No page defines a weight, date, or title in front matter, so Hugo sorts the pages by path:
 
 ```tree
 content/
@@ -43,41 +48,66 @@ content/
 └── legal.md
 ```
 
-When rendering the home page, the `RegularPagesRecursive` method returns:
+Rendering a list of links to the pages in the collection:
 
-    contact.md
-    lessons/grading-policy.md
-    legal.md
-    lessons/lesson-plan.md
-    lessons/lesson-2/part-1.md
-    lessons/lesson-1/part-1.md
-    lessons/lesson-2/part-2.md
-    lessons/lesson-1/part-2.md
-    lessons/lesson-2/resources/task-list.md
-    lessons/lesson-2/resources/worksheet.md
+```go-html-template
+{{ range .RegularPagesRecursive }}
+  <h2><a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a></h2>
+{{ end }}
+```
 
-When rendering the lessons page, the `RegularPagesRecursive` method returns:
+On the home page, the collection contains these pages:
 
-    lessons/grading-policy.md
-    lessons/lesson-plan.md
-    lessons/lesson-2/part-1.md
-    lessons/lesson-1/part-1.md
-    lessons/lesson-2/part-2.md
-    lessons/lesson-1/part-2.md
-    lessons/lesson-2/resources/task-list.md
-    lessons/lesson-2/resources/worksheet.md
+```text
+contact.md
+legal.md
+lessons/grading-policy.md
+lessons/lesson-1/part-1.md
+lessons/lesson-1/part-2.md
+lessons/lesson-2/part-1.md
+lessons/lesson-2/part-2.md
+lessons/lesson-2/resources/task-list.md
+lessons/lesson-2/resources/worksheet.md
+lessons/lesson-plan.md
+```
 
-When rendering lesson-1, the `RegularPagesRecursive` method returns:
+On the lessons page:
 
-    lessons/lesson-1/part-1.md
-    lessons/lesson-1/part-2.md
+```text
+lessons/grading-policy.md
+lessons/lesson-1/part-1.md
+lessons/lesson-1/part-2.md
+lessons/lesson-2/part-1.md
+lessons/lesson-2/part-2.md
+lessons/lesson-2/resources/task-list.md
+lessons/lesson-2/resources/worksheet.md
+lessons/lesson-plan.md
+```
 
-When rendering lesson-2, the `RegularPagesRecursive` method returns:
+On the lesson-1 page:
 
-    lessons/lesson-2/part-1.md
-    lessons/lesson-2/part-2.md
-    lessons/lesson-2/resources/task-list.md
-    lessons/lesson-2/resources/worksheet.md
+```text
+lessons/lesson-1/part-1.md
+lessons/lesson-1/part-2.md
+```
 
-> [!NOTE]
-> The `RegularPagesRecursive` method is not available on a `Site` object.
+On the lesson-2 page:
+
+```text
+lessons/lesson-2/part-1.md
+lessons/lesson-2/part-2.md
+lessons/lesson-2/resources/task-list.md
+lessons/lesson-2/resources/worksheet.md
+```
+
+Rendering the pages in the collection sorted by title:
+
+```go-html-template
+{{ range .RegularPagesRecursive.ByTitle }}
+  <h2><a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a></h2>
+{{ end }}
+```
+
+[grouping methods]: /quick-reference/page-collections/#group
+[site-regularpages]: /methods/site/regularpages/
+[sorting methods]: /quick-reference/page-collections/#sort

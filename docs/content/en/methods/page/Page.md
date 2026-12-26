@@ -1,8 +1,6 @@
 ---
 title: Page
 description: Returns the Page object of the given page.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     returnType: page.Page
@@ -28,8 +26,3 @@ The page title is: {{ .Page.Title }}
 ```
 
 To handle both scenarios, the _partial_ template must be able to access the `Page` object with `Page.Page`.
-
-> [!NOTE]
-> And yes, that means you can do `.Page.Page.Page.Page.Title` too.
->
-> But don't.

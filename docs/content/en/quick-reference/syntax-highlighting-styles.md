@@ -1,11 +1,11 @@
 ---
 title: Syntax highlighting styles
-description: Highlight code examples using one of these styles.
-categories: []
-keywords: [highlight]
+description: Look up the syntax highlighting styles you can apply to code examples.
+params:
+  topics: [highlight]
 ---
 
-## Overview
+A syntax highlighting style defines the colors and font styles of each element in a code example, such as keywords, strings, and comments.
 
 Hugo provides several methods to add syntax highlighting to code examples:
 
@@ -30,15 +30,15 @@ By default, Hugo applies syntax highlighting using inline CSS styles. To use an 
 
 {{< new-in 0.164.0 />}}
 
-Syntax highlighting styles are designed for either light mode or dark mode displays. Some light mode styles have a corresponding dark mode counterpart. When using external CSS stylesheets, you can switch between them based on user preference or environment.
+Syntax highlighting styles are designed for either light mode or dark mode displays. Some light mode styles have one or more dark mode counterparts. When using external CSS stylesheets, you can switch between them based on user preference or environment.
 
-The table below lists the light mode styles that have a dark mode counterpart. Each style name links to its entry in the [Gallery](#gallery) section of this page.
+The table below lists the light mode styles that have at least one dark mode counterpart. Each style name links to its entry in the [Gallery](#gallery) section of this page.
 
 {{% syntax-highlighting-styles-light-with-counterpart %}}
 
 ## Gallery
 
-This gallery demonstrates the application of each syntax highlighting style with code examples written in different programming languages. Each style lists its mode (light or dark). For styles with a counterpart in the opposite mode, the counterpart style is also listed.
+This gallery demonstrates the application of each syntax highlighting style with code examples written in different programming languages. Each style lists its mode (light or dark). For styles with one or more counterparts in the opposite mode, the counterpart styles are also listed.
 
 {{% syntax-highlighting-styles %}}
 

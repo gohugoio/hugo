@@ -1,12 +1,14 @@
 ---
 title: Next
-description: Returns the next page in a site's collection of regular pages, relative to the current page.
-categories: []
-keywords: []
+description: Returns the next regular page in the same site, relative to the given page.
 params:
   functions_and_methods:
     returnType: page.Page
     signatures: [PAGE.Next]
 ---
 
-{{% include "/_common/methods/page/next-and-prev.md" %}}
+## Usage
+
+The `Next` method on a `Page` object returns the next regular page in the same site, relative to the given page.
+
+{{% include "/_common/page-next-prev.md" %}}
