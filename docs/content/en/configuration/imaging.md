@@ -56,6 +56,10 @@ These settings apply to all image formats:
 
   Refer to the [source documentation][] for a complete list of available resampling filters. To improve image quality at the expense of performance, experiment with the alternative filters.
 
+`wasmMemoryLimit`
+: {{< new-in 0.174.0 />}}
+: (`int`) The memory limit, in MiB, of each AVIF and WebP encoder and decoder instance. Expressed as a whole number in the range `[1, 4096]`. Increase this value if processing large images fails with an out-of-memory error. Hugo runs several instances in parallel, so total memory usage can be a multiple of this value. Default is `384`.
+
 ### AVIF
 
 {{< new-in 0.162.0 />}}

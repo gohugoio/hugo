@@ -179,6 +179,7 @@ const (
 	defaultWebpUseSharpYuv  = false
 	defaultWebpMethod       = 2
 	defaultAvifEncoderSpeed = 10
+	defaultWasmMemoryLimit  = 384
 )
 
 func DecodeConfig(in map[string]any) (*config.ConfigNamespace[ImagingConfig, ImagingConfigInternal], error) {
@@ -194,8 +195,9 @@ func DecodeConfig(in map[string]any) (*config.ConfigNamespace[ImagingConfig, Ima
 
 		i := ImagingConfigInternal{
 			Imaging: ImagingConfig{
-				BgColor:        defaultBgColor,
-				ResampleFilter: defaultResampleFilter,
+				BgColor:         defaultBgColor,
+				ResampleFilter:  defaultResampleFilter,
+				WasmMemoryLimit: defaultWasmMemoryLimit,
 				Webp: WebpConfig{
 					UseSharpYuv: defaultWebpUseSharpYuv,
 					Method:      defaultWebpMethod,
@@ -240,6 +242,12 @@ func DecodeConfig(in map[string]any) (*config.ConfigNamespace[ImagingConfig, Ima
 	ns, err := config.DecodeNamespace[ImagingConfig](in, buildConfig)
 	if err != nil {
 		return nil, err
+	}
+	if _, found := in["wasmmemorylimit"]; found {
+		// The hash is used in image filenames, and the memory limit does not affect the output.
+		in = maps.Clone(in)
+		delete(in, "wasmmemorylimit")
+		ns.SourceHash = hashing.HashStringHex(in)
 	}
 	return ns, nil
 }
@@ -538,6 +546,10 @@ type ImagingConfig struct {
 	// If set, only the first frame of animated images is decoded and processed.
 	FirstFrameOnly bool
 
+	// Memory limit in MiB for each WebP and AVIF encoder/decoder instance.
+	// Default is 384, max is 4096.
+	WasmMemoryLimit int
+
 	// Deprecated in v0.173.0: use Meta instead.
 	// Still used to configure the deprecated Image.Exif method.
 	Exif ExifConfig `json:"-"`
@@ -604,6 +616,9 @@ func (cfg *ImagingConfig) init() error {
 	}
 	if cfg.Quality < 0 || cfg.Quality > 100 {
 		return fmt.Errorf("imaging.quality must be between 1 and 100 inclusive, got %d", cfg.Quality)
+	}
+	if cfg.WasmMemoryLimit < 1 || cfg.WasmMemoryLimit > 4096 {
+		return fmt.Errorf("imaging.wasmMemoryLimit must be between 1 and 4096 inclusive, got %d", cfg.WasmMemoryLimit)
 	}
 
 	if cfg.Anchor == "" {

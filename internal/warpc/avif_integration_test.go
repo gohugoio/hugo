@@ -102,6 +102,9 @@ text:/logo_hu_9de8f282912bc925.avif|
 // See issue 14985.
 func TestAvifEncodeOutOfMemory(t *testing.T) {
 	files := `
+-- hugo.toml --
+[imaging]
+wasmMemoryLimit = 8
 -- assets/gopher.png --
 sourcefilename: ../../resources/testdata/bw-gopher.png
 -- layouts/home.html --
@@ -112,9 +115,7 @@ sourcefilename: ../../resources/testdata/bw-gopher.png
 SmallAfter: {{ $small.RelPermalink }}|
 `
 
-	b := hugolib.Test(t, files, hugolib.TestOptWithConfig(func(c *hugolib.IntegrationTestConfig) {
-		c.WarpcMemory = 8
-	}))
+	b := hugolib.Test(t, files)
 
 	// The big resize must fail gracefully (caught by try) ...
 	b.AssertFileContent("public/index.html",

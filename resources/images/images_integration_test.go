@@ -284,6 +284,9 @@ func TestImageAnimationMemoryLimit(t *testing.T) {
 	t.Parallel()
 
 	files := `
+-- hugo.toml --
+[imaging]
+wasmMemoryLimit = 8
 -- assets/giphy.gif --
 sourcefilename: ../testdata/giphy.gif
 -- assets/anim.webp --
@@ -302,9 +305,7 @@ giphy.gif to webp firstFrameOnly: {{ ($giphy.Resize "480x webp firstFrameOnly").
 giphy.avif resized: {{ ($avif.Resize "10x").FrameCount }}|
 `
 
-	b := hugolib.Test(t, files, hugolib.TestOptWithConfig(func(c *hugolib.IntegrationTestConfig) {
-		c.WarpcMemory = 8
-	}))
+	b := hugolib.Test(t, files)
 
 	b.AssertFileContent("public/index.html",
 		"anim.webp: 17 frames of 500x360 need at least 11 MiB of memory, the limit is 8 MiB; consider using firstFrameOnly|",
@@ -367,5 +368,31 @@ sourcefilename: ../testdata/sunset.jpg
 	for _, v := range []string{"0", "0.5", "1"} {
 		b := hugolib.Test(t, strings.ReplaceAll(files, "OPACITY", v))
 		b.AssertFileContent("public/index.html", "/sunset_")
+	}
+}
+
+func TestImagingWasmMemoryLimit(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+[imaging]
+LIMIT
+-- assets/sunset.jpg --
+sourcefilename: ../testdata/sunset.jpg
+-- layouts/home.html --
+{{ $img := resources.Get "sunset.jpg" }}
+{{ ($img.Resize "100x webp").RelPermalink }}|
+`
+
+	// The limit must not affect the filename.
+	for _, s := range []string{"", "wasmMemoryLimit = 64"} {
+		b := hugolib.Test(t, strings.ReplaceAll(files, "LIMIT", s))
+		b.AssertFileContent("public/index.html", "/sunset_hu_7976ef2657988095.webp|")
+	}
+
+	for _, v := range []string{"0", "4097"} {
+		b, err := hugolib.TestE(t, strings.ReplaceAll(files, "LIMIT", "wasmMemoryLimit = "+v))
+		b.Assert(err, qt.ErrorMatches, `(?s).*imaging.wasmMemoryLimit must be between 1 and 4096 inclusive, got `+v+`.*`)
 	}
 }

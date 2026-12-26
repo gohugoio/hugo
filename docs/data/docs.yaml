@@ -1576,6 +1576,7 @@ config:
       - exif
       - iptc
     resampleFilter: box
+    wasmMemoryLimit: 384
     webp:
       compression: lossy
       hint: photo
