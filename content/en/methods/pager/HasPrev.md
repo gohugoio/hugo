@@ -1,66 +1,40 @@
 ---
 title: HasPrev
-description: Reports whether there is a pager before the current pager.
-categories: []
-keywords: []
+description: Reports whether there is a pager before the given pager.
 params:
   functions_and_methods:
     returnType: bool
     signatures: [PAGER.HasPrev]
 ---
 
-Use the `HasPrev` method to build navigation between pagers.
+## Usage
+
+The `HasPrev` method on a `Pager` object reports whether there is a pager before the given pager. The method returns `false` on the first pager. Use the [`Prev`][] method to get the previous pager.
+
+{{% include "/_common/pager-paginator.md" %}}
+
+## Examples
+
+This example paginates the five pages in the `posts` section, two pages per pager, and shows the value on the first pager:
 
 ```go-html-template
 {{ $pages := where site.RegularPages "Type" "posts" }}
-{{ $paginator := .Paginate $pages }}
-
-{{ range $paginator.Pages }}
-  <h2><a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a></h2>
-{{ end }}
-
-{{ with $paginator }}
-  <ul>
-    {{ with .First }}
-      <li><a href="{{ .URL }}">First</a></li>
-    {{ end }}
-    {{ if .HasPrev }}
-      <li><a href="{{ .Prev.URL }}">Previous</a></li>
-    {{ end }}
-    {{ if .HasNext }}
-      <li><a href="{{ .Next.URL }}">Next</a></li>
-    {{ end }}
-    {{ with .Last }}
-      <li><a href="{{ .URL }}">Last</a></li>
-    {{ end }}
-  </ul>
-{{ end }}
+{{ $paginator := .Paginate $pages 2 }}
+{{ $paginator.HasPrev }} → false
 ```
 
-You can also write the above without using the `HasPrev` method:
+Rendering a link to the previous pager, if any:
 
 ```go-html-template
-{{ $pages := where site.RegularPages "Type" "posts" }}
-{{ $paginator := .Paginate $pages }}
-
-{{ range $paginator.Pages }}
-  <h2><a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a></h2>
-{{ end }}
-
-{{ with $paginator }}
-  <ul>
-    {{ with .First }}
-      <li><a href="{{ .URL }}">First</a></li>
-    {{ end }}
-    {{ with .Prev }}
-      <li><a href="{{ .URL }}">Previous</a></li>
-    {{ end }}
-    {{ with .Next }}
-      <li><a href="{{ .URL }}">Next</a></li>
-    {{ end }}
-    {{ with .Last }}
-      <li><a href="{{ .URL }}">Last</a></li>
-    {{ end }}
-  </ul>
+{{ if $paginator.HasPrev }}
+  <a href="{{ $paginator.Prev.URL }}">Previous</a>
 {{ end }}
 ```
+
+On the second pager, Hugo renders this to:
+
+```html
+<a href="/posts/">Previous</a>
+```
+
+[`Prev`]: /methods/pager/prev/

@@ -1,8 +1,6 @@
 ---
 title: Glossary
-description: Terms commonly used throughout the documentation.
-categories: []
-keywords: []
+description: Look up terms used throughout the documentation.
 build:
   render: always
   list: always
@@ -13,7 +11,6 @@ cascade:
 layout: single
 params:
   hide_in_this_section: true
-  searchable: true
 ---
 
 {{% glossary %}}

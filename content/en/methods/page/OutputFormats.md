@@ -1,11 +1,9 @@
 ---
 title: OutputFormats
 description: Returns a slice of OutputFormat objects, each representing one of the output formats enabled for the given page.
-categories: []
-keywords: []
 params:
   functions_and_methods:
-    returnType: '[]OutputFormat'
+    returnType: page.OutputFormats
     signatures: [PAGE.OutputFormats]
 ---
 
@@ -19,10 +17,10 @@ Use these methods on the `OutputFormats` object.
 
 `Canonical`
 : {{< new-in 0.154.4 />}}
-: (`page.OutputFormat`) Returns the [canonical output format](g) for the current page, if defined. Once you have captured the object, use any of its [associated methods][].
+: (`page.OutputFormat`) Returns the [canonical output format](g) for the given page, if defined. Once you have captured the object, use any of its [associated methods][].
 
   ```go-html-template
-  {{ with .Site.Home.OutputFormats.Canonical }}
+  {{ with site.Home.OutputFormats.Canonical }}
     {{ .MediaType.Type }} → text/html
     {{ .MediaType.MainType }} → text
     {{ .MediaType.SubType }} → html
@@ -37,7 +35,7 @@ Use these methods on the `OutputFormats` object.
 : (`page.OutputFormat`) Returns the `OutputFormat` object with the given identifier. Once you have captured the object, use any of its [associated methods][].
 
   ```go-html-template
-  {{ with .Site.Home.OutputFormats.Get "rss" }}
+  {{ with site.Home.OutputFormats.Get "rss" }}
     {{ .MediaType.Type }} → application/rss+xml
     {{ .MediaType.MainType }} → application
     {{ .MediaType.SubType }} → rss
@@ -50,7 +48,7 @@ Use these methods on the `OutputFormats` object.
 
 ## Examples
 
-To render a `link` element pointing to the [canonical output format](g) for the current page:
+This example renders a `link` element pointing to the [canonical output format](g) for the current page:
 
 ```go-html-template
 {{ with .OutputFormats.Canonical }}

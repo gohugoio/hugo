@@ -1,8 +1,6 @@
 ---
 title: Deploy to GitLab Pages
 description: Deploy your project to GitLab Pages.
-categories: []
-keywords: []
 ---
 
 Use these instructions to enable continuous deployment from a GitLab repository to GitLab Pages.
@@ -11,7 +9,7 @@ Use these instructions to enable continuous deployment from a GitLab repository 
 
 ## Prerequisites
 
-Please complete the following tasks before continuing:
+Complete the following tasks before continuing:
 
 1. [Create](https://gitlab.com/users/sign_up) a GitLab account.
 1. [Log in](https://gitlab.com/users/sign_in) to your GitLab account.
@@ -22,22 +20,22 @@ Please complete the following tasks before continuing:
 
 ## BaseURL
 
-The [`baseURL`][] in your project configuration must reflect the full URL of your GitLab Pages repository if you are using the default GitLab Pages URL (e.g., `https://<YourUsername>.gitlab.io/<your-hugo-site>/`) and not a custom domain.
+If you use the default GitLab Pages URL instead of a custom domain, the [`baseURL`][] in your project configuration must be the full URL of your GitLab Pages repository, such as `https://<YourUsername>.gitlab.io/<your-hugo-site>/`.
 
 ## Procedure
 
 Step 1
-: Create a `.gitlab-ci.yml` file in the root of your project, adjusting the tool versions and time zone as needed.
+: Create a `.gitlab-ci.yml` file in the root of your project, adjusting the tool versions and [build time zone](#build-time-zone) as needed.
 
   ```yaml {file=".gitlab-ci.yml" copy=true}
   variables:
     # Define tool versions
-    DART_SASS_VERSION: 1.105.0
-    GO_VERSION: 1.27.1
-    HUGO_VERSION: 0.167.0
-    NODE_VERSION: 24.21.0
+    DART_SASS_VERSION: 2.3.0
+    GO_VERSION: 1.27.5
+    HUGO_VERSION: 0.173.1
+    NODE_VERSION: 26.15.1
 
-    # Set the build timezone
+    # Set the build time zone
     TZ: Europe/Oslo
 
     # Set the build cache directory
@@ -188,12 +186,16 @@ Step 4
 : Commit the changes to your local Git repository and push to your GitLab repository.
 
 Step 5
-: From your GitLab repository, navigate to **Build**&nbsp;>&nbsp;**Pipelines** to follow the CI pipeline building your page.
+: From your GitLab repository, navigate to **Build** > **Pipelines** to follow the CI pipeline building your page.
 
 Step 6
 : When the pipeline has passed, your new website is available at `https://<YourUsername>.gitlab.io/<your-hugo-site>/`.
 
 In the future, whenever you push a change from your local Git repository, GitLab Pages will rebuild and deploy your site.
+
+## Build time zone
+
+{{% include "/_common/build-time-zone.md" %}}
 
 ## Related resources
 
@@ -201,9 +203,11 @@ For more information on hosting and managing your site with GitLab Pages, consul
 
 - [General documentation][]
 - [Custom domain setup][]
+- [Custom 404 page][]
 
-[Custom domain setup]: https://docs.gitlab.com/ee/user/project/pages/custom_domains_ssl_tls_certificates/
-[General documentation]: https://docs.gitlab.com/ee/user/project/pages/
+[Custom 404 page]: https://docs.gitlab.com/user/project/pages/introduction/#custom-error-codes-pages
+[Custom domain setup]: https://docs.gitlab.com/user/project/pages/custom_domains_ssl_tls_certification/
+[General documentation]: https://docs.gitlab.com/user/project/pages/
 [`baseURL`]: /configuration/all/#baseurl
 [`cacheDir`]: /configuration/all/#cachedir
 [configure file caches]: /configuration/caches/

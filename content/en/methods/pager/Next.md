@@ -1,38 +1,34 @@
 ---
 title: Next
-description: Returns the next pager in the pager collection.
-categories: []
-keywords: []
+description: Returns the pager after the given pager.
 params:
   functions_and_methods:
     returnType: page.Pager
     signatures: [PAGER.Next]
 ---
 
-Use the `Next` method to build navigation between pagers.
+## Usage
+
+The `Next` method on a `Pager` object returns the pager after the given pager. If the given pager is the last pager, the method returns `nil`. Calling a method on `nil`, such as `URL`, causes the build to fail, so call the `Next` method within a `with` statement.
+
+{{% include "/_common/pager-paginator.md" %}}
+
+## Examples
+
+This example paginates the five pages in the `posts` section, two pages per pager, and renders a link to the next pager, if any:
 
 ```go-html-template
 {{ $pages := where site.RegularPages "Type" "posts" }}
-{{ $paginator := .Paginate $pages }}
-
-{{ range $paginator.Pages }}
-  <h2><a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a></h2>
-{{ end }}
-
-{{ with $paginator }}
-  <ul>
-    {{ with .First }}
-      <li><a href="{{ .URL }}">First</a></li>
-    {{ end }}
-    {{ with .Prev }}
-      <li><a href="{{ .URL }}">Previous</a></li>
-    {{ end }}
-    {{ with .Next }}
-      <li><a href="{{ .URL }}">Next</a></li>
-    {{ end }}
-    {{ with .Last }}
-      <li><a href="{{ .URL }}">Last</a></li>
-    {{ end }}
-  </ul>
+{{ $paginator := .Paginate $pages 2 }}
+{{ with $paginator.Next }}
+  <a href="{{ .URL }}">Next</a>
 {{ end }}
 ```
+
+On the first pager, Hugo renders this to:
+
+```html
+<a href="/posts/page/2/">Next</a>
+```
+
+On the last pager, Hugo renders nothing.

@@ -1,8 +1,7 @@
 ---
 title: hugo.IsExtended
-description: Reports whether the Hugo binary is either the extended or extended/deploy edition.
-categories: []
-keywords: []
+linkTitle: IsExtended
+description: Reports whether the Hugo binary is the extended edition. Always returns true.
 params:
   functions_and_methods:
     aliases: []
@@ -10,6 +9,10 @@ params:
     signatures: [hugo.IsExtended]
 ---
 
-```go-html-template
-{{ hugo.IsExtended }} → true/false
-```
+{{< deprecated-in 0.171.0 >}}
+The extended and extended/deploy editions are no longer available or needed.
+
+These editions provided WebP image encoding and an embedded LibSass transpiler. The standard and deploy editions now support WebP image encoding, and Hugo uses [Dart Sass](/functions/css/sass/#dart-sass) to transpile Sass to CSS. If you previously used the extended edition, use the standard edition instead. If you previously used the extended/deploy edition, use the deploy edition instead.
+
+As of v0.171.0 the `hugo.IsExtended` function always returns `true`.
+{{< /deprecated-in >}}

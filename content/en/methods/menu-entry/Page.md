@@ -1,17 +1,25 @@
 ---
 title: Page
 description: Returns the Page object associated with the given menu entry.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     returnType: page.Page
     signatures: [MENUENTRY.Page]
 ---
 
-Regardless of how you [define menu entries][], an entry associated with a page has access to its [methods][].
+## Usage
 
-In this menu definition, the first two entries are associated with a page, the last entry is not:
+The `Page` method on a `MenuEntry` object returns the `Page` object associated with the given menu entry, giving you access to its [methods][]. If the menu entry is not associated with a page, the method returns `nil`.
+
+How Hugo associates a menu entry with a page depends on how you [define menu entries][]:
+
+- If you define the menu entry [automatically][], Hugo associates it with the section page.
+- If you define the menu entry in front matter, Hugo associates it with the page whose front matter defines it.
+- If you define the menu entry in your project configuration, Hugo associates it with the page specified by its `pageRef` property. If the `pageRef` property is not defined, or Hugo cannot find the page, the entry is not associated with a page.
+
+## Examples
+
+This example uses the following menu definition, where the first two entries are associated with a page and the last entry is not:
 
 {{< code-toggle file=hugo >}}
 [[menus.main]]
@@ -28,26 +36,39 @@ url = 'https://gohugo.io'
 weight = 30
 {{< /code-toggle >}}
 
-In this example, if the menu entry is associated with a page, we use page's [`RelPermalink`][] and [`LinkTitle`][] when rendering the anchor element.
+The front matter of the about and contact pages sets these fields:
 
-If the entry is not associated with a page, we use its `url` and `name` properties.
+{{< code-toggle file=content/about.md fm=true >}}
+title = 'About'
+description = 'Learn about our company.'
+{{< /code-toggle >}}
+
+{{< code-toggle file=content/contact.md fm=true >}}
+title = 'Contact'
+description = 'Get in touch with our sales team.'
+{{< /code-toggle >}}
+
+This template sets the `title` attribute of each anchor element to the [`Description`][] of the associated page, if any:
 
 ```go-html-template
 <ul>
-  {{ range .Site.Menus.main }}
-    {{ with .Page }}
-      <li><a href="{{ .RelPermalink }}">{{ .Title }}</a></li>
-    {{ else }}
-      <li><a href="{{ .URL }}">{{ .Name }}</a></li>
-    {{ end }}
+  {{ range site.Menus.main }}
+    <li><a href="{{ .URL }}"{{ with .Page }} title="{{ .Description }}"{{ end }}>{{ .Name }}</a></li>
   {{ end }}
 </ul>
 ```
 
-See the [menu templates][] section for more information.
+Hugo renders this to:
 
-[`LinkTitle`]: /methods/page/linktitle/
-[`RelPermalink`]: /methods/page/relpermalink/
+```html
+<ul>
+  <li><a href="/about/" title="Learn about our company.">About</a></li>
+  <li><a href="/contact/" title="Get in touch with our sales team.">Contact</a></li>
+  <li><a href="https://gohugo.io">Hugo</a></li>
+</ul>
+```
+
+[`Description`]: /methods/page/description/
+[automatically]: /content-management/menus/#define-automatically
 [define menu entries]: /content-management/menus/
-[menu templates]: /templates/menu/#page-references
 [methods]: /methods/page/

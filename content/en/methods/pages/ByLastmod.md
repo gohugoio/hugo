@@ -1,15 +1,21 @@
 ---
 title: ByLastmod
 description: Returns the given page collection sorted by last modification date in ascending order.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     returnType: page.Pages
     signatures: [PAGES.ByLastmod]
 ---
 
-When sorting by last modification date, the value is determined by your [project configuration][], defaulting to the `lastmod` field in front matter.
+## Usage
+
+The `ByLastmod` method on a `Pages` object returns the given page collection sorted by the last modification date of each page, as returned by the [`Lastmod`][] method, in ascending order. To sort in descending order, chain the [`Reverse`][] method.
+
+{{% include "/_common/pages-sort-date.md" %}}
+
+## Examples
+
+Sorting by last modification date:
 
 ```go-html-template
 {{ range .Pages.ByLastmod }}
@@ -17,7 +23,7 @@ When sorting by last modification date, the value is determined by your [project
 {{ end }}
 ```
 
-To sort in descending order:
+Sorting by last modification date in descending order:
 
 ```go-html-template
 {{ range .Pages.ByLastmod.Reverse }}
@@ -25,4 +31,5 @@ To sort in descending order:
 {{ end }}
 ```
 
-[project configuration]: /configuration/front-matter/#dates
+[`Lastmod`]: /methods/page/lastmod/
+[`Reverse`]: /methods/pages/reverse/

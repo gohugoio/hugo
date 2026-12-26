@@ -1,8 +1,7 @@
 ---
 title: fmt.Erroridf
+linkTitle: Erroridf
 description: Logs a suppressible ERROR from a template.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     aliases: [erroridf]
@@ -10,17 +9,25 @@ params:
     signatures: ['fmt.Erroridf ID FORMAT [INPUT]']
 ---
 
-{{% include "/_common/functions/fmt/format-string.md" %}}
+## Usage
 
-The `erroridf` function evaluates the format string, then prints the result to the ERROR log and fails the build. Unlike the [`errorf`][] function, you may suppress errors logged by the `erroridf` function by adding the message ID to the `ignoreLogs` array in your project configuration.
+The `fmt.Erroridf` function logs a suppressible ERROR from a template. The function formats `INPUT` according to `FORMAT`, writes the result to the ERROR log, stops execution of the current template and any calling templates, and fails the build.
 
-This template code:
+{{< new-in 0.173.0 >}}
+In earlier versions, the `fmt.Erroridf` function returned an empty string, and execution of the template continued.
+{{< /new-in >}}
+
+{{% include "/_common/format-string.md" %}}
+
+Unlike the [`fmt.Errorf`][] function, you can suppress errors logged by the `fmt.Erroridf` function. To suppress an error, add its `ID` to the [`ignoreLogs`][] array in your project configuration. Hugo does not log a suppressed error, execution of the template continues, and the build does not fail. The function returns an empty string.
+
+## Examples
 
 ```go-html-template
-{{ erroridf "error-42" "You should consider fixing this." }}
+{{ fmt.Erroridf "error-42" "You should consider fixing this." }}
 ```
 
-Produces this console log:
+The resulting console output:
 
 ```text
 ERROR You should consider fixing this.
@@ -28,10 +35,11 @@ You can suppress this error by adding the following to your project configuratio
 ignoreLogs = ['error-42']
 ```
 
-To suppress this message:
+Suppressing the error in your project configuration:
 
 {{< code-toggle file=hugo >}}
 ignoreLogs = ["error-42"]
 {{< /code-toggle >}}
 
-[`errorf`]: /functions/fmt/errorf/
+[`fmt.Errorf`]: /functions/fmt/errorf/
+[`ignoreLogs`]: /configuration/all/#ignorelogs

@@ -1,8 +1,6 @@
 ---
 title: Taxonomies
-description: Returns a data structure containing the site's Taxonomy objects, the terms within each Taxonomy object, and the pages to which the terms are assigned.
-categories: []
-keywords: []
+description: Returns a data structure containing the given site's Taxonomy objects, the terms within each Taxonomy object, and the pages to which the terms are assigned.
 params:
   functions_and_methods:
     returnType: page.TaxonomyList
@@ -11,7 +9,7 @@ params:
 
 ## Usage
 
-Conceptually, the `Taxonomies` method on a `Site` object returns a data structure such&nbsp;as:
+Conceptually, the `Taxonomies` method on a `Site` object returns a data structure such as:
 
 <!-- markdownlint-disable MD007 MD032 -->
 {{< code-toggle file=hugo >}}
@@ -35,9 +33,9 @@ For example, on a book review site you might create two taxonomies; one for genr
 With this project configuration:
 
 {{< code-toggle file=hugo >}}
-[taxonomies]
-genre = 'genres'
-author = 'authors'
+taxonomies:
+  genre: genres
+  author: authors
 {{< /code-toggle >}}
 
 And this content structure:
@@ -47,7 +45,7 @@ content/
 ├── books/
 │   ├── and-then-there-were-none.md --> genres: suspense
 │   ├── death-on-the-nile.md        --> genres: suspense
-│   └── jamaica-inn.md              --> genres: suspense, romance
+│   ├── jamaica-inn.md              --> genres: suspense, romance
 │   └── pride-and-prejudice.md      --> genres: romance
 └── _index.md
 ```
@@ -79,7 +77,7 @@ To list the "suspense" books:
 
 ```go-html-template
 <ul>
-  {{ range .Site.Taxonomies.genres.suspense }}
+  {{ range site.Taxonomies.genres.suspense }}
     <li><a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a></li>
   {{ end }}
 </ul>
@@ -95,10 +93,7 @@ Hugo renders this to:
 </ul>
 ```
 
-> [!NOTE]
-> Hugo's taxonomy system is powerful, allowing you to classify content and create relationships between pages.
->
-> Please see the [taxonomies][] section for a complete explanation and examples.
+Hugo's taxonomy system is powerful, allowing you to classify content and create relationships between pages. Please see the [taxonomies][] section for a complete explanation and examples.
 
 ## Examples
 
@@ -110,7 +105,7 @@ If you are using a taxonomy for something like a series of posts, you can list i
 
 ```go-html-template
 <ul>
-  {{ range .Site.Taxonomies.series.golang }}
+  {{ range site.Taxonomies.series.golang }}
     <li><a href="{{ .Page.RelPermalink }}">{{ .Page.Title }}</a></li>
   {{ end }}
 </ul>
@@ -123,7 +118,7 @@ This is useful in a sidebar as "featured content". You could even have different
 ```go-html-template
 <section id="menu">
   <ul>
-    {{ range $term, $taxonomy := .Site.Taxonomies.featured }}
+    {{ range $term, $taxonomy := site.Taxonomies.featured }}
       <li>{{ $term }}</li>
       <ul>
         {{ range $taxonomy.Pages }}
@@ -141,7 +136,7 @@ The following example displays all terms in a site's tags taxonomy:
 
 ```go-html-template
 <ul>
-  {{ range .Site.Taxonomies.tags }}
+  {{ range site.Taxonomies.tags }}
     <li><a href="{{ .Page.Permalink }}">{{ .Page.Title }}</a> {{ .Count }}</li>
   {{ end }}
 </ul>
@@ -150,7 +145,7 @@ The following example displays all terms in a site's tags taxonomy:
 This example will list all taxonomies and their terms, as well as all the content assigned to each of the terms.
 
 ```go-html-template {file="layouts/_partials/all-taxonomies.html"}
-{{ with .Site.Taxonomies }}
+{{ with site.Taxonomies }}
   {{ $numberOfTerms := 0 }}
   {{ range $taxonomy, $terms := . }}
     {{ $numberOfTerms = len . | add $numberOfTerms }}

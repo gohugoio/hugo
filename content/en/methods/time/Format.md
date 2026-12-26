@@ -1,55 +1,46 @@
 ---
 title: Format
-description: Returns a textual representation of the time.Time value formatted according to the layout string.
-categories: []
-keywords: []
+description: Returns a textual representation of the given time.Time value, formatted according to the given layout string.
 params:
   functions_and_methods:
     returnType: string
     signatures: [TIME.Format LAYOUT]
 ---
 
-```go-template
-{{ $t := "2023-01-27T23:44:58-08:00" }}
-{{ $t = time.AsTime $t }}
-{{ $format := "2 Jan 2006" }}
+## Usage
 
-{{ $t.Format $format }} → 27 Jan 2023
-```
+The `Format` method on a [`time.Time`][] value returns a textual representation of the given time, formatted according to the `LAYOUT` string. Use this method with any `time.Time` value, such as one of the four predefined [front matter dates][] or a value returned by the [`time.AsTime`][] function.
 
-> [!NOTE]
-> To [localize](g) the return value, use the [`time.Format`][] function instead.
-
-Use the `Format` method with any `time.Time` value, including the four predefined front matter dates:
-
-```go-html-template
-{{ $format := "2 Jan 2006" }}
-
-{{ .Date.Format $format }}
-{{ .PublishDate.Format $format }}
-{{ .ExpiryDate.Format $format }}
-{{ .Lastmod.Format $format }}
-```
-
-> [!NOTE]
-> Use the [`time.Format`][] function to format string representations of dates, and to format raw TOML dates that exclude time and time zone offset.
-
-## Layout string
+The method does not [localize](g) the result, and does not support localization tokens such as `:date_long`, which it prints as literal text. To localize the result, or to format a date/time value that is not a `time.Time` value, such as a string, use the [`time.Format`][] function instead.
 
 {{% include "/_common/time-layout-string.md" %}}
 
 ## Examples
 
-Given this front matter:
+```go-html-template
+{{ $t := time "2023-01-27T23:44:58-08:00" }}
+{{ $t.Format "2 Jan 2006" }} → 27 Jan 2023
+```
 
-{{< code-toggle fm=true >}}
-title = "About time"
+Formatting the predefined front matter dates of a page:
+
+```go-html-template
+{{ $layout := "2 Jan 2006" }}
+
+{{ .Date.Format $layout }}
+{{ .PublishDate.Format $layout }}
+{{ .ExpiryDate.Format $layout }}
+{{ .Lastmod.Format $layout }}
+```
+
+Formatting the date of a page with different layout strings, given this front matter, on a system set to the `America/Los_Angeles` time zone:
+
+{{< code-toggle file=content/example.md fm=true >}}
+title = 'About time'
 date = 2023-01-27T23:44:58-08:00
 {{< /code-toggle >}}
 
-The examples below were rendered in the `America/Los_Angeles` time zone:
-
-Format string|Result
+Layout string|Result
 :--|:--
 `Monday, January 2, 2006`|`Friday, January 27, 2023`
 `Mon Jan 2 2006`|`Fri Jan 27 2023`
@@ -60,29 +51,23 @@ Format string|Result
 `Mon, 02 Jan 2006 15:04:05 MST`|`Fri, 27 Jan 2023 23:44:58 PST`
 `Mon, 02 Jan 2006 15:04:05 -0700`|`Fri, 27 Jan 2023 23:44:58 -0800`
 
-## UTC and local time
-
-Convert and format any `time.Time` value to either Coordinated Universal Time (UTC) or local time.
+Converting the value to [UTC](g) with the [`UTC`][] method before formatting it:
 
 ```go-html-template
-{{ $t := "2023-01-27T23:44:58-08:00" }}
-{{ $t = time.AsTime $t }}
-{{ $format := "2 Jan 2006 3:04:05 PM MST" }}
-
-{{ $t.UTC.Format $format }} → 28 Jan 2023 7:44:58 AM UTC
-{{ $t.Local.Format $format }} → 27 Jan 2023 11:44:58 PM PST
+{{ $t := time "2023-01-27T23:44:58-08:00" }}
+{{ $t.UTC.Format "2 Jan 2006 3:04:05 PM MST" }} → 28 Jan 2023 7:44:58 AM UTC
 ```
 
-## Ordinal representation
-
-Use the [`humanize`][] function to render the day of the month as an ordinal number:
+Formatting the day of the month as an ordinal number with the [`inflect.Humanize`][] function:
 
 ```go-html-template
-{{ $t := "2023-01-27T23:44:58-08:00" }}
-{{ $t = time.AsTime $t }}
-
+{{ $t := time "2023-01-27T23:44:58-08:00" }}
 {{ humanize $t.Day }} of {{ $t.Format "January 2006" }} → 27th of January 2023
 ```
 
-[`humanize`]: /functions/inflect/humanize/
+[`UTC`]: /methods/time/utc/
+[`inflect.Humanize`]: /functions/inflect/humanize/
+[`time.AsTime`]: /functions/time/astime/
 [`time.Format`]: /functions/time/format/
+[`time.Time`]: /quick-reference/data-types/#dates-and-times
+[front matter dates]: /content-management/front-matter/#dates

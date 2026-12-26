@@ -1,19 +1,27 @@
 ---
 title: InnerDeindent
-description: Returns the content between opening and closing shortcode tags, with indentation removed, applicable when the shortcode call includes a closing tag.
-categories: []
-keywords: []
+description: Returns the content between the opening and closing tags of the given shortcode call, with indentation removed.
 params:
   functions_and_methods:
     returnType: template.HTML
     signatures: [SHORTCODE.InnerDeindent]
 ---
 
-Similar to the [`Inner`][] method, `InnerDeindent` returns the content between opening and closing shortcode tags. However, with `InnerDeindent`, indentation before the content is removed.
+## Usage
 
-This allows us to effectively bypass the rules governing indentation as provided in the [CommonMark][] specification.
+The `InnerDeindent` method on a `Shortcode` object returns the content between the opening and closing shortcode tags, with indentation removed. Like the [`Inner`][] method, it returns an empty string if the shortcode call is [self-closing](g).
 
-Consider this Markdown, an unordered list with a small gallery of thumbnail images within each list item:
+The method removes the indentation that precedes the opening shortcode tag from the beginning of each line of the content. Additional indentation remains. If the opening shortcode tag is not indented, the method returns the same value as the `Inner` method.
+
+{{% include "/_common/shortcode-inner-content.md" %}}
+
+Use this method to call a shortcode within an indented Markdown block, such as a list item, without the [indentation][] rules of the [CommonMark][] specification turning the content into an indented code block.
+
+Use this method with [post-render notation][]. With [pre-render notation][], call the `Inner` method instead, because Hugo inserts the output of the shortcode at the indented position before rendering the page content, and removing the indentation moves the content out of the indented block.
+
+## Examples
+
+In this Markdown, an unordered list contains a small gallery of thumbnail images within each list item:
 
 ```md {file="content/about.md"}
 - Gallery one
@@ -31,67 +39,71 @@ Consider this Markdown, an unordered list with a small gallery of thumbnail imag
     {{</* /gallery */>}}
 ```
 
-In the example above, notice that the content between the opening and closing shortcode tags is indented by four spaces. Per the CommonMark specification, this is treated as an indented code block.
+The content between the opening and closing shortcode tags is indented by four spaces. When you pass this content to the [`RenderString`][] method on a `Page` object, the CommonMark specification treats it as an indented code block.
 
-With this shortcode, calling `Inner` instead of `InnerDeindent`:
+Calling the `Inner` method:
 
 ```go-html-template {file="layouts/_shortcodes/gallery.html"}
 <div class="gallery">
-  {{ .Inner | strings.TrimSpace | .Page.RenderString }}
+  {{ .Inner | .Page.RenderString }}
 </div>
 ```
 
-Hugo renders the Markdown to:
+Hugo renders this to:
 
 ```html
 <ul>
   <li>
     <p>Gallery one</p>
     <div class="gallery">
-      <pre><code>![kitten a](images/a.jpg)
-      ![kitten b](images/b.jpg)
-      </code></pre>
+      <pre><code>![kitten a](thumbnails/a.jpg)
+![kitten b](thumbnails/b.jpg)
+</code></pre>
     </div>
   </li>
   <li>
     <p>Gallery two</p>
     <div class="gallery">
-      <pre><code>![kitten c](images/c.jpg)
-      ![kitten d](images/d.jpg)
-      </code></pre>
+      <pre><code>![kitten c](thumbnails/c.jpg)
+![kitten d](thumbnails/d.jpg)
+</code></pre>
     </div>
   </li>
 </ul>
 ```
 
-Although technically correct per the CommonMark specification, this is not what we want. If we remove the indentation using the `InnerDeindent` method:
+Calling the `InnerDeindent` method:
 
 ```go-html-template {file="layouts/_shortcodes/gallery.html"}
 <div class="gallery">
-  {{ .InnerDeindent | strings.TrimSpace | .Page.RenderString }}
+  {{ .InnerDeindent | .Page.RenderString }}
 </div>
 ```
 
-Hugo renders the Markdown to:
+Hugo renders this to:
 
 ```html
 <ul>
   <li>
     <p>Gallery one</p>
     <div class="gallery">
-      <img src="images/a.jpg" alt="kitten a">
-      <img src="images/b.jpg" alt="kitten b">
+      <img src="thumbnails/a.jpg" alt="kitten a">
+      <img src="thumbnails/b.jpg" alt="kitten b">
     </div>
   </li>
   <li>
     <p>Gallery two</p>
     <div class="gallery">
-      <img src="images/c.jpg" alt="kitten c">
-      <img src="images/d.jpg" alt="kitten d">
+      <img src="thumbnails/c.jpg" alt="kitten c">
+      <img src="thumbnails/d.jpg" alt="kitten d">
     </div>
   </li>
 </ul>
 ```
 
-[CommonMark]: https://spec.commonmark.org/current/#indented-code-blocks
+[CommonMark]: https://spec.commonmark.org/current/
 [`Inner`]: /methods/shortcode/inner/
+[`RenderString`]: /methods/page/renderstring/
+[indentation]: https://spec.commonmark.org/current/#indented-code-blocks
+[post-render notation]: /content-management/shortcodes/#post-render-notation
+[pre-render notation]: /content-management/shortcodes/#pre-render-notation

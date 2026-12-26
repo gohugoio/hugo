@@ -3,9 +3,10 @@
 {{/*
 Renders the glossary of terms.
 
-When you call this shortcode using the {{% %}} notation, the glossary terms are
-description term (dt) elements which means they are members of .Fragments. This
-allows the link render hook to verify links to glossary terms.
+When you call this shortcode using pre-render notation, with the {{% %}}
+delimiters, the glossary terms are description term (dt) elements which means
+they are members of .Fragments. This allows the link render hook to verify
+links to glossary terms.
 
 Yes, the terms themselves are pages, but we don't want to link to the pages, at
 least not right now. Instead, we want to link to the ids rendered by this
@@ -31,10 +32,25 @@ shortcode.
 [{{ $k }}](#{{ $v }})&nbsp;{{/* Do not indent. */}}
 	{{- end }}
 
-	{{/* Render glossary terms. */}}
+	{{/*
+	Render glossary terms.
+
+	Each definition is the raw content of a glossary entry, inserted into a
+	Markdown definition list. Hugo removes the escape from an escaped shortcode
+	call only when it parses the source of the page that contains the call, not
+	when that source is inserted into another page. Without the two replaceRE
+	calls below, an escaped call in a definition, such as the example call in
+	the pre-render notation entry, would render with the escape visible.
+
+	The first replaceRE call removes the slash and asterisk that follow an
+	opening {{< or {{% delimiter. The second removes the asterisk and slash
+	that precede a closing >}} or %}} delimiter. Each call keeps the delimiter
+	character that it matches. These patterns match only an escaped call
+	written on a single line.
+	*/}}
 	{{- range $p := .Pages.ByTitle }}
 {{ .Title }}{{/* Do not indent. */}}
-: {{ .RawContent | strings.TrimSpace | safeHTML }}{{/* Do not indent. */}}
+: {{ .RawContent | strings.TrimSpace | replaceRE `\{\{([<%])/\*` "{{$1" | replaceRE `\*/([>%])\}\}` "$1}}" | safeHTML }}{{/* Do not indent. */}}
 		{{ with .Params.reference }}
 			{{- $destination := "" }}
 			{{- with $u := urls.Parse . }}

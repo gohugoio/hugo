@@ -1,8 +1,6 @@
 ---
 title: Diagrams
 description: Use fenced code blocks and Markdown render hooks to include diagrams in your content.
-categories: []
-keywords: []
 ---
 
 ## GoAT diagrams (ASCII)
@@ -147,8 +145,6 @@ The following examples demonstrate the range of diagrams you can create with GoA
 
 ### File tree
 
-Created from <https://arthursonzogni.com/Diagon/#Tree>
-
 ```goat  {width=300 color="orange"}
 ───Linux─┬─Android
          ├─Debian─┬─Ubuntu─┬─Lubuntu
@@ -161,8 +157,6 @@ Created from <https://arthursonzogni.com/Diagon/#Tree>
 ```
 
 ### Sequence diagram
-
-<https://arthursonzogni.com/Diagon/#Sequence>
 
 ```goat {class="w-40"}
 ┌─────┐       ┌───┐
@@ -181,8 +175,6 @@ Created from <https://arthursonzogni.com/Diagon/#Tree>
 ```
 
 ### Flowchart
-
-<https://arthursonzogni.com/Diagon/#Flowchart>
 
 ```goat
    _________________                                                              
@@ -226,8 +218,6 @@ Created from <https://arthursonzogni.com/Diagon/#Tree>
 ```
 
 ### Table
-
-<https://arthursonzogni.com/Diagon/#Table>
 
 ```goat {class="w-80 dark-blue"}
 ┌────────────────────────────────────────────────┐

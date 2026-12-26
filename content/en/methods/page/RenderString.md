@@ -1,8 +1,6 @@
 ---
 title: RenderString
 description: Returns the given markup rendered to HTML.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     returnType: template.HTML
@@ -15,6 +13,8 @@ The `RenderString` method on a `Page` object renders markup to HTML.
 {{ $s := "An *emphasized* word" }}
 {{ $s | .RenderString }} → An <em>emphasized</em> word
 ```
+
+To render the markup in a named scope, call [`Markup.RenderString`][] on a `Page` object.
 
 ## Options
 
@@ -45,4 +45,5 @@ Render [Pandoc][] content to HTML in block display mode:
 ```
 
 [Pandoc]: /content-management/formats/#pandoc
+[`Markup.RenderString`]: /methods/page/markup/#renderstring
 [markup identifier]: /content-management/formats/#classification

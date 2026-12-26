@@ -1,15 +1,13 @@
 ---
 title: Width
 description: Returns the width of the given image resource.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     returnType: int
     signatures: [RESOURCE.Width]
 ---
 
-{{% include "/_common/methods/resource/global-page-remote-resources.md" %}}
+{{% include "/_common/resource-types-note.md" %}}
 
 Use the [`reflect.IsImageResourceWithMeta`][] function to verify that Hugo can determine the dimensions before calling the `Width` method.
 

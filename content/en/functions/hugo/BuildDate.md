@@ -1,8 +1,7 @@
 ---
 title: hugo.BuildDate
+linkTitle: BuildDate
 description: Returns the compile date of the Hugo binary.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     aliases: []
@@ -10,7 +9,11 @@ params:
     signatures: [hugo.BuildDate]
 ---
 
+## Usage
+
 The `hugo.BuildDate` function returns the compile date of the Hugo binary, formatted per [RFC 3339][].
+
+## Examples
 
 ```go-html-template
 {{ hugo.BuildDate }} → 2023-11-01T17:57:00Z

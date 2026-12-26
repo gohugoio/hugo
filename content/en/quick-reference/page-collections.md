@@ -1,9 +1,11 @@
 ---
 title: Page collections
-description: A quick reference guide to Hugo's page collections.
-categories: []
-keywords: []
+description: Look up the methods and functions that return, filter, sort, and group page collections.
 ---
+
+{{% glossary-term "page collection" %}}
+
+Methods on `Page` and `Site` objects return page collections, and other methods and functions filter, sort, and group them.
 
 ## Page
 

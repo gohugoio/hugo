@@ -1,8 +1,7 @@
 ---
 title: reflect.IsSite
+linkTitle: IsSite
 description: Reports whether the given value is a Site object.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     aliases: []
@@ -12,8 +11,14 @@ params:
 
 {{< new-in 0.154.0 />}}
 
+## Usage
+
+The `reflect.IsSite` function reports whether the given value is a `Site` object.
+
+## Examples
+
 ```go-html-template {file="layouts/page.html"}
-{{ with .Site  }}
+{{ with site }}
   {{ reflect.IsSite . }} → true
 {{ end }}
 

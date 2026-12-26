@@ -1,8 +1,6 @@
 ---
 title: PublishDate
 description: Returns the publish date of the given page.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     returnType: time.Time
@@ -18,15 +16,15 @@ title = 'Article 1'
 publishDate = 2023-10-19T00:40:04-07:00
 {{< /code-toggle >}}
 
-The publish date is a [time.Time][] value. Format and localize the value with the [`time.Format`][] function, or use it with any of the [time methods][].
+The publish date is a [`time.Time`][] value. Format and localize the value with the [`time.Format`][] function, or use it with any of the [time methods][].
 
 ```go-html-template
 {{ .PublishDate | time.Format ":date_medium" }} → Oct 19, 2023
 ```
 
-In the example above we explicitly set the publish date in front matter. With Hugo's default configuration, the `PublishDate` method returns the front matter value. This behavior is configurable, allowing you to set fallback values if the publish date is not defined in front matter. See [details][].
+In the example above we explicitly set the publish date in front matter. With Hugo's default configuration, the `PublishDate` method returns the front matter value. Change the [date configuration][] to set fallback values if the publish date is not defined in front matter.
 
 [`time.Format`]: /functions/time/format/
-[details]: /configuration/front-matter/#dates
+[`time.Time`]: /quick-reference/data-types/#dates-and-times
+[date configuration]: /configuration/front-matter/#dates
 [time methods]: /methods/time/
-[time.Time]: https://pkg.go.dev/time#Time
