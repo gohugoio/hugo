@@ -497,6 +497,14 @@ OUTER:
 	return
 }
 
+// newInputSourceMapChecker returns nil if source maps are disabled.
+func (o Options) newInputSourceMapChecker(checkReadPath func(string) error) *inputSourceMapChecker {
+	if o.compiled.Sourcemap == api.SourceMapNone {
+		return nil
+	}
+	return &inputSourceMapChecker{sourcesContent: o.SourcesContent, checkReadPath: checkReadPath}
+}
+
 func (o Options) loaderFromFilename(filename string) api.Loader {
 	ext := filepath.Ext(filename)
 	if optsLoaders := o.compiled.Loader; optsLoaders != nil {

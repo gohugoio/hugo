@@ -188,6 +188,7 @@ func (r *fsResolver) resolveComponent(impPath string, direct bool) *hugofs.FileM
 
 func createBuildPlugins(rs *resources.Spec, assetsResolver *fsResolver, depsManager identity.Manager, opts Options) ([]api.Plugin, error) {
 	fs := rs.Assets
+	sourceMapChecker := opts.newInputSourceMapChecker(rs.ExecHelper.CheckReadPath)
 
 	resolveImport := func(args api.OnResolveArgs) (api.OnResolveResult, error) {
 		impPath := args.Path
@@ -315,6 +316,23 @@ func createBuildPlugins(rs *resources.Spec, assetsResolver *fsResolver, depsMana
 					if err := rs.ExecHelper.CheckReadPath(args.Path); err != nil {
 						return api.OnLoadResult{}, err
 					}
+					if sourceMapChecker != nil {
+						if b, err := os.ReadFile(args.Path); err == nil {
+							if err := sourceMapChecker.check(string(b), args.Path, filepath.Dir(args.Path)); err != nil {
+								return api.OnLoadResult{}, err
+							}
+						}
+					}
+					// Let ESBuild load it.
+					return api.OnLoadResult{}, nil
+				})
+			build.OnLoad(api.OnLoadOptions{Filter: `.*`, Namespace: "dataurl"},
+				func(args api.OnLoadArgs) (api.OnLoadResult, error) {
+					if data, ok := decodeDataURL(args.Path); ok {
+						if err := sourceMapChecker.check(data, "", ""); err != nil {
+							return api.OnLoadResult{}, err
+						}
+					}
 					// Let ESBuild load it.
 					return api.OnLoadResult{}, nil
 				})
@@ -325,6 +343,9 @@ func createBuildPlugins(rs *resources.Spec, assetsResolver *fsResolver, depsMana
 						return api.OnLoadResult{}, fmt.Errorf("failed to read %q: %w", args.Path, err)
 					}
 					c := string(b)
+					if err := sourceMapChecker.check(c, "", opts.ResolveDir); err != nil {
+						return api.OnLoadResult{}, err
+					}
 
 					return api.OnLoadResult{
 						// See https://github.com/evanw/esbuild/issues/502
@@ -343,6 +364,9 @@ func createBuildPlugins(rs *resources.Spec, assetsResolver *fsResolver, depsMana
 					}
 					if c == "" {
 						return api.OnLoadResult{}, fmt.Errorf("ImportOnLoadFunc failed to resolve %q", args.Path)
+					}
+					if err := sourceMapChecker.check(c, "", opts.ResolveDir); err != nil {
+						return api.OnLoadResult{}, err
 					}
 
 					return api.OnLoadResult{
@@ -414,8 +438,12 @@ func createBuildPlugins(rs *resources.Spec, assetsResolver *fsResolver, depsMana
 			build.OnLoad(api.OnLoadOptions{Filter: `.*`, Namespace: nsHugoVars},
 				func(args api.OnLoadArgs) (api.OnLoadResult, error) {
 					subPath, _ := sass.HugoVarsSubPath(args.Path)
+					c := createCSSVarsStyleSheet(opts.Vars, subPath)
+					if err := sourceMapChecker.check(*c, "", ""); err != nil {
+						return api.OnLoadResult{}, err
+					}
 					return api.OnLoadResult{
-						Contents: createCSSVarsStyleSheet(opts.Vars, subPath),
+						Contents: c,
 						Loader:   api.LoaderCSS,
 					}, nil
 				})
