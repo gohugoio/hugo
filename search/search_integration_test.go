@@ -939,6 +939,39 @@ title: "Villa à Pully · 4 chambres"
 	`)
 }
 
+func TestSearchUnaccentedQuery(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+defaultContentLanguage = "pt"
+[languages.pt]
+[search]
+enable = true
+-- content/p1.md --
+---
+title: "Educação pública"
+---
+-- content/p2.md --
+---
+title: "Educacao publica"
+---
+-- layouts/all.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+`
+	b := hugolib.Test(t, files)
+
+	b.RunPublishedSearchJS("public/_search", `
+		for (const q of ['educação', 'educacao', 'Educação pública', 'educacao publica', '"educação pública"', '"educacao publica"']) {
+			const r = await s.search(q);
+			assert.deepEqual(r.results.map((r) => r.url).sort(), ['/p1/', '/p2/'], q);
+		}
+		const meta = await s.init();
+		assert.deepEqual(meta.tlen, [2, 2]);
+	`)
+}
+
 func TestSearchSingleCJKCharacter(t *testing.T) {
 	t.Parallel()
 
@@ -961,6 +994,10 @@ title: "猫が好き"
 ---
 title: "우리집"
 ---
+-- content/p4.md --
+---
+title: "Zola 黒猫"
+---
 -- layouts/all.html --
 {{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
 `
@@ -968,13 +1005,16 @@ title: "우리집"
 
 	b.RunPublishedSearchJS("public/_search", `
 		const urls = async (q) => (await s.search(q)).results.map((r) => r.url).sort();
-		assert.deepEqual(await urls('猫'), ['/p1/', '/p2/']);
-		assert.deepEqual(await urls('黒猫'), ['/p1/']);
+		assert.deepEqual(await urls('猫'), ['/p1/', '/p2/', '/p4/']);
+		assert.deepEqual(await urls('黒猫'), ['/p1/', '/p4/']);
 		assert.deepEqual(await urls('집'), ['/p3/']);
 		// The extra token must not break up phrases or count towards the length.
 		assert.deepEqual(await urls('"黒猫 hugo"'), ['/p1/']);
 		assert.deepEqual(await urls('"猫 hugo"'), ['/p1/']);
-		assert.deepEqual(await urls('"hugo 猫"'), []);
+		assert.deepEqual(await urls('"zola 黒猫"'), ['/p4/']);
+		assert.deepEqual(await urls('"zola 黒"'), ['/p4/']);
+		assert.deepEqual(await urls('"zola 猫"'), []);
+		assert.deepEqual(await urls('"黒 hugo"'), []);
 		const meta = await s.init();
 		const p1 = meta.pages.findIndex((p) => p[0] === '/p1/');
 		assert.equal(meta.tlen[p1], 2);

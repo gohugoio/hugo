@@ -45,6 +45,13 @@ var nativeLetters = map[string]string{
 	"swedish":   "åäö",
 }
 
+type stemmedWord struct {
+	stem string
+
+	// What an unaccented spelling of the same word stems to, if different from stem.
+	alias string
+}
+
 // Analyzer normalizes, tokenizes, and stems text identically to the embedded JS client.
 type Analyzer struct {
 	lang          string
@@ -53,7 +60,7 @@ type Analyzer struct {
 	nativeLetters string
 	foldFirst     bool
 	envPool       sync.Pool
-	stemCache     sync.Map // string -> string
+	stemCache     sync.Map // string -> stemmedWord
 	localStemPool sync.Pool
 }
 
@@ -93,26 +100,39 @@ func (a *Analyzer) ID() string {
 
 // Stem stems and accent folds a single already-normalized token.
 func (a *Analyzer) Stem(word string) string {
+	return a.stemWord(word).stem
+}
+
+func (a *Analyzer) stemWord(word string) stemmedWord {
 	if word == "" {
-		return word
+		return stemmedWord{}
 	}
 	if a.stemFn == nil {
-		return a.fold(word)
+		return stemmedWord{stem: a.fold(word)}
 	}
 	if v, ok := a.stemCache.Load(word); ok {
-		return v.(string)
+		return v.(stemmedWord)
 	}
+	folded := a.fold(word)
+	var w stemmedWord
+	if a.foldFirst || folded == word {
+		w.stem = a.stemAndFold(folded)
+	} else {
+		w.stem = a.stemAndFold(word)
+		if alias := a.stemAndFold(folded); alias != w.stem {
+			w.alias = alias
+		}
+	}
+	a.stemCache.Store(word, w)
+	return w
+}
+
+func (a *Analyzer) stemAndFold(word string) string {
 	env := a.envPool.Get().(*snowball.Env)
-	in := word
-	if a.foldFirst {
-		in = a.fold(word)
-	}
-	env.SetCurrent(in)
+	defer a.envPool.Put(env)
+	env.SetCurrent(word)
 	a.stemFn(env)
-	stemmed := a.fold(env.Current())
-	a.envPool.Put(env)
-	a.stemCache.Store(word, stemmed)
-	return stemmed
+	return a.fold(env.Current())
 }
 
 // Tokenize normalizes, splits (with CJK/Thai bigrams), and stems text into index tokens.
@@ -121,8 +141,8 @@ func (a *Analyzer) Tokenize(text string) []string {
 		return nil
 	}
 	var tokens []string
-	a.ForEachToken(text, func(tok string, tail bool) {
-		if !tail {
+	a.ForEachToken(text, func(tok string, _ int, extra bool) {
+		if !extra {
 			tokens = append(tokens, tok)
 		}
 	})
@@ -130,21 +150,23 @@ func (a *Analyzer) Tokenize(text string) []string {
 }
 
 // ForEachToken normalizes, splits (with CJK/Thai bigrams), stems, and streams tokens to fn.
-// The last character in a CJK/Thai run is not the prefix of any bigram, so it's also passed on
-// its own with tail set to true. It's only needed in the index, and has the same position as
-// the bigram before it.
-func (a *Analyzer) ForEachToken(text string, fn func(tok string, tail bool)) {
+// It returns the number of positions used, which is one per word and one per CJK/Thai character.
+//
+// Tokens with extra set are only needed in the index:
+//   - The last character in a CJK/Thai run, which is not the prefix of any bigram.
+//   - What an unaccented spelling of the word stems to, in the same position as the word.
+func (a *Analyzer) ForEachToken(text string, fn func(tok string, pos int, extra bool)) int {
 	if text == "" {
-		return
+		return 0
 	}
 	if isASCII(text) {
-		a.forEachTokenASCII(text, fn)
-		return
+		return a.forEachTokenASCII(text, fn)
 	}
 	normalized := normalizeText(text)
 	var (
 		word []rune
 		cjk  []rune
+		pos  int
 	)
 
 	flushWord := func() {
@@ -163,7 +185,12 @@ func (a *Analyzer) ForEachToken(text string, fn func(tok string, tail bool)) {
 			if end-start > maxTokenRunes {
 				end = start + maxTokenRunes
 			}
-			fn(a.Stem(string(word[start:end])), false)
+			w := a.stemWord(string(word[start:end]))
+			fn(w.stem, pos, false)
+			if w.alias != "" {
+				fn(w.alias, pos, true)
+			}
+			pos++
 		}
 		word = word[:0]
 	}
@@ -174,15 +201,16 @@ func (a *Analyzer) ForEachToken(text string, fn func(tok string, tail bool)) {
 			return
 		}
 		if n == 1 {
-			fn(string(cjk[0]), false)
+			fn(string(cjk[0]), pos, false)
 		} else {
 			var pair [2]rune
 			for i := 0; i < n-1; i++ {
 				pair[0], pair[1] = cjk[i], cjk[i+1]
-				fn(string(pair[:]), false)
+				fn(string(pair[:]), pos+i, false)
 			}
-			fn(string(cjk[n-1]), true)
+			fn(string(cjk[n-1]), pos+n-1, true)
 		}
+		pos += n
 		cjk = cjk[:0]
 	}
 
@@ -203,6 +231,7 @@ func (a *Analyzer) ForEachToken(text string, fn func(tok string, tail bool)) {
 	}
 	flushWord()
 	flushCJK()
+	return pos
 }
 
 func isASCII(s string) bool {
@@ -214,12 +243,13 @@ func isASCII(s string) bool {
 	return true
 }
 
-func (a *Analyzer) forEachTokenASCII(text string, fn func(tok string, tail bool)) {
+func (a *Analyzer) forEachTokenASCII(text string, fn func(tok string, pos int, extra bool)) int {
 	local := a.localStemPool.Get().(map[string]string)
 	defer a.localStemPool.Put(local)
 
 	var buf [maxTokenRunes]byte
 	n := 0
+	pos := 0
 	overflow := false
 
 	flush := func() {
@@ -235,15 +265,16 @@ func (a *Analyzer) forEachTokenASCII(text string, fn func(tok string, tail bool)
 		if end > 0 {
 			b := buf[:end]
 			if stemmed, ok := local[string(b)]; ok {
-				fn(stemmed, false)
+				fn(stemmed, pos, false)
 			} else {
 				w := string(b)
 				stemmed := a.Stem(w)
 				if len(local) < maxPoolStemCache {
 					local[w] = stemmed
 				}
-				fn(stemmed, false)
+				fn(stemmed, pos, false)
 			}
+			pos++
 		}
 		n = 0
 		overflow = false
@@ -273,6 +304,7 @@ func (a *Analyzer) forEachTokenASCII(text string, fn func(tok string, tail bool)
 		}
 	}
 	flush()
+	return pos
 }
 
 // normalizeText applies locale-independent lowercase and NFC composition, and strips
@@ -315,7 +347,7 @@ func isOptionalMark(r rune) bool {
 		(r >= 0x0591 && r <= 0x05BD) || r == 0x05BF || r == 0x05C1 || r == 0x05C2 || r == 0x05C4 || r == 0x05C5 || r == 0x05C7 || // Hebrew
 		(r >= 0x064B && r <= 0x065F) || r == 0x0670 || // Arabic
 		(r >= 0x20D0 && r <= 0x20F0) || // Combining marks for symbols
-		(r >= 0xFE00 && r <= 0xFE0F) // Variation selectors
+		unicode.Is(unicode.Variation_Selector, r)
 }
 
 // isCJKOrThai matches Han, Hiragana, Katakana, Hangul, and Thai code point ranges.

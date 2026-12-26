@@ -169,12 +169,11 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 		}
 		bit := uint32(1 << fieldIdx)
 		count := 0
-		analyzer.ForEachToken(text, func(tok string, tail bool) {
-			if !tail {
-				*pos++
+		*pos += analyzer.ForEachToken(text, func(tok string, relPos int, extra bool) {
+			if !extra {
 				count++
 			}
-			tokPos := uint32(*pos - 1)
+			tokPos := uint32(*pos + relPos)
 			if idx, found := termIdx[tok]; found {
 				e := &rec.terms[idx]
 				e.fieldMask |= bit

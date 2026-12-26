@@ -16,7 +16,7 @@ const LETTER_OR_DIGIT = /^[\p{L}\p{N}]$/u;
 const MARK = /^\p{M}$/u;
 // Kept identical to isOptionalMark in search/analyze.go.
 const OPTIONAL_MARKS =
-	/[\u0300-\u036f\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u064b-\u065f\u0670\u20d0-\u20f0\ufe00-\ufe0f]/g;
+	/[\u0300-\u036f\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u064b-\u065f\u0670\u20d0-\u20f0\p{Variation_Selector}]/gu;
 
 function isCJKOrThai(cp) {
 	return (
@@ -49,12 +49,19 @@ export function normalize(text) {
 }
 
 function createTokenizer(stemmer) {
-	return function tokenize(text) {
+	// Token positions, one per word and one per CJK/Thai character, are appended to positions if set.
+	return function tokenize(text, positions) {
 		if (!text) return [];
 		const s = compose(text);
 		const tokens = [];
 		let word = [];
 		let cjk = [];
+		let pos = 0;
+
+		const push = (token, p) => {
+			tokens.push(token);
+			positions?.push(p);
+		};
 
 		const flushWord = () => {
 			if (!word.length) return;
@@ -65,7 +72,7 @@ function createTokenizer(stemmer) {
 			if (end > start) {
 				if (end - start > MAX_TOKEN_RUNES) end = start + MAX_TOKEN_RUNES;
 				const w = word.slice(start, end).join('');
-				tokens.push(fold(stemmer.stem(FOLD_FIRST ? fold(w) : w)));
+				push(fold(stemmer.stem(FOLD_FIRST ? fold(w) : w)), pos++);
 			}
 			word = [];
 		};
@@ -74,10 +81,11 @@ function createTokenizer(stemmer) {
 			const n = cjk.length;
 			if (!n) return;
 			if (n === 1) {
-				tokens.push(cjk[0]);
+				push(cjk[0], pos);
 			} else {
-				for (let i = 0; i < n - 1; i++) tokens.push(cjk[i] + cjk[i + 1]);
+				for (let i = 0; i < n - 1; i++) push(cjk[i] + cjk[i + 1], pos + i);
 			}
+			pos += n;
 			cjk = [];
 		};
 
@@ -111,8 +119,9 @@ function parseQuery(query, tokenize) {
 	let m;
 	while ((m = re.exec(query)) !== null) {
 		if (m[1] !== undefined) {
-			const pt = tokenize(m[1]);
-			if (pt.length > 1) phrases.push(pt);
+			const positions = [];
+			const pt = tokenize(m[1], positions);
+			if (pt.length > 1) phrases.push({ terms: pt, positions });
 			else if (pt.length === 1) standaloneTerms.push(pt[0]);
 			for (const t of pt) terms.push(t);
 		} else {
@@ -186,7 +195,8 @@ function maxFieldWeight(mask, weights) {
 	return best || 1.0;
 }
 
-function hasAdjacentPositions(posArrays) {
+// Reports whether the terms occur with the same relative positions as in the quoted phrase.
+function hasPhrase(posArrays, phrasePositions) {
 	if (posArrays.length < 2) return true;
 	const first = posArrays[0];
 	const sets = posArrays.slice(1).map((a) => new Set(a));
@@ -194,7 +204,7 @@ function hasAdjacentPositions(posArrays) {
 		const p0 = first[i];
 		let ok = true;
 		for (let k = 0; k < sets.length; k++) {
-			if (!sets[k].has(p0 + k + 1)) {
+			if (!sets[k].has(p0 + phrasePositions[k + 1] - phrasePositions[0])) {
 				ok = false;
 				break;
 			}
@@ -689,13 +699,13 @@ export function createSearch(opts = {}) {
 			const termScores = new Map(uniqueTerms.map((t, i) => [t, termMatches[i]]));
 			termMatches.length = 0;
 			for (const phrase of phrases) {
-				const positions = phrase.map((t) => termPositions.get(t));
+				const positions = phrase.terms.map((t) => termPositions.get(t));
 				const smallest = positions.reduce((a, b) => (a.size <= b.size ? a : b));
 				const matches = new Map();
-				const tokens = new Set(phrase);
+				const tokens = new Set(phrase.terms);
 				for (const recId of smallest.keys()) {
 					if (!positions.every((p) => p.has(recId))) continue;
-					if (!hasAdjacentPositions(positions.map((p) => p.get(recId)))) continue;
+					if (!hasPhrase(positions.map((p) => p.get(recId)), phrase.positions)) continue;
 					let score = 0;
 					for (const t of tokens) score += termScores.get(t).get(recId);
 					matches.set(recId, score);
@@ -930,6 +940,6 @@ export function createSearch(opts = {}) {
 		list,
 		filters,
 		normalize,
-		tokenize,
+		tokenize: (text) => tokenize(text),
 	};
 }
