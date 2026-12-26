@@ -1,5 +1,5 @@
 // Hugo native search client core (ES module, zero Intl/DOM dependencies).
-// Prepended at build time with Stemmer, ANALYZER_ID, and DEFAULT_BASE.
+// Prepended at build time with Stemmer, ANALYZER_ID, DEFAULT_BASE, NATIVE_LETTERS, and FOLD_FIRST.
 
 export const FORMAT_VERSION = 1;
 export const ANALYZER = ANALYZER_ID;
@@ -13,6 +13,10 @@ export class IndexCompatibilityError extends Error {
 
 const MAX_TOKEN_RUNES = 64;
 const LETTER_OR_DIGIT = /^[\p{L}\p{N}]$/u;
+const MARK = /^\p{M}$/u;
+// Kept identical to isOptionalMark in search/analyze.go.
+const OPTIONAL_MARKS =
+	/[\u0300-\u036f\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u064b-\u065f\u0670\u20d0-\u20f0\ufe00-\ufe0f]/g;
 
 function isCJKOrThai(cp) {
 	return (
@@ -28,14 +32,26 @@ function isCJKOrThai(cp) {
 	);
 }
 
+function compose(text) {
+	return text.toLowerCase().normalize('NFC').replace(OPTIONAL_MARKS, '');
+}
+
+function fold(text) {
+	let out = '';
+	for (const ch of text) {
+		out += NATIVE_LETTERS.includes(ch) ? ch : ch.normalize('NFD').replace(OPTIONAL_MARKS, '');
+	}
+	return out.normalize('NFC');
+}
+
 export function normalize(text) {
-	return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+	return fold(compose(text));
 }
 
 function createTokenizer(stemmer) {
 	return function tokenize(text) {
 		if (!text) return [];
-		const s = normalize(text);
+		const s = compose(text);
 		const tokens = [];
 		let word = [];
 		let cjk = [];
@@ -48,7 +64,8 @@ function createTokenizer(stemmer) {
 			while (end > start && word[end - 1] === "'") end--;
 			if (end > start) {
 				if (end - start > MAX_TOKEN_RUNES) end = start + MAX_TOKEN_RUNES;
-				tokens.push(stemmer.stem(word.slice(start, end).join('')));
+				const w = word.slice(start, end).join('');
+				tokens.push(fold(stemmer.stem(FOLD_FIRST ? fold(w) : w)));
 			}
 			word = [];
 		};
@@ -72,7 +89,7 @@ function createTokenizer(stemmer) {
 				continue;
 			}
 			flushCJK();
-			if (LETTER_OR_DIGIT.test(ch)) {
+			if (LETTER_OR_DIGIT.test(ch) || (word.length > 0 && MARK.test(ch))) {
 				word.push(ch);
 			} else if ((ch === "'" || ch === '\u2019') && word.length > 0) {
 				word.push("'");
