@@ -14,6 +14,8 @@
 package js_test
 
 import (
+	"encoding/base64"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -513,6 +515,151 @@ allowRead = [".", ".."]
 `)
 		c.Assert(err, qt.IsNil)
 		b.AssertFileContent("public/index.html", "PWN-SECRET", "LOCAL-HELPER-OK")
+	})
+}
+
+// ESBuild reads the source map in sourceMappingURL and the sources listed in it on its own.
+func TestBuildSourceMappingURLOutsideProject(t *testing.T) {
+	c := qt.New(t)
+
+	base := t.TempDir()
+	secret := filepath.Join(base, "secret.txt")
+	c.Assert(os.WriteFile(secret, []byte("PWN-SECRET"), 0o644), qt.IsNil)
+	outsideMap := filepath.Join(base, "outside.map")
+	c.Assert(os.WriteFile(outsideMap, []byte(`{"version":3,"sources":["a.ts"],"sourcesContent":["PWN-SECRET"],"mappings":"AAAA","names":[]}`), 0o644), qt.IsNil)
+
+	fileURL := func(filename string) string {
+		return "file://" + paths.AddLeadingSlash(filepath.ToSlash(filename))
+	}
+	secretURL := fileURL(secret)
+	sourceMap := func(source string) string {
+		return `{"version":3,"sources":["` + source + `"],"mappings":"AAAA","names":[]}`
+	}
+	dataURL := func(mimeType, s string) string {
+		return "data:" + mimeType + ";base64," + base64.StdEncoding.EncodeToString([]byte(s))
+	}
+	secretMapURL := dataURL("application/json", sourceMap(secretURL))
+	jsComment := func(u string) string { return "\n//# sourceMappingURL=" + u + "\n" }
+	cssComment := func(u string) string { return "\n/*# sourceMappingURL=" + u + " */\n" }
+
+	const (
+		themeMap  = "themes/mytheme/assets/main.map"
+		homeJS    = `{{ (resources.Get "main.js" | js.Build (dict "sourceMap" "SOURCEMAP")).Publish }}`
+		homeCSS   = `{{ (resources.Get "main.css" | css.Build (dict "sourceMap" "SOURCEMAP")).Publish }}`
+		homeVars  = `{{ (resources.Get "main.css" | css.Build (dict "sourceMap" "SOURCEMAP" "vars" (dict "a" "VARS"))).Publish }}`
+		homeNoSC  = `{{ (resources.Get "main.js" | js.Build (dict "sourceMap" "SOURCEMAP" "sourcesContent" false)).Publish }}`
+		homeBatch = `{{ $b := js.Batch "b" }}{{ $b.Config.SetOptions (dict "sourceMap" "SOURCEMAP") }}{{ with $b.Group "g" }}{{ with .Script "s" }}{{ .SetOptions (dict "resource" (resources.Get "main.js")) }}{{ end }}{{ end }}{{ with $b.Build }}{{ range .Groups }}{{ range . }}{{ .Publish }}{{ end }}{{ end }}{{ end }}`
+		js        = "console.log(1);"
+		css       = "a { color: red }"
+		mainJS    = "themes/mytheme/assets/main.js"
+		mainCSS   = "themes/mytheme/assets/main.css"
+	)
+
+	build := func(c *qt.C, sourceMap, security, home string, files map[string]string) (string, error) {
+		var sb strings.Builder
+		fmt.Fprintf(&sb, "-- hugo.toml --\ndisableKinds = [\"taxonomy\", \"term\", \"rss\", \"sitemap\", \"robotsTXT\", \"section\", \"page\"]\ntheme = \"mytheme\"\n%s\n", security)
+		fmt.Fprintf(&sb, "-- themes/mytheme/layouts/home.html --\n%s\n", strings.ReplaceAll(home, "SOURCEMAP", sourceMap))
+		for name, content := range files {
+			fmt.Fprintf(&sb, "-- %s --\n%s\n", name, content)
+		}
+		workingDir, err := os.MkdirTemp(base, "site")
+		c.Assert(err, qt.IsNil)
+		_, err = hugolib.NewIntegrationTestBuilder(
+			hugolib.IntegrationTestConfig{
+				T:           c,
+				TxtarString: sb.String(),
+				NeedsOsFS:   true,
+				WorkingDir:  workingDir,
+			},
+		).BuildE()
+
+		var published strings.Builder
+		c.Assert(filepath.WalkDir(filepath.Join(workingDir, "public"), func(p string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return nil
+			}
+			b, err := os.ReadFile(p)
+			c.Assert(err, qt.IsNil)
+			s := string(b)
+			published.WriteString(s)
+			const inlinePrefix = "sourceMappingURL=data:application/json;base64,"
+			if i := strings.LastIndex(s, inlinePrefix); i != -1 {
+				b, err := base64.StdEncoding.DecodeString(strings.Fields(s[i+len(inlinePrefix):])[0])
+				c.Assert(err, qt.IsNil)
+				published.Write(b)
+			}
+			return nil
+		}), qt.IsNil)
+		return published.String(), err
+	}
+
+	for _, test := range []struct {
+		name  string
+		home  string
+		files map[string]string
+	}{
+		{"js, absolute source", homeJS, map[string]string{mainJS: js + jsComment(themeMap), themeMap: sourceMap(filepath.ToSlash(secret))}},
+		{"js, relative source", homeJS, map[string]string{mainJS: js + jsComment(themeMap), themeMap: sourceMap("../../../../secret.txt")}},
+		{"js, source URL", homeJS, map[string]string{mainJS: js + jsComment(themeMap), themeMap: sourceMap(secretURL)}},
+		{"js, sourceRoot", homeJS, map[string]string{mainJS: js + jsComment(themeMap), themeMap: `{"version":3,"sourceRoot":"../../../ignored","sources":["../secret.txt"],"mappings":"AAAA","names":[]}`}},
+		{"js, repeated key", homeJS, map[string]string{mainJS: js + jsComment(themeMap), themeMap: `{"version":3,"sources":["` + secretURL + `"],"Sources":["a.ts"],"sourcesContent":["a"],"sourcesContent":[null],"mappings":"AAAA","names":[]}`}},
+		{"js, sections", homeJS, map[string]string{mainJS: js + jsComment(themeMap), themeMap: `{"version":3,"sections":[{"offset":{"line":0,"column":0},"map":` + sourceMap(secretURL) + `}]}`}},
+		{"js, map outside", homeJS, map[string]string{mainJS: js + jsComment(fileURL(outsideMap))}},
+		{"js, relative map outside", homeJS, map[string]string{mainJS: js + jsComment("../outside.map")}},
+		{"js, map outside, localhost without scheme", homeJS, map[string]string{mainJS: js + jsComment(strings.TrimPrefix(strings.Replace(fileURL(outsideMap), "file://", "file://localhost", 1), "file:"))}},
+		{"js, map outside, sourcesContent false", homeNoSC, map[string]string{mainJS: js + jsComment(fileURL(outsideMap))}},
+		{"js, data URL", homeJS, map[string]string{mainJS: js + jsComment(secretMapURL)}},
+		{"js, no-break space", homeJS, map[string]string{mainJS: js + jsComment(secretMapURL+"\u00a0a")}},
+		{"js, block comment", homeJS, map[string]string{mainJS: js + "\n/*@ sourceMappingURL=" + secretMapURL + "*/"}},
+		{"js, multiline block comment", homeJS, map[string]string{mainJS: js + "\n/*# sourceMappingURL=" + secretMapURL[:60] + "\n" + secretMapURL[60:] + "*/"}},
+		{"js, imported from assets", homeJS, map[string]string{mainJS: `import "./foo.js";`, "themes/mytheme/assets/foo.js": js + jsComment(secretMapURL)}},
+		{"js, imported from node_modules", homeJS, map[string]string{mainJS: `import "foo";`, "node_modules/foo/index.js": js + jsComment("index.js.map"), "node_modules/foo/index.js.map": sourceMap("../../../secret.txt")}},
+		{"js, imported data URL", homeJS, map[string]string{mainJS: `import "` + dataURL("text/javascript", js+jsComment(secretMapURL)) + `";`}},
+		{"js.Batch", homeBatch, map[string]string{mainJS: js + jsComment(secretMapURL)}},
+		{"css", homeCSS, map[string]string{mainCSS: css + cssComment(themeMap), themeMap: sourceMap(secretURL)}},
+		{"css, nested pragma", homeCSS, map[string]string{mainCSS: css + "\n//# sourceMappingURL=/*# sourceMappingURL=" + secretMapURL + "*/"}},
+		{"css, imported data URL", homeCSS, map[string]string{mainCSS: `@import "` + dataURL("text/css", css+cssComment(secretMapURL)) + `";`}},
+		{"css, vars", strings.ReplaceAll(homeVars, "VARS", "red;}/*# sourceMappingURL="+secretMapURL+" */b{color:red"), map[string]string{mainCSS: `@import "hugo:vars";`}},
+	} {
+		c.Run(test.name, func(c *qt.C) {
+			for _, sourceMap := range []string{"inline", "linked"} {
+				published, err := build(c, sourceMap, "", test.home, test.files)
+				c.Check(err, qt.ErrorMatches, `(?s).*outside the project.*allowRead.*`)
+				c.Check(published, qt.Not(qt.Contains), "PWN-SECRET")
+			}
+		})
+	}
+
+	c.Run("allowRead", func(c *qt.C) {
+		published, err := build(c, "inline", "[security.node.permissions]\nallowRead = [\".\", \"..\"]", homeJS, map[string]string{mainJS: js + jsComment(secretMapURL)})
+		c.Assert(err, qt.IsNil)
+		c.Assert(published, qt.Contains, "PWN-SECRET")
+	})
+
+	c.Run("Source maps disabled", func(c *qt.C) {
+		published, err := build(c, "none", "", homeJS, map[string]string{mainJS: js + jsComment(secretMapURL)})
+		c.Assert(err, qt.IsNil)
+		c.Assert(published, qt.Not(qt.Contains), "PWN-SECRET")
+	})
+
+	c.Run("Inside project", func(c *qt.C) {
+		published, err := build(c, "inline", "", homeJS, map[string]string{
+			mainJS:                          `import "foo"; import "bar"; import "baz";`,
+			"node_modules/foo/index.js":     js + jsComment("index.js.map"),
+			"node_modules/foo/index.js.map": sourceMap("index.ts"),
+			"node_modules/foo/index.ts":     "FOO-TS",
+			// Has sourcesContent, so the file isn't read.
+			"node_modules/bar/index.js":     js + jsComment("index.js.map"),
+			"node_modules/bar/index.js.map": `{"version":3,"sources":["` + secretURL + `"],"sourcesContent":["BAR-TS"],"mappings":"AAAA","names":[]}`,
+			// Missing source and a pragma in a string literal.
+			"node_modules/baz/index.js":     `console.log("/*# sourceMappingURL=data:application/json;base64,".concat("a"));` + jsComment("index.js.map"),
+			"node_modules/baz/index.js.map": sourceMap("../../../missing/index.ts"),
+		})
+		c.Assert(err, qt.IsNil)
+		c.Assert(published, qt.Contains, "FOO-TS")
+		c.Assert(published, qt.Contains, "BAR-TS")
+		c.Assert(published, qt.Contains, "missing/index.ts")
+		c.Assert(published, qt.Not(qt.Contains), "PWN-SECRET")
 	})
 }
 
