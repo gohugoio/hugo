@@ -169,13 +169,18 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 		}
 		bit := uint32(1 << fieldIdx)
 		count := 0
-		analyzer.ForEachToken(text, func(tok string) {
+		analyzer.ForEachToken(text, func(tok string, tail bool) {
+			if !tail {
+				*pos++
+				count++
+			}
+			tokPos := uint32(*pos - 1)
 			if idx, found := termIdx[tok]; found {
 				e := &rec.terms[idx]
 				e.fieldMask |= bit
 				e.tf++
 				if cfg.Positions {
-					e.extraPos = append(e.extraPos, uint32(*pos))
+					e.extraPos = append(e.extraPos, tokPos)
 				}
 			} else {
 				termIdx[tok] = len(rec.terms)
@@ -183,11 +188,9 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 					term:      tok,
 					fieldMask: bit,
 					tf:        1,
-					firstPos:  uint32(*pos),
+					firstPos:  tokPos,
 				})
 			}
-			*pos++
-			count++
 		})
 		rec.wordCount += count
 		return count
