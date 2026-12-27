@@ -452,6 +452,38 @@ func TestGetPluralCount(t *testing.T) {
 	c.Assert(getPluralCount("1234"), qt.Equals, "1234")
 	c.Assert(getPluralCount("0.5"), qt.Equals, "0.5")
 	c.Assert(getPluralCount(nil), qt.Equals, nil)
+
+	// Issue 15878
+	c.Assert(getPluralCount(""), qt.Equals, nil)
+	c.Assert(getPluralCount(map[string]any{"count": nil}), qt.Equals, nil)
+	c.Assert(getPluralCount(map[string]any{"count": ""}), qt.Equals, nil)
+	var nilInt *int
+	c.Assert(getPluralCount(nilInt), qt.Equals, nil)
+	c.Assert(getPluralCount(map[string]any{"count": nilInt}), qt.Equals, nil)
+}
+
+// Issue 15878
+func TestI18nMissingCount(t *testing.T) {
+	c := qt.New(t)
+	v := config.New()
+	tp := prepareTranslationProvider(c, i18nTest{
+		data: map[string][]byte{
+			"en.toml": []byte("[reading]\none = \"One\"\nother = \"Many\"\n"),
+		},
+		lang: "en",
+		id:   "reading",
+	}, v)
+	f := tp.t.Func("en")
+	ctx := context.Background()
+
+	for _, arg := range []any{
+		nil,
+		"",
+		map[string]any{"count": nil},
+		map[string]any{"count": ""},
+	} {
+		c.Assert(f(ctx, "reading", arg), qt.Equals, "Many", qt.Commentf("arg: %#v", arg))
+	}
 }
 
 func prepareTranslationProvider(t testing.TB, test i18nTest, cfg config.Provider) *TranslationProvider {

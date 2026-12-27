@@ -86,12 +86,16 @@ func (t Translator) initFuncs(bndl *i18n.Bundle) {
 			pluralCount := getPluralCount(templateData)
 
 			if templateData != nil {
-				tp := reflect.TypeOf(templateData)
-				if hreflect.IsInt(tp.Kind()) {
-					// This was how go-i18n worked in v1,
-					// and we keep it like this to avoid breaking
-					// lots of sites in the wild.
-					templateData = intCount(cast.ToInt(templateData))
+				if s, ok := templateData.(string); ok && s == "" {
+					templateData = nil
+				} else {
+					tp := reflect.TypeOf(templateData)
+					if hreflect.IsInt(tp.Kind()) {
+						// This was how go-i18n worked in v1,
+						// and we keep it like this to avoid breaking
+						// lots of sites in the wild.
+						templateData = intCount(cast.ToInt(templateData))
+					}
 				}
 			}
 
@@ -229,7 +233,14 @@ func getPluralCount(v any) any {
 
 // go-i18n expects floats to be represented by string.
 func toPluralCountValue(in any) any {
-	k := reflect.TypeOf(in).Kind()
+	if in == nil {
+		return nil
+	}
+	v := reflect.ValueOf(in)
+	if hreflect.IsNil(v) {
+		return nil
+	}
+	k := v.Kind()
 	switch {
 	case hreflect.IsFloat(k):
 		f := cast.ToString(in)
@@ -238,6 +249,9 @@ func toPluralCountValue(in any) any {
 		}
 		return f
 	case k == reflect.String:
+		if in == "" {
+			return nil
+		}
 		if _, err := cast.ToFloat64E(in); err == nil {
 			return in
 		}
