@@ -1803,7 +1803,7 @@ category = 1
 			b.AssertFileContent("public/_search/meta.json",
 				`"fields":["author","category","department","region"]`,
 				`"w":["bob","book","north","tech"]`,
-				`"p":[`+postings(1, 0)+","+postings(2, 1)+","+postings(8, 3)+","+postings(4, 2)+"]",
+				`"p":[`+postings(1, 0)+","+postings(2, 2)+","+postings(8, 6)+","+postings(4, 4)+"]",
 			)
 		})
 	}
@@ -1837,6 +1837,66 @@ enable = true
 }
 
 // See issue 15812.
+// See issue 15830.
+func TestSearchQuotedPhraseFieldBoundaries(t *testing.T) {
+	t.Parallel()
+
+	for _, fragments := range []bool{false, true} {
+		t.Run(fmt.Sprintf("fragments=%t", fragments), func(t *testing.T) {
+			t.Parallel()
+
+			files := fmt.Sprintf(`
+-- hugo.toml --
+baseURL = "https://example.com/"
+[markup.goldmark.parser]
+autoHeadingID = false
+[search]
+enable = true
+fragments = %t
+[[search.includes]]
+kind = "page"
+[search.fields]
+title = 5
+description = 2
+keywords = 2
+headings = 2
+content = 1
+colors = 1
+sizes = 1
+-- content/p1.md --
+---
+title: "Hello Hugo"
+description: "World summary"
+keywords: ["alpha one", "beta"]
+params:
+  colors: ["dark red", "green"]
+  sizes: ["large"]
+---
+## First Overview
+
+## Second Chapter
+
+Delta content.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+`, fragments)
+			b := hugolib.Test(t, files)
+
+			b.RunPublishedSearchJS("public/_search", `
+				for (const q of ['hello hugo', 'world summary', 'alpha one', 'dark red', 'first overview', 'second chapter', 'delta content']) {
+					assert.equal((await s.search('"' + q + '"')).total, 1, q);
+				}
+				for (const q of ['hugo world', 'summary alpha', 'one beta', 'beta dark', 'red green', 'green large', 'large first', 'overview second', 'chapter delta']) {
+					assert.equal((await s.search('"' + q + '"')).total, 0, q);
+					assert.equal((await s.search(q)).total, 1, q);
+				}
+			`)
+		})
+	}
+}
+
 func TestSearchFragmentQuotedPhrases(t *testing.T) {
 	t.Parallel()
 

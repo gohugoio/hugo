@@ -136,7 +136,7 @@ func TestExtractHTMLFragments(t *testing.T) {
 	pageSecs := search.ExtractHTML(htmlStr, false)
 	c.Assert(pageSecs, qt.HasLen, 1)
 	c.Assert(pageSecs[0].Anchor, qt.Equals, "")
-	c.Assert(pageSecs[0].Headings, qt.Equals, "Options display markup")
+	c.Assert(pageSecs[0].Headings, qt.DeepEquals, []string{"Options", "display", "markup"})
 	c.Assert(pageSecs[0].Body, qt.Contains, "Renders markup to HTML. Second paragraph.")
 	c.Assert(pageSecs[0].Body, qt.Contains, "Valid values are block and inline.")
 	c.Assert(pageSecs[0].Body, qt.Not(qt.Contains), "secret")

@@ -44,7 +44,7 @@ type PageInput struct {
 	Keywords    []string            // Page keywords.
 	Crumbs      []string            // Page ancestor hierarchy (e.g. ["Page", "RenderString"]).
 	ContentHTML string              // Rendered HTML content (only needed when content field or fragments enabled).
-	ExtraFields map[string]string   // Additional configured param fields.
+	ExtraFields map[string][]string // Additional configured param fields.
 	Facets      map[string][]string // Configured taxonomy/param facet values.
 	Meta        json.RawMessage     // Optional custom per-page metadata exposed on search results.
 }
@@ -169,7 +169,8 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 		}
 		bit := uint32(1 << fieldIdx)
 		count := 0
-		*pos += analyzer.ForEachToken(text, func(tok string, relPos int, extra bool) {
+		// Leave a gap so quoted phrases don't match across fields or items.
+		*pos += 1 + analyzer.ForEachToken(text, func(tok string, relPos int, extra bool) {
 			if !extra {
 				count++
 			}
@@ -256,11 +257,15 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 			addFieldTokens(&rec, "keywords", kw, &pos)
 		}
 		for _, name := range schema.Names {
-			addFieldTokens(&rec, name, in.ExtraFields[name], &pos)
+			for _, v := range in.ExtraFields[name] {
+				addFieldTokens(&rec, name, v, &pos)
+			}
 		}
 		if len(sections) > 0 {
 			s := sections[0]
-			addFieldTokens(&rec, headingField, s.Headings, &pos)
+			for _, h := range s.Headings {
+				addFieldTokens(&rec, headingField, h, &pos)
+			}
 			addFieldTokens(&rec, "content", s.Body, &pos)
 			if rec.snippet == "" {
 				rec.snippet = makeSnippet(s.Body, maxSnippetRunes)
@@ -315,10 +320,14 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 		addFieldTokens(&introRec, "keywords", kw, &pos)
 	}
 	for _, name := range schema.Names {
-		addFieldTokens(&introRec, name, in.ExtraFields[name], &pos)
+		for _, v := range in.ExtraFields[name] {
+			addFieldTokens(&introRec, name, v, &pos)
+		}
 	}
 	if intro != nil {
-		addFieldTokens(&introRec, headingField, intro.Headings, &pos)
+		for _, h := range intro.Headings {
+			addFieldTokens(&introRec, headingField, h, &pos)
+		}
 		addFieldTokens(&introRec, "content", intro.Body, &pos)
 	}
 	if introRec.wordCount > 0 {
@@ -339,7 +348,9 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 		} else {
 			addFieldTokens(&rec, headingField, sec.Title, &rpos)
 		}
-		addFieldTokens(&rec, headingField, sec.Headings, &rpos)
+		for _, h := range sec.Headings {
+			addFieldTokens(&rec, headingField, h, &rpos)
+		}
 		addFieldTokens(&rec, "content", sec.Body, &rpos)
 		if rec.wordCount > 0 {
 			ip.Records = append(ip.Records, rec)
