@@ -16,7 +16,7 @@ const LETTER_OR_DIGIT = /^[\p{L}\p{N}]$/u;
 const MARK = /^\p{M}$/u;
 // Kept identical to isOptionalMark in search/analyze.go.
 const OPTIONAL_MARKS =
-	/[\u0300-\u036f\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u064b-\u065f\u0670\u20d0-\u20f0\p{Variation_Selector}]/gu;
+	/[\u0300-\u036f\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u064b-\u065f\u0670\u20d0-\u20f0\u00ad\u200d\p{Variation_Selector}]/gu;
 
 function isCJKOrThai(cp) {
 	return (

@@ -341,12 +341,15 @@ func stripMarks(s string) string {
 
 // isOptionalMark matches accents and pointing that can be dropped without changing the
 // letter, as opposed to e.g. Indic vowel signs and Japanese voicing marks.
+// It also matches soft hyphens and zero-width joiners, but not zero-width non-joiners,
+// which separate word parts in e.g. Persian.
 // Kept identical to OPTIONAL_MARKS in search/internal/client/search.js.
 func isOptionalMark(r rune) bool {
 	return (r >= 0x0300 && r <= 0x036F) || // Combining Diacritical Marks
 		(r >= 0x0591 && r <= 0x05BD) || r == 0x05BF || r == 0x05C1 || r == 0x05C2 || r == 0x05C4 || r == 0x05C5 || r == 0x05C7 || // Hebrew
 		(r >= 0x064B && r <= 0x065F) || r == 0x0670 || // Arabic
 		(r >= 0x20D0 && r <= 0x20F0) || // Combining marks for symbols
+		r == 0x00AD || r == 0x200D || // Soft hyphen, zero-width joiner
 		unicode.Is(unicode.Variation_Selector, r)
 }
 

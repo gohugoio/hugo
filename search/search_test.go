@@ -83,6 +83,9 @@ func TestAnalyzerNativeLetters(t *testing.T) {
 		{"en", "280 m² 6½ Ⅳ", []string{"280", "m²", "6½", "ⅳ"}},
 		{"ja", "葛\U000E0100飾", []string{"葛飾"}},
 		{"xx", "हिन्दी", []string{"हिन्दी"}},
+		{"xx", "क्\u200dष", []string{"क्ष"}},
+		{"xx", "می\u200cخواهم", []string{"می", "خواهم"}},
+		{"de", "Donau\u00addampf\u00adschiff", []string{"donaudampfschiff"}},
 		{"xx", "é İ שָׁלוֹם مُحَمَّد 1\ufe0f\u20e3", []string{"e", "i", "שלום", "محمد", "1"}},
 	}
 

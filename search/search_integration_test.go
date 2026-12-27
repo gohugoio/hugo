@@ -909,6 +909,40 @@ title: "Kafé"
 	`)
 }
 
+func TestSearchSoftHyphenAndZeroWidthJoiner(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[markup.goldmark.renderer]
+unsafe = true
+[search]
+enable = true
+-- content/p1.md --
+---
+title: "P1"
+---
+Donau&shy;dampf&shy;schiff.
+-- content/p2.md --
+---
+title: "P2"
+---
+क्&zwj;ष.
+-- layouts/all.html --
+{{ .Content }}{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+`
+	b := hugolib.Test(t, files)
+
+	b.RunPublishedSearchJS("public/_search", `
+		const urls = async (q) => (await s.search(q)).results.map((r) => r.url);
+		assert.deepEqual(await urls('donaudampfschiff'), ['/p1/']);
+		assert.deepEqual(await urls('donau\u00addampfschiff'), ['/p1/']);
+		assert.deepEqual(await urls('क्ष'), ['/p2/']);
+		assert.deepEqual(await urls('क्\u200dष'), ['/p2/']);
+	`)
+}
+
 // See issue 15852.
 func TestSearchNonDecimalNumbers(t *testing.T) {
 	t.Parallel()
