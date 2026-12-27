@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -647,6 +648,10 @@ type FrontMatterDescriptor struct {
 	// The below will be modified.
 	PageConfigLate *PageConfigLate
 	Location       *time.Location // The Location to use to parse dates without time zone info.
+
+	// Dates parsed from top-level keys in the params section, keyed by the lower case key.
+	// These must be applied to Params after the params section is merged into it.
+	ParamsDates map[string]time.Time
 }
 
 var dateFieldAliases = map[string][]string{
@@ -783,6 +788,9 @@ const (
 
 	// Gets date from Git
 	fmGitAuthorDate = ":git"
+
+	// Prefix for identifiers resolved as .Params.name, never as a predefined date field.
+	paramsPrefix = "params."
 )
 
 // This is the config you get when doing nothing.
@@ -826,6 +834,16 @@ func DecodeFrontMatterConfig(cfg config.Provider) (FrontmatterConfig, error) {
 	c.PublishDate = expander(c.PublishDate, defaultConfig.PublishDate)
 	c.Lastmod = expander(c.Lastmod, defaultConfig.Lastmod)
 	c.ExpiryDate = expander(c.ExpiryDate, defaultConfig.ExpiryDate)
+
+	for _, ids := range [][]string{c.Date, c.PublishDate, c.Lastmod, c.ExpiryDate} {
+		for _, id := range ids {
+			if strings.HasPrefix(id, paramsPrefix) {
+				if err := hmaps.ValidateKeyPath(id); err != nil {
+					return c, fmt.Errorf("invalid frontmatter date source: %w", err)
+				}
+			}
+		}
+	}
 
 	return c, nil
 }
@@ -1044,17 +1062,67 @@ func (f FrontMatterHandler) createDateHandler(identifiers []string, setter func(
 
 type frontmatterFieldHandlers int
 
-func (f *frontmatterFieldHandlers) newDateFieldHandler(key string, setter func(d *FrontMatterDescriptor, t time.Time)) frontMatterFieldHandler {
-	return func(d *FrontMatterDescriptor) (bool, error) {
-		v, found := d.PageConfigEarly.Frontmatter[key]
-		if found {
-			d.PageConfigLate.Params[key] = v
-		} else {
-			// Reentry from previous handlers.
-			v, found = d.PageConfigLate.Params[key]
+// isPredefinedDateField reports whether key is one of the predefined date fields or their aliases.
+func isPredefinedDateField(key string) bool {
+	for k, aliases := range dateFieldAliases {
+		if k == key || slices.Contains(aliases, key) {
+			return true
 		}
+	}
+	return false
+}
 
-		if !found || v == "" || v == nil {
+func (f *frontmatterFieldHandlers) newDateFieldHandler(key string, setter func(d *FrontMatterDescriptor, t time.Time)) frontMatterFieldHandler {
+	paramsKey, hasParamsPrefix := strings.CutPrefix(key, paramsPrefix)
+	predefined := isPredefinedDateField(paramsKey)
+
+	// The parsed date of a source that isn't nested is stored back into Params,
+	// so .Params.name is a time.Time whether set at the top level or in the params section.
+	storeParamsDate := !strings.Contains(paramsKey, ".")
+
+	// lookupTop looks up key at the top level of front matter.
+	// The parsed date is stored back into Params if storeKey is not empty.
+	lookupTop := func(d *FrontMatterDescriptor) (v any, storeKey string) {
+		if predefined {
+			v, found := d.PageConfigEarly.Frontmatter[key]
+			if found {
+				d.PageConfigLate.Params[key] = v
+			} else {
+				// Reentry from previous handlers.
+				v = d.PageConfigLate.Params[key]
+			}
+			return v, key
+		}
+		v, _ = hmaps.GetNestedParam(paramsKey, ".", d.PageConfigEarly.Frontmatter, d.PageConfigLate.Params)
+		if storeParamsDate {
+			storeKey = paramsKey
+		}
+		return v, storeKey
+	}
+
+	// Resolve as .Params.name does in templates: the params section wins
+	// over the top level of front matter, and dot notation reaches nested keys.
+	// Predefined date fields are never looked up in the params section unless prefixed,
+	// and a prefixed predefined date field is never looked up at the top level.
+	lookup := func(d *FrontMatterDescriptor) (v any, storeKey string, fromParams bool) {
+		if predefined && !hasParamsPrefix {
+			v, storeKey = lookupTop(d)
+			return v, storeKey, false
+		}
+		params, _ := d.PageConfigEarly.Frontmatter["params"].(hmaps.Params)
+		if v, _ := hmaps.GetNestedParam(paramsKey, ".", params); v != nil {
+			return v, "", true
+		}
+		if predefined {
+			return nil, "", false
+		}
+		v, storeKey = lookupTop(d)
+		return v, storeKey, false
+	}
+
+	return func(d *FrontMatterDescriptor) (bool, error) {
+		v, storeKey, fromParams := lookup(d)
+		if v == "" || v == nil {
 			return false, nil
 		}
 
@@ -1067,7 +1135,16 @@ func (f *frontmatterFieldHandlers) newDateFieldHandler(key string, setter func(d
 			if err != nil {
 				return false, fmt.Errorf("the %q front matter field is not a parsable date: see %s", key, d.PathOrTitle)
 			}
-			d.PageConfigLate.Params[key] = date
+			if storeKey != "" {
+				d.PageConfigLate.Params[storeKey] = date
+			}
+		}
+
+		if fromParams && storeParamsDate {
+			if d.ParamsDates == nil {
+				d.ParamsDates = make(map[string]time.Time)
+			}
+			d.ParamsDates[paramsKey] = date
 		}
 
 		// We map several date keys to one, so, for example,
