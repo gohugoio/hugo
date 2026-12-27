@@ -1729,6 +1729,52 @@ keywords: [yak]
 	`)
 }
 
+// See issue 15811.
+func TestSearchCustomFieldsDeterministicOrder(t *testing.T) {
+	t.Parallel()
+
+	for _, fragments := range []bool{false, true} {
+		t.Run(fmt.Sprintf("fragments=%t", fragments), func(t *testing.T) {
+			t.Parallel()
+
+			files := fmt.Sprintf(`
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+fragments = %t
+[[search.includes]]
+kind = "page"
+[search.fields]
+region = 1
+author = 1
+department = 1
+category = 1
+-- content/_content.gotmpl --
+{{ range 20 }}
+  {{ $params := dict "region" "north" "author" "bob" "department" "tech" "category" "book" }}
+  {{ $.AddPage (dict "path" (printf "p%%d" .) "title" "P" "params" $params) }}
+{{ end }}
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+`, fragments)
+			b := hugolib.Test(t, files)
+
+			// Each posting is recordDelta, fieldMask, tf, position.
+			postings := func(mask, pos int) string {
+				return fmt.Sprintf("[0,%d,1,%d", mask, pos) + strings.Repeat(fmt.Sprintf(",1,%d,1,%d", mask, pos), 19) + "]"
+			}
+			b.AssertFileContent("public/_search/meta.json",
+				`"fields":["author","category","department","region"]`,
+				`"w":["bob","book","north","tech"]`,
+				`"p":[`+postings(1, 0)+","+postings(2, 1)+","+postings(8, 3)+","+postings(4, 2)+"]",
+			)
+		})
+	}
+}
+
 // See issue 15783.
 func TestSearchInvalidParamNames(t *testing.T) {
 	t.Parallel()
