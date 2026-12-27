@@ -24,7 +24,9 @@ import (
 	"github.com/gohugoio/hugo/common/hreflect"
 	"github.com/gohugoio/hugo/common/hstrings"
 	"github.com/gohugoio/hugo/compare"
+	"github.com/gohugoio/hugo/identity"
 	"github.com/gohugoio/hugo/resources/page"
+	"github.com/gohugoio/hugo/tpl"
 )
 
 // Where returns a filtered subset of collection c.
@@ -49,9 +51,9 @@ func (ns *Namespace) Where(ctx context.Context, c, key any, args ...any) (any, e
 
 	switch seqv.Kind() {
 	case reflect.Array, reflect.Slice:
-		return ns.checkWhereArray(ctxv, seqv, kv, mv, path, op)
+		return ns.checkWhereArray(ctx, ctxv, seqv, kv, mv, path, op)
 	case reflect.Map:
-		return ns.checkWhereMap(ctxv, seqv, kv, mv, path, op)
+		return ns.checkWhereMap(ctx, ctxv, seqv, kv, mv, path, op)
 	default:
 		return nil, fmt.Errorf("can't iterate over %T", c)
 	}
@@ -546,9 +548,25 @@ func (ns *Namespace) newInterfaceMethodResolver(ctxv reflect.Value, ifaceType re
 	}
 }
 
+// trackWhereDependency records identities that where reads through reflection.
+// Template field access does this automatically, but where bypasses that path.
+func trackWhereDependency(ctx context.Context, v reflect.Value) {
+	if !v.IsValid() || !v.CanInterface() {
+		return
+	}
+	idm := tpl.Context.GetDependencyManagerInCurrentScope(ctx)
+	if idm == nil {
+		return
+	}
+	identity.WalkIdentitiesShallow(v.Interface(), func(_ int, id identity.Identity) bool {
+		idm.AddIdentity(id)
+		return false
+	})
+}
+
 // checkWhereArray handles the where-matching logic when the seqv value is an
 // Array or Slice.
-func (ns *Namespace) checkWhereArray(ctxv, seqv, kv, mv reflect.Value, path []string, op string) (any, error) {
+func (ns *Namespace) checkWhereArray(ctx context.Context, ctxv, seqv, kv, mv reflect.Value, path []string, op string) (any, error) {
 	rv := reflect.MakeSlice(seqv.Type(), 0, 0)
 
 	var resolve elemResolver
@@ -563,6 +581,7 @@ func (ns *Namespace) checkWhereArray(ctxv, seqv, kv, mv reflect.Value, path []st
 	for i := range seqv.Len() {
 		var vvv reflect.Value
 		rvv := seqv.Index(i)
+		trackWhereDependency(ctx, rvv)
 
 		if resolve != nil {
 			var err error
@@ -607,7 +626,7 @@ func (ns *Namespace) checkWhereArray(ctxv, seqv, kv, mv reflect.Value, path []st
 }
 
 // checkWhereMap handles the where-matching logic when the seqv value is a Map.
-func (ns *Namespace) checkWhereMap(ctxv, seqv, kv, mv reflect.Value, path []string, op string) (any, error) {
+func (ns *Namespace) checkWhereMap(ctx context.Context, ctxv, seqv, kv, mv reflect.Value, path []string, op string) (any, error) {
 	rv := reflect.MakeMap(seqv.Type())
 	k := reflect.New(seqv.Type().Key()).Elem()
 	elemv := reflect.New(seqv.Type().Elem()).Elem()
@@ -617,7 +636,7 @@ func (ns *Namespace) checkWhereMap(ctxv, seqv, kv, mv reflect.Value, path []stri
 		elemv.SetIterValue(iter)
 		switch elemv.Kind() {
 		case reflect.Array, reflect.Slice:
-			r, err := ns.checkWhereArray(ctxv, elemv, kv, mv, path, op)
+			r, err := ns.checkWhereArray(ctx, ctxv, elemv, kv, mv, path, op)
 			if err != nil {
 				return nil, err
 			}
@@ -636,7 +655,7 @@ func (ns *Namespace) checkWhereMap(ctxv, seqv, kv, mv reflect.Value, path []stri
 
 			switch elemvv.Kind() {
 			case reflect.Array, reflect.Slice:
-				r, err := ns.checkWhereArray(ctxv, elemvv, kv, mv, path, op)
+				r, err := ns.checkWhereArray(ctx, ctxv, elemvv, kv, mv, path, op)
 				if err != nil {
 					return nil, err
 				}

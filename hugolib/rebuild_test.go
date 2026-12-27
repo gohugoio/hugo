@@ -2739,6 +2739,35 @@ func TestRebuildAggregatedDatesEditTemplate(t *testing.T) {
 	b.AssertFileContent("public/tags/t1/index.html", "new.T1|2023-02-01|")
 }
 
+// Issue 15879. where reads page params through reflection, so a rebuild must
+// still re-render pages that filtered on those params.
+func TestRebuildWhereFilterParamChange(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com"
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "404"]
+disableLiveReload = true
+-- content/post.md --
+---
+title: Post
+params:
+  featured: false
+---
+-- layouts/home.html --
+count={{ len (where site.RegularPages "Params.featured" true) }}!
+-- layouts/page.html --
+{{ .Content }}
+`
+	b := TestRunning(t, files)
+	b.AssertFileContent("public/index.html", "count=0!")
+	b.EditFileReplaceAll("content/post.md", "featured: false", "featured: true").Build()
+	b.AssertFileContent("public/index.html", "count=1!")
+	b.EditFileReplaceAll("content/post.md", "featured: true", "featured: false").Build()
+	b.AssertFileContent("public/index.html", "count=0!")
+}
+
 // See issue 15816.
 func TestRebuildAggregatedDatesEditBody(t *testing.T) {
 	t.Parallel()
