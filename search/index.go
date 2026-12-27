@@ -255,8 +255,8 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 		for _, kw := range in.Keywords {
 			addFieldTokens(&rec, "keywords", kw, &pos)
 		}
-		for k, v := range in.ExtraFields {
-			addFieldTokens(&rec, k, v, &pos)
+		for _, name := range schema.Names {
+			addFieldTokens(&rec, name, in.ExtraFields[name], &pos)
 		}
 		if len(sections) > 0 {
 			s := sections[0]
@@ -314,8 +314,8 @@ func IndexPage(cfg Config, analyzer *Analyzer, schema FieldSchema, in PageInput)
 	for _, kw := range in.Keywords {
 		addFieldTokens(&introRec, "keywords", kw, &pos)
 	}
-	for k, v := range in.ExtraFields {
-		addFieldTokens(&introRec, k, v, &pos)
+	for _, name := range schema.Names {
+		addFieldTokens(&introRec, name, in.ExtraFields[name], &pos)
 	}
 	if intro != nil {
 		addFieldTokens(&introRec, headingField, intro.Headings, &pos)
