@@ -873,6 +873,10 @@ params:
 		pm.userParamKeys[k] = true
 	}
 
+	for k, v := range descriptor.ParamsDates {
+		pcfg.Params[k] = v
+	}
+
 	if !sitemapSet {
 		pcfg.Sitemap = ps.s.conf.Sitemap
 	}
