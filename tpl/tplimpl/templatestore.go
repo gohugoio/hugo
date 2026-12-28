@@ -1385,7 +1385,7 @@ func (s *TemplateStore) toKeyCategoryAndDescriptorOrWarn(pi *paths.Path, fi hugo
 func (s *TemplateStore) outputMediaTypesBySuffix(suffix string) []media.Type {
 	var mts []media.Type
 	for _, of := range s.opts.OutputFormats {
-		if !of.MediaType.HasSuffix(suffix) {
+		if !media.HasTemplateSuffix(of.MediaType, suffix) {
 			continue
 		}
 		if slices.ContainsFunc(mts, func(mt media.Type) bool { return mt.Type == of.MediaType.Type }) {
@@ -1940,7 +1940,14 @@ func (s *TemplateStore) resolveOutputFormatAndOrMediaType(ofs, mns string) (outp
 			outputFormat = of
 			mediaType = of.MediaType
 		} else {
-			if mt, _, found := s.opts.MediaTypes.GetFirstBySuffix(mns); found {
+			mt, _, found := s.opts.MediaTypes.GetFirstBySuffix(mns)
+			if !found {
+				// The project may have removed a built-in suffix, e.g. html.
+				if mt, _, found = media.DefaultTypes.GetFirstBySuffix(mns); found {
+					mt = s.opts.MediaTypes.Resolve(mt)
+				}
+			}
+			if found {
 				mediaType = mt
 				if outputFormat.IsZero() {
 					// For e.g. index.xml we will in the default confg now have the application/rss+xml  media type.

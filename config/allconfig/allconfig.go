@@ -940,7 +940,7 @@ func (c *Configs) Init(sourceFs afero.Fs, logger loggers.Logger) error {
 			}
 
 			if of, ok := c.Base.OutputFormats.Config.GetByName(name); ok {
-				if ext != "" && !of.MediaType.HasSuffix(ext) {
+				if ext != "" && !media.HasTemplateSuffix(of.MediaType, ext) {
 					return false
 				}
 				return true

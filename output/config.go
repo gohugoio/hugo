@@ -42,6 +42,10 @@ func DecodeConfig(mediaTypes media.Types, in any) (*config.ConfigNamespace[map[s
 	buildConfig := func(in any) (Formats, any, error) {
 		f := make(Formats, len(DefaultFormats))
 		copy(f, DefaultFormats)
+		for i := range f {
+			// The project may have changed the built-in media types.
+			f[i].MediaType = mediaTypes.Resolve(f[i].MediaType)
+		}
 		if in != nil {
 			m, err := hmaps.ToStringMapE(in)
 			if err != nil {
@@ -95,7 +99,6 @@ func DecodeConfig(mediaTypes media.Types, in any) (*config.ConfigNamespace[map[s
 // decode decodes input on top of the values in output.
 func decode(mediaTypes media.Types, input any, output *Format) error {
 	// Leave MediaType empty so we only look it up if it's set in input.
-	// The built-in formats do not use the configured media types by default.
 	conf := OutputFormatConfig{FormatCommon: output.FormatCommon}
 
 	if err := mapstructure.WeakDecode(input, &conf); err != nil {

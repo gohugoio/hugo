@@ -42,10 +42,11 @@ func (t *buildTransformation) Key() internal.ResourceTransformationKey {
 }
 
 func (t *buildTransformation) Transform(ctx *resources.ResourceTransformationCtx) error {
-	ctx.OutMediaType = media.Builtin.JavascriptType
-	if ctx.InMediaType == media.Builtin.CSSType {
-		ctx.OutMediaType = media.Builtin.CSSType
+	outMediaType := media.Builtin.JavascriptType
+	if ctx.InMediaType.Type == media.Builtin.CSSType.Type {
+		outMediaType = media.Builtin.CSSType
 	}
+	ctx.OutMediaType = t.c.c.Spec().MediaTypes().Resolve(outMediaType)
 
 	var opts esbuild.Options
 

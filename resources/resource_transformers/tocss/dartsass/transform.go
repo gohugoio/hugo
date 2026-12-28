@@ -62,7 +62,7 @@ func (t *transform) Key() internal.ResourceTransformationKey {
 }
 
 func (t *transform) Transform(ctx *resources.ResourceTransformationCtx) error {
-	ctx.OutMediaType = media.Builtin.CSSType
+	ctx.OutMediaType = t.c.rs.MediaTypes().Resolve(media.Builtin.CSSType)
 
 	opts, err := decodeOptions(t.optsm)
 	if err != nil {
@@ -72,7 +72,7 @@ func (t *transform) Transform(ctx *resources.ResourceTransformationCtx) error {
 	if opts.TargetPath != "" {
 		ctx.OutPath = opts.TargetPath
 	} else {
-		ctx.ReplaceOutPathExtension(".css")
+		ctx.ReplaceOutPathExtension(ctx.OutMediaType.FirstSuffix.FullSuffix)
 	}
 
 	baseDir := path.Dir(ctx.SourcePath)
