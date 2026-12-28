@@ -21,6 +21,7 @@ const (
 	WarnPartialSuperfluousPrefix = "warning-partial-superfluous-prefix"
 	WarnHomePageIsLeafBundle     = "warning-home-page-is-leaf-bundle"
 	WarnMenuPrePostHTMLEscaped   = "warning-menu-pre-post-html-escaped"
+	WarnShortcodeOutputBlocked   = "warning-shortcode-output-blocked"
 	WarnImageMetaNotWritten      = "warning-image-meta-not-written"
 )
 

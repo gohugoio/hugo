@@ -29,6 +29,7 @@ import (
 	"sync"
 
 	"github.com/bep/helpers/maphelpers"
+	"github.com/gohugoio/hugo/common/constants"
 	"github.com/gohugoio/hugo/common/herrors"
 	"github.com/gohugoio/hugo/common/hstore"
 	"github.com/gohugoio/hugo/common/types"
@@ -724,15 +725,18 @@ Loop:
 
 // Replace prefixed shortcode tokens with the real content.
 // Note: This function will rewrite the input slice.
-// If escapeInTag is set, output that lands inside an HTML tag (e.g. an attribute value) is HTML-escaped,
-// and dangerous URLs are replaced with #ZgotmplZ.
+// If onBlocked is set, output that lands inside an HTML tag is only allowed in quoted values of
+// a set of known attributes, where it's HTML-escaped and dangerous URLs are replaced with #ZgotmplZ.
+// In any other position inside a tag, and in script and style elements, it's
+// replaced with ZgotmplZ and onBlocked is called.
 func expandShortcodeTokens(
 	ctx context.Context,
 	source []byte,
-	escapeInTag bool,
+	onBlocked func(),
 	tokenHandler func(ctx context.Context, token string) ([]byte, error),
 ) ([]byte, error) {
 	start := 0
+	var scanner htmlScanner
 
 	pre := []byte(shortcodePlaceholderPrefix)
 	post := []byte("HBHB")
@@ -756,23 +760,26 @@ func expandShortcodeTokens(
 			return nil, err
 		}
 
-		if escapeInTag {
-			if tagStart := htmlTagStart(source, j); tagStart != -1 {
-				v := html.UnescapeString(string(newVal))
-				escaped := html.EscapeString(v)
-				if name, valStart, valEnd, ok := htmlAttrValue(source, tagStart, j, end); ok {
-					if !isPlainTextAttr(name) {
-						fullVal := html.UnescapeString(string(source[valStart:j]) + escaped + string(source[end:valEnd]))
-						if isDangerousURL(fullVal) {
-							j = valStart
-							end = valEnd
-							escaped = "#ZgotmplZ"
-						}
+		if onBlocked != nil {
+			scanner.scanTo(source, j)
+			if scanner.isAllowedAttrValue() {
+				escaped := html.EscapeString(html.UnescapeString(string(newVal)))
+				if scanner.attr != "alt" && scanner.attr != "title" {
+					valStart, valEnd := scanner.valStart, len(source)
+					if i := bytes.IndexByte(source[end:], scanner.quote); i != -1 {
+						valEnd = end + i
 					}
-				} else if isDangerousURL(v) {
-					escaped = "#ZgotmplZ"
+					fullVal := html.UnescapeString(string(source[valStart:j]) + escaped + string(source[end:valEnd]))
+					if isDangerousURL(fullVal) {
+						j = valStart
+						end = valEnd
+						escaped = "#ZgotmplZ"
+					}
 				}
 				newVal = []byte(escaped)
+			} else if !scanner.isText() {
+				newVal = []byte("ZgotmplZ")
+				onBlocked()
 			}
 		}
 
@@ -787,6 +794,7 @@ func expandShortcodeTokens(
 		// This and other cool slice tricks: https://github.com/golang/go/wiki/SliceTricks
 		source = append(source[:j], append(newVal, source[end:]...)...)
 		start = j
+		scanner.pos = j
 		k = bytes.Index(source[start:], pre)
 
 	}
@@ -794,88 +802,8 @@ func expandShortcodeTokens(
 	return source, nil
 }
 
-// htmlTagStart returns the index of the opening '<' if position i in rendered
-// HTML b is inside a tag, or -1 otherwise.
-// This relies on < and > being escaped in text and attribute values.
-func htmlTagStart(b []byte, i int) int {
-	j := bytes.LastIndexAny(b[:i], "<>")
-	if j != -1 && b[j] == '<' {
-		return j
-	}
-	return -1
-}
-
-// htmlAttrValue reports whether [tokStart, tokEnd) lies inside an attribute
-// value in the HTML tag starting at tagStart, returning the attribute name and
-// the value bounds excluding surrounding quotes.
-func htmlAttrValue(b []byte, tagStart, tokStart, tokEnd int) (name []byte, valStart, valEnd int, ok bool) {
-	tagEnd := len(b)
-	if gt := bytes.IndexByte(b[tokEnd:], '>'); gt != -1 {
-		tagEnd = tokEnd + gt
-	}
-
-	i := tagStart + 1
-	for i < tagEnd && !isHTMLSpace(b[i]) && b[i] != '/' {
-		i++
-	}
-
-	for i < tagEnd {
-		for i < tagEnd && (isHTMLSpace(b[i]) || b[i] == '/') {
-			i++
-		}
-		if i >= tagEnd {
-			break
-		}
-		nameStart := i
-		for i < tagEnd && !isHTMLSpace(b[i]) && b[i] != '=' && b[i] != '/' {
-			i++
-		}
-		nameEnd := i
-		for i < tagEnd && isHTMLSpace(b[i]) {
-			i++
-		}
-		if i >= tagEnd || b[i] != '=' {
-			continue
-		}
-		i++
-		for i < tagEnd && isHTMLSpace(b[i]) {
-			i++
-		}
-		if i >= tagEnd {
-			break
-		}
-		var vs, ve int
-		if b[i] == '"' || b[i] == '\'' {
-			quote := b[i]
-			vs = i + 1
-			if q := bytes.IndexByte(b[vs:tagEnd], quote); q != -1 {
-				ve = vs + q
-				i = ve + 1
-			} else {
-				ve = tagEnd
-				i = tagEnd
-			}
-		} else {
-			vs = i
-			for i < tagEnd && !isHTMLSpace(b[i]) {
-				i++
-			}
-			ve = i
-		}
-		if tokStart >= vs && tokEnd <= ve {
-			return b[nameStart:nameEnd], vs, ve, true
-		}
-	}
-
-	return nil, 0, 0, false
-}
-
-func isHTMLSpace(c byte) bool {
-	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f'
-}
-
-func isPlainTextAttr(name []byte) bool {
-	return bytes.EqualFold(name, []byte("alt")) || bytes.EqualFold(name, []byte("title"))
+func (ps *pageState) warnShortcodeOutputBlocked() {
+	ps.s.Log.Warnidf(constants.WarnShortcodeOutputBlocked, "Shortcode output in unsafe HTML context replaced with ZgotmplZ in %q; see https://gohugo.io/configuration/markup/#rendererunsafe", ps.pathOrTitle())
 }
 
 func renderShortcodeWithPage(ctx context.Context, h *tplimpl.TemplateStore, tmpl *tplimpl.TemplInfo, data *ShortcodeWithPage) (string, error) {
