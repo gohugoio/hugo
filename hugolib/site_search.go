@@ -259,7 +259,7 @@ func (s *Site) indexSearch(infol logg.LevelLogger) error {
 			if !ok {
 				return radix.WalkContinue, nil
 			}
-			if p.m.isStandalone() || p.m.noLink() || p.pageOutput == nil {
+			if !p.m.shouldList(true) || p.m.noLink() || p.pageOutput == nil {
 				return radix.WalkContinue, nil
 			}
 			if !strings.EqualFold(p.outputFormat().Name, cfg.OutputFormat) {
