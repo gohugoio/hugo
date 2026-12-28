@@ -16,6 +16,7 @@ package minifiers
 import (
 	encjson "encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/gohugoio/hugo/common/hmaps"
@@ -112,6 +113,8 @@ var defaultConfig = MinifyConfig{
 
 func DecodeConfig(v any) (conf MinifyConfig, err error) {
 	conf = defaultConfig
+	// Clone the slice to prevent mapstructure from mutating defaultConfig.
+	conf.Tdewolff.SVG.KeepNamespaces = slices.Clone(conf.Tdewolff.SVG.KeepNamespaces)
 
 	if v == nil {
 		return

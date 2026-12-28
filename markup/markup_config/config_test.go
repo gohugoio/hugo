@@ -90,3 +90,23 @@ func TestConfig(t *testing.T) {
 		c.Assert(conf.Goldmark.Extensions.Typographer.Ellipsis, qt.Equals, "&hellip;")
 	})
 }
+
+func TestDecodeDoesNotMutateDefault(t *testing.T) {
+	c := qt.New(t)
+
+	v := config.New()
+	v.Set("markup", map[string]any{
+		"asciidocext": map[string]any{
+			"attributes": map[string]any{"my-attribute": "value"},
+		},
+	})
+
+	conf, err := Decode(v)
+	c.Assert(err, qt.IsNil)
+	c.Assert(conf.AsciiDocExt.Attributes, qt.DeepEquals, map[string]any{"my-attribute": "value"})
+	c.Assert(Default.AsciiDocExt.Attributes, qt.HasLen, 0)
+
+	conf, err = Decode(config.New())
+	c.Assert(err, qt.IsNil)
+	c.Assert(conf.AsciiDocExt.Attributes, qt.HasLen, 0)
+}

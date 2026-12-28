@@ -181,3 +181,21 @@ func TestConfigMinifierOption(t *testing.T) {
 	})
 	c.Assert(err, qt.ErrorMatches, `.*invalid minify\.minifier.*`)
 }
+
+func TestDecodeConfigDoesNotMutateDefault(t *testing.T) {
+	c := qt.New(t)
+
+	conf, err := minifiers.DecodeConfig(map[string]any{
+		"tdewolff": map[string]any{
+			"svg": map[string]any{
+				"keepnamespaces": []string{"foo"},
+			},
+		},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(conf.Tdewolff.SVG.KeepNamespaces, qt.DeepEquals, []string{"foo"})
+
+	conf, err = minifiers.DecodeConfig(nil)
+	c.Assert(err, qt.IsNil)
+	c.Assert(conf.Tdewolff.SVG.KeepNamespaces, qt.DeepEquals, []string{"", "x-bind"})
+}
