@@ -2098,3 +2098,64 @@ plaincode
 	_, err := hugolib.TestE(t, files)
 	qt.Assert(t, err, qt.ErrorMatches, `.*invalid search\.excludeSelectors\[0\]: unsupported selector "div > pre".*`)
 }
+
+// See issue 15887.
+func TestSearchBuildList(t *testing.T) {
+	t.Parallel()
+
+	filesTemplate := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+INCLUDES
+-- content/always.md --
+---
+title: "Always"
+---
+zebra
+-- content/local.md --
+---
+title: "Local"
+build:
+  list: local
+---
+flamingo
+-- content/never.md --
+---
+title: "Never"
+build:
+  list: never
+---
+penguin
+-- content/s1/_index.md --
+---
+title: "S1"
+cascade:
+  build:
+    list: never
+---
+-- content/s1/cascaded.md --
+---
+title: "Cascaded"
+---
+giraffe
+-- layouts/all.html --
+{{ .Title }}|{{ .Content }}
+`
+
+	for _, includes := range []string{"", "[[search.includes]]\nkind = 'page'"} {
+		b := hugolib.TestRunning(t, strings.ReplaceAll(filesTemplate, "INCLUDES", includes))
+
+		b.AssertFileContent("public/local/index.html", "flamingo")
+		b.AssertFileContent("public/never/index.html", "penguin")
+		b.AssertFileContent("public/s1/cascaded/index.html", "giraffe")
+		b.AssertFileContent("public/_search/meta.json", "zebra", "! flamingo", "! penguin", "! giraff")
+
+		b.EditFileReplaceAll("content/never.md", "list: never", "list: always").Build()
+		b.AssertFileContent("public/_search/meta.json", "zebra", "penguin", "! flamingo")
+
+		b.EditFileReplaceAll("content/never.md", "list: always", "list: never").Build()
+		b.AssertFileContent("public/_search/meta.json", "zebra", "! penguin", "! flamingo")
+	}
+}
