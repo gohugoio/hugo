@@ -13,7 +13,7 @@ import (
 )
 
 func TestAvifBasic(t *testing.T) {
-	htesting.SkipSlowWasmTestOn32Bit(t)
+	htesting.SkipSlowWasmTest(t)
 
 	files := `
 -- hugo.toml --
@@ -38,7 +38,7 @@ Encode avif from avif: {{ $avif := $image.Process "avif" }}|{{ $avif.RelPermalin
 // GIF, and the libavif "repetitionCount" → Go "LoopCount" inversion (libavif
 // -1 = infinite, image/gif 0 = infinite) is handled at the AVIF decoder boundary.
 func TestAvifAnimatedToGif(t *testing.T) {
-	htesting.SkipSlowWasmTestOn32Bit(t)
+	htesting.SkipSlowWasmTest(t)
 
 	files := `
 -- hugo.toml --
@@ -77,7 +77,7 @@ gif:{{ $gif.RelPermalink }}
 
 // See issue 14987.
 func TestAvifEncodeHintSubsampling(t *testing.T) {
-	htesting.SkipSlowWasmTestOn32Bit(t)
+	htesting.SkipSlowWasmTest(t)
 
 	files := `
 -- hugo.toml --
@@ -128,7 +128,7 @@ SmallAfter: {{ $small.RelPermalink }}|
 
 // See issue 15522.
 func TestAvifEncodeAllEncoderSpeeds(t *testing.T) {
-	htesting.SkipSlowWasmTestOn32Bit(t)
+	htesting.SkipSlowWasmTest(t)
 
 	for speed := 1; speed <= 10; speed++ {
 		t.Run(fmt.Sprintf("speed%d", speed), func(t *testing.T) {
@@ -156,7 +156,7 @@ avif:{{ $avif.RelPermalink }}|
 // The server checks for warpc.ErrBroken to recover, so it must survive
 // the error chain from the template to the build. See issue 15522.
 func TestAvifEncodeTimeoutIsBroken(t *testing.T) {
-	htesting.SkipSlowWasmTestOn32Bit(t)
+	htesting.SkipSlowWasmTest(t)
 
 	files := `
 -- hugo.toml --
