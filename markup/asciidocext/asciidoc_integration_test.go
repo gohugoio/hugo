@@ -22,6 +22,7 @@ import (
 	"strings"
 	"testing"
 
+	qt "github.com/frankban/quicktest"
 	"github.com/gohugoio/hugo/htesting"
 	"github.com/gohugoio/hugo/hugolib"
 	"github.com/gohugoio/hugo/markup/asciidocext"
@@ -1208,4 +1209,36 @@ title: p1
     <li><a href="#_section_2">Section 2</a></li>
   </ul>
 </nav>`)
+}
+
+func TestAsciiDocAttributesPerLanguage(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.org/"
+defaultContentLanguage = "en"
+[languages.en]
+weight = 1
+[languages.en.markup.asciidocExt.attributes]
+en-attribute = "en"
+[languages.nn]
+weight = 2
+[languages.nn.markup.asciidocExt.attributes]
+nn-attribute = "nn"
+[languages.sv]
+weight = 3
+-- layouts/home.html --
+Home.
+`
+
+	b := hugolib.Test(t, files)
+
+	attributes := func(lang string) map[string]any {
+		return b.H.Configs.LanguageConfigMap[lang].Markup.AsciiDocExt.Attributes
+	}
+
+	b.Assert(attributes("en"), qt.DeepEquals, map[string]any{"en-attribute": "en"})
+	b.Assert(attributes("nn"), qt.DeepEquals, map[string]any{"nn-attribute": "nn"})
+	b.Assert(attributes("sv"), qt.HasLen, 0)
 }

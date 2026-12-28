@@ -15,6 +15,7 @@ package markup_config
 
 import (
 	"fmt"
+	"maps"
 
 	"github.com/gohugoio/hugo/common/hmaps"
 	"github.com/gohugoio/hugo/config"
@@ -59,6 +60,8 @@ func (c *Config) Init() error {
 
 func Decode(cfg config.Provider) (conf Config, err error) {
 	conf = Default
+	// Clone the map to prevent mapstructure from mutating Default.
+	conf.AsciiDocExt.Attributes = maps.Clone(conf.AsciiDocExt.Attributes)
 
 	m := cfg.GetStringMap("markup")
 	if m == nil {
