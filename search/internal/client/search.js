@@ -50,7 +50,8 @@ export function normalize(text) {
 
 function createTokenizer(stemmer) {
 	// Token positions, one per word and one per CJK/Thai character, are appended to positions if set.
-	return function tokenize(text, positions) {
+	// The unstemmed words are added to unstemmed, keyed by token, if set.
+	return function tokenize(text, positions, unstemmed) {
 		if (!text) return [];
 		const s = compose(text);
 		const tokens = [];
@@ -72,7 +73,13 @@ function createTokenizer(stemmer) {
 			if (end > start) {
 				if (end - start > MAX_TOKEN_RUNES) end = start + MAX_TOKEN_RUNES;
 				const w = word.slice(start, end).join('');
-				push(fold(stemmer.stem(FOLD_FIRST ? fold(w) : w)), pos++);
+				const folded = fold(w);
+				const token = fold(stemmer.stem(FOLD_FIRST ? folded : w));
+				push(token, pos++);
+				if (unstemmed) {
+					if (!unstemmed.has(token)) unstemmed.set(token, []);
+					unstemmed.get(token).push(folded);
+				}
 			}
 			word = [];
 		};
@@ -115,23 +122,32 @@ function parseQuery(query, tokenize) {
 	const phrases = [];
 	const terms = [];
 	const standaloneTerms = [];
+	const unstemmed = new Map();
 	const re = /"([^"]+)"|([^"\s]+)/g;
 	let m;
 	while ((m = re.exec(query)) !== null) {
 		if (m[1] !== undefined) {
 			const positions = [];
-			const pt = tokenize(m[1], positions);
+			const pt = tokenize(m[1], positions, unstemmed);
 			if (pt.length > 1) phrases.push({ terms: pt, positions });
 			else if (pt.length === 1) standaloneTerms.push(pt[0]);
 			for (const t of pt) terms.push(t);
 		} else {
-			for (const t of tokenize(m[2])) {
+			for (const t of tokenize(m[2], undefined, unstemmed)) {
 				terms.push(t);
 				standaloneTerms.push(t);
 			}
 		}
 	}
-	return { terms, phrases, standaloneTerms };
+	return { terms, phrases, standaloneTerms, unstemmed };
+}
+
+// Reports whether an indexed word starting with the stem of a typed word also agrees with the typed word,
+// so a search for "stele" (stem "stel") matches "stelenfeld", but not "stellung".
+// Different forms of a word may have different stems, so "minification" (stem "minif") matches "minifi".
+// Stems that aren't a prefix of the typed word (e.g. "groß" -> "gross") can't be compared.
+function matchesTyped(indexed, stem, typed) {
+	return !typed.startsWith(stem) || indexed.startsWith(typed) || typed.startsWith(indexed);
 }
 
 function lowerBound(arr, target) {
@@ -531,7 +547,7 @@ export function createSearch(opts = {}) {
 
 	async function search(query, searchOpts = {}) {
 		await init();
-		const { terms, phrases, standaloneTerms } = parseQuery(query ?? '', tokenize);
+		const { terms, phrases, standaloneTerms, unstemmed } = parseQuery(query ?? '', tokenize);
 		const limit = searchOpts.limit ?? 20;
 		const offset = searchOpts.offset ?? 0;
 		const groupByPage = Boolean(searchOpts.groupByPage);
@@ -579,6 +595,7 @@ export function createSearch(opts = {}) {
 			const t = uniqueTerms[ti];
 			const matchedWords = []; // [word, flat, similarity]
 			const files = termChunkFiles[ti];
+			const typedWords = unstemmed.get(t) ?? [t];
 
 			for (let fi = 0; fi < files.length; fi++) {
 				const chunk = loadedMap.get(files[fi]);
@@ -586,6 +603,7 @@ export function createSearch(opts = {}) {
 				const { w, p } = chunk;
 				for (let idx = lowerBound(w, t); idx < w.length && w[idx].startsWith(t); idx++) {
 					const diff = w[idx].length - t.length;
+					if (diff > 0 && !typedWords.some((typed) => matchesTyped(w[idx], t, typed))) continue;
 					const sim = diff === 0 ? 1.0 : 1.0 / (1.0 + 0.15 * diff);
 					matchedWords.push([w[idx], p[idx], sim]);
 				}

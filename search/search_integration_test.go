@@ -2159,3 +2159,83 @@ giraffe
 		b.AssertFileContent("public/_search/meta.json", "zebra", "! penguin", "! flamingo")
 	}
 }
+
+// See issue 15892.
+func TestSearchTypeAheadMatchesTypedWord(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+defaultContentLanguage = "de"
+disableKinds = ["home", "section", "taxonomy", "term"]
+[languages.de]
+[search]
+enable = true
+-- content/stele.md --
+---
+title: "Stele"
+---
+-- content/stelenfeld.md --
+---
+title: "Stelenfeld"
+---
+-- content/stella.md --
+---
+title: "Stella"
+---
+-- content/stellung.md --
+---
+title: "Stellung"
+---
+-- content/grossbritannien.md --
+---
+title: "Großbritannien"
+---
+-- layouts/all.html --
+{{ .Title }}{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+`
+	b := hugolib.Test(t, files)
+
+	b.RunPublishedSearchJS("public/_search", `
+		for (const [q, expected] of [
+			['Stel', ['Stele', 'Stelenfeld', 'Stella', 'Stellung']],
+			['Stele', ['Stele', 'Stelenfeld']],
+			['Stelen', ['Stele', 'Stelenfeld']],
+			['Stell', ['Stella', 'Stellung']],
+			['Stele Stel', ['Stele', 'Stelenfeld', 'Stella', 'Stellung']],
+			['"Stele"', ['Stele', 'Stelenfeld']],
+			// The stemmer replaces ß with ss.
+			['Groß', ['Großbritannien']],
+			['Gross', ['Großbritannien']],
+		]) {
+			const { results } = await s.search(q);
+			assert.deepEqual(results.map((r) => r.title).sort(), expected, q);
+		}
+	`)
+}
+
+func TestSearchWordFormsWithDifferentStems(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+disableKinds = ["home", "section", "taxonomy", "term"]
+[search]
+enable = true
+-- content/p1.md --
+---
+title: "Minify"
+---
+-- layouts/all.html --
+{{ .Title }}{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+`
+	b := hugolib.Test(t, files)
+
+	b.RunPublishedSearchJS("public/_search", `
+		for (const q of ['minify', 'minified', 'minification']) {
+			assert.equal((await s.search(q)).total, 1, q);
+		}
+	`)
+}
