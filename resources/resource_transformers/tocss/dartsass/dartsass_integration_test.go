@@ -591,35 +591,35 @@ T1: {{ $r.Content }}
 	b.AssertLogMatches(`Dart Sass: .*assets.*main.scss:14:0: number`)
 }
 
-// Note: This test is more or less duplicated in both of the SCSS packages (libsass and dartsass).
-func TestBootstrap(t *testing.T) {
+// A relative import in one module resolving to a file mounted from another,
+// as in the Bootstrap SCSS Hugo module.
+// See issue 12178.
+func TestTransformImportAcrossModuleMounts(t *testing.T) {
 	t.Parallel()
 	if !dartsass.Supports() {
 		t.Skip()
 	}
-	if !htesting.IsCI() {
-		t.Skip("skip (slow) test in non-CI environment")
-	}
 
 	files := `
 -- hugo.toml --
-disableKinds = ["term", "taxonomy", "section", "page"]
-[module]
 [[module.imports]]
-path="github.com/gohugoio/hugo-mod-bootstrap-scss/v5"
--- go.mod --
-module github.com/gohugoio/tests/testHugoModules
+path = "lib"
+[[module.imports.mounts]]
+source = "scss"
+target = "assets/scss/lib"
 -- assets/scss/main.scss --
-@import "bootstrap/bootstrap";
+@import "lib/lib";
+-- assets/scss/lib/vendor/_foo.scss --
+.foo { color: red; }
+-- themes/lib/scss/lib.scss --
+@import "vendor/foo";
 -- layouts/home.html --
-{{ $cssOpts := (dict "transpiler" "dartsass" ) }}
-{{ $r := resources.Get "scss/main.scss" |  toCSS $cssOpts }}
-Styles: {{ $r.RelPermalink }}
-		`
+{{ (resources.Get "scss/main.scss" | toCSS (dict "transpiler" "dartsass")).Content }}
+`
 
 	b := hugolib.Test(t, files, hugolib.TestOptOsFs())
 
-	b.AssertFileContent("public/index.html", "Styles: /scss/main.css")
+	b.AssertFileContent("public/index.html", ".foo {\n  color: red;\n}")
 }
 
 // Issue 12849
@@ -722,7 +722,7 @@ h3 { color: rgb(color.channel(#ccc, "red", $space: rgb), 0, 0); }
 -- node_modules/foo/deprecated.scss --
 @use "sass:color";
 h1 { color: rgb(color.channel(#eee, "red", $space: rgb), 0, 0); }
-h2 { color: rgb(color.red(#ddd), 0, 0); } // deprecated
+h2 { color: rgb(nth(221 0 0, 1), 0, 0); } // deprecated
 `
 
 	expectedCSS := "h1{color:#e00}h2{color:#d00}h3{color:#c00}"
@@ -732,8 +732,8 @@ h2 { color: rgb(color.red(#ddd), 0, 0); } // deprecated
 	b := hugolib.Test(t, f, hugolib.TestOptWarn(), hugolib.TestOptOsFs())
 	b.AssertFileContent("public/index.html", expectedCSS)
 	b.AssertLogContains(
-		"WARN  Dart Sass: DEPRECATED [color-functions]",
-		"color.red() is deprecated",
+		"WARN  Dart Sass: DEPRECATED [global-builtin]",
+		"Use list.nth instead.",
 	)
 
 	// Do not silence dependency deprecation warnings (explicit).
@@ -741,8 +741,8 @@ h2 { color: rgb(color.red(#ddd), 0, 0); } // deprecated
 	b = hugolib.Test(t, f, hugolib.TestOptWarn(), hugolib.TestOptOsFs())
 	b.AssertFileContent("public/index.html", expectedCSS)
 	b.AssertLogContains(
-		"WARN  Dart Sass: DEPRECATED [color-functions]",
-		"color.red() is deprecated",
+		"WARN  Dart Sass: DEPRECATED [global-builtin]",
+		"Use list.nth instead.",
 	)
 
 	// Silence dependency deprecation warnings.
@@ -753,12 +753,13 @@ h2 { color: rgb(color.red(#ddd), 0, 0); } // deprecated
 
 	// Make sure that we are not silencing non-dependency deprecation warnings.
 	f = strings.ReplaceAll(files, "KVPAIR", `"silenceDependencyDeprecations" true`)
-	f = strings.ReplaceAll(f, "// COMMENT", "h4 { color: rgb(0, color.green(#bbb), 0); }")
+	f = strings.ReplaceAll(f, "// COMMENT", "h4 { color: rgb(0, map-get((g: 187), g), 0); }")
 	b = hugolib.Test(t, f, hugolib.TestOptWarn(), hugolib.TestOptOsFs())
 	b.AssertFileContent("public/index.html", expectedCSS+"h4{color:#0b0}")
 	b.AssertLogContains(
-		"WARN  Dart Sass: DEPRECATED [color-functions]",
-		"color.green() is deprecated",
+		"WARN  Dart Sass: DEPRECATED [global-builtin]",
+		"Use map.get instead.",
+		"! Use list.nth instead.",
 	)
 }
 
