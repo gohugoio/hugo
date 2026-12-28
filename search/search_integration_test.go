@@ -2160,6 +2160,67 @@ giraffe
 	}
 }
 
+func TestSearchBuildRenderAndOutputs(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+-- content/always.md --
+---
+title: "Always"
+---
+zebra
+-- content/render-never.md --
+---
+title: "Render Never"
+build:
+  render: never
+---
+walrus
+-- content/render-link.md --
+---
+title: "Render Link"
+build:
+  render: link
+---
+koala
+-- content/rss-only.md --
+---
+title: "RSS Only"
+outputs: ["rss"]
+---
+otter
+-- layouts/all.html --
+{{ .Title }}|{{ .Content }}
+-- layouts/all.xml --
+{{ .Title }}|{{ .Content }}
+`
+
+	b := hugolib.TestRunning(t, files)
+
+	b.AssertFileExists("public/always/index.html", true)
+	b.AssertFileExists("public/render-never/index.html", false)
+	b.AssertFileExists("public/render-link/index.html", false)
+	b.AssertFileExists("public/rss-only/index.html", false)
+	b.AssertFileExists("public/rss-only/index.xml", true)
+	b.AssertFileContent("public/_search/meta.json", "zebra", "! walrus", "! koala", "! otter")
+
+	b.EditFileReplaceAll("content/render-link.md", "render: link", "render: always").Build()
+	b.AssertFileContent("public/_search/meta.json", "zebra", "koala", "! walrus", "! otter")
+
+	b.EditFileReplaceAll("content/render-link.md", "render: always", "render: link").Build()
+	b.AssertFileContent("public/_search/meta.json", "zebra", "! koala", "! walrus", "! otter")
+
+	b.EditFileReplaceAll("content/rss-only.md", `outputs: ["rss"]`, `outputs: ["html", "rss"]`).Build()
+	b.AssertFileContent("public/_search/meta.json", "zebra", "otter", "! koala", "! walrus")
+
+	b.EditFileReplaceAll("content/rss-only.md", `outputs: ["html", "rss"]`, `outputs: ["rss"]`).Build()
+	b.AssertFileContent("public/_search/meta.json", "zebra", "! otter", "! koala", "! walrus")
+}
+
 // See issue 15892.
 func TestSearchTypeAheadMatchesTypedWord(t *testing.T) {
 	t.Parallel()
