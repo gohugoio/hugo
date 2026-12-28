@@ -15,9 +15,7 @@ package output
 
 import (
 	"fmt"
-	"reflect"
 	"sort"
-	"strings"
 
 	"github.com/gohugoio/hugo/common/hmaps"
 	"github.com/gohugoio/hugo/config"
@@ -28,13 +26,16 @@ import (
 // OutputFormatConfig configures a single output format.
 type OutputFormatConfig struct {
 	// The MediaType string. This must be a configured media type.
-	MediaType string
-	Format
+	MediaType string `json:"mediaType"`
+
+	FormatCommon `mapstructure:",squash"`
 }
 
 var defaultOutputFormat = Format{
-	BaseName: "index",
-	Rel:      "alternate",
+	FormatCommon: FormatCommon{
+		BaseName: "index",
+		Rel:      "alternate",
+	},
 }
 
 func DecodeConfig(mediaTypes media.Types, in any) (*config.ConfigNamespace[map[string]OutputFormatConfig, Formats], error) {
@@ -79,8 +80,8 @@ func DecodeConfig(mediaTypes media.Types, in any) (*config.ConfigNamespace[map[s
 		docm := make(map[string]OutputFormatConfig, len(f))
 		for _, ff := range f {
 			docm[ff.Name] = OutputFormatConfig{
-				MediaType: ff.MediaType.Type,
-				Format:    ff,
+				MediaType:    ff.MediaType.Type,
+				FormatCommon: ff.FormatCommon,
 			}
 		}
 
@@ -91,53 +92,25 @@ func DecodeConfig(mediaTypes media.Types, in any) (*config.ConfigNamespace[map[s
 	return config.DecodeNamespace[map[string]OutputFormatConfig](in, buildConfig)
 }
 
+// decode decodes input on top of the values in output.
 func decode(mediaTypes media.Types, input any, output *Format) error {
-	config := &mapstructure.DecoderConfig{
-		Metadata:         nil,
-		Result:           output,
-		WeaklyTypedInput: true,
-		DecodeHook: func(a reflect.Type, b reflect.Type, c any) (any, error) {
-			if a.Kind() == reflect.Map {
-				dataVal := reflect.Indirect(reflect.ValueOf(c))
-				for _, key := range dataVal.MapKeys() {
-					keyStr, ok := key.Interface().(string)
-					if !ok {
-						// Not a string key
-						continue
-					}
-					if strings.EqualFold(keyStr, "mediaType") {
-						// If mediaType is a string, look it up and replace it
-						// in the map.
-						vv := dataVal.MapIndex(key)
-						vvi := vv.Interface()
+	// Leave MediaType empty so we only look it up if it's set in input.
+	// The built-in formats do not use the configured media types by default.
+	conf := OutputFormatConfig{FormatCommon: output.FormatCommon}
 
-						switch vviv := vvi.(type) {
-						case media.Type:
-						// OK
-						case string:
-							mediaType, found := mediaTypes.GetByType(vviv)
-							if !found {
-								return c, fmt.Errorf("media type %q not found", vviv)
-							}
-							dataVal.SetMapIndex(key, reflect.ValueOf(mediaType))
-						default:
-							return nil, fmt.Errorf("invalid output format configuration; wrong type for media type, expected string (e.g. text/html), got %T", vvi)
-						}
-					}
-				}
-			}
-			return c, nil
-		},
-	}
-
-	decoder, err := mapstructure.NewDecoder(config)
-	if err != nil {
-		return err
-	}
-
-	if err = decoder.Decode(input); err != nil {
+	if err := mapstructure.WeakDecode(input, &conf); err != nil {
 		return fmt.Errorf("failed to decode output format configuration: %w", err)
 	}
+
+	if conf.MediaType != "" {
+		mediaType, found := mediaTypes.GetByType(conf.MediaType)
+		if !found {
+			return fmt.Errorf("failed to decode output format configuration: media type %q not found", conf.MediaType)
+		}
+		output.MediaType = mediaType
+	}
+
+	output.FormatCommon = conf.FormatCommon
 
 	return nil
 }

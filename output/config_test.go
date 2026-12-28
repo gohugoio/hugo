@@ -14,6 +14,7 @@
 package output
 
 import (
+	"encoding/json"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -95,4 +96,48 @@ func TestDecodeConfig(t *testing.T) {
 			test.assert(t, test.name, result.Config)
 		}
 	}
+}
+
+func TestDecodeConfigDoesNotMutateInput(t *testing.T) {
+	c := qt.New(t)
+
+	in := map[string]any{
+		"myformat": map[string]any{
+			"mediatype": "application/json",
+		},
+	}
+
+	_, err := DecodeConfig(media.DefaultTypes, in)
+	c.Assert(err, qt.IsNil)
+	c.Assert(in, qt.DeepEquals, map[string]any{
+		"myformat": map[string]any{
+			"mediatype": "application/json",
+		},
+	})
+}
+
+func TestDecodeConfigMarshalJSON(t *testing.T) {
+	c := qt.New(t)
+
+	conf, err := DecodeConfig(media.DefaultTypes, map[string]any{
+		"myformat": map[string]any{
+			"mediaType": "APPLICATION/json",
+			"weight":    "3",
+		},
+		"html": map[string]any{
+			"baseName": "myindex",
+		},
+	})
+	c.Assert(err, qt.IsNil)
+
+	b, err := json.Marshal(conf)
+	c.Assert(err, qt.IsNil)
+	var m map[string]map[string]any
+	c.Assert(json.Unmarshal(b, &m), qt.IsNil)
+
+	c.Assert(m["myformat"]["mediaType"], qt.Equals, "application/json")
+	c.Assert(m["myformat"]["weight"], qt.Equals, 3.0)
+	c.Assert(m["html"]["mediaType"], qt.Equals, "text/html")
+	c.Assert(m["html"]["baseName"], qt.Equals, "myindex")
+	c.Assert(m["html"]["rel"], qt.Equals, "canonical")
 }

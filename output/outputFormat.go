@@ -26,12 +26,17 @@ import (
 // Format represents an output representation, usually to a file on disk.
 // <docsmeta>{ "name": "OutputFormat" }</docsmeta>
 type Format struct {
+	MediaType media.Type `json:"-"`
+
+	FormatCommon
+}
+
+// FormatCommon holds the fields shared by Format and OutputFormatConfig.
+type FormatCommon struct {
 	// The Name is used as an identifier. Internal output formats (i.e. html and rss)
 	// can be overridden by providing a new definition for those types.
 	// <docsmeta>{ "identifiers": ["html", "rss"] }</docsmeta>
 	Name string `json:"-"`
-
-	MediaType media.Type `json:"-"`
 
 	// Must be set to a value when there are two or more conflicting mediatype for the same resource.
 	Path string `json:"path"`
@@ -85,138 +90,168 @@ type Format struct {
 // Built-in output formats.
 var (
 	AMPFormat = Format{
-		Name:          "amp",
-		MediaType:     media.Builtin.HTMLType,
-		BaseName:      "index",
-		Path:          "amp",
-		Rel:           "amphtml",
-		IsHTML:        true,
-		Permalinkable: true,
-		// See https://www.ampproject.org/learn/overview/
+		MediaType: media.Builtin.HTMLType,
+		FormatCommon: FormatCommon{
+			Name:          "amp",
+			BaseName:      "index",
+			Path:          "amp",
+			Rel:           "amphtml",
+			IsHTML:        true,
+			Permalinkable: true,
+			// See https://www.ampproject.org/learn/overview/
+		},
 	}
 
 	CalendarFormat = Format{
-		Name:        "calendar",
-		MediaType:   media.Builtin.CalendarType,
-		IsPlainText: true,
-		Protocol:    "webcal://",
-		BaseName:    "index",
-		Rel:         "alternate",
+		MediaType: media.Builtin.CalendarType,
+		FormatCommon: FormatCommon{
+			Name:        "calendar",
+			IsPlainText: true,
+			Protocol:    "webcal://",
+			BaseName:    "index",
+			Rel:         "alternate",
+		},
 	}
 
 	CSSFormat = Format{
-		Name:           "css",
-		MediaType:      media.Builtin.CSSType,
-		BaseName:       "styles",
-		IsPlainText:    true,
-		Rel:            "stylesheet",
-		NotAlternative: true,
+		MediaType: media.Builtin.CSSType,
+		FormatCommon: FormatCommon{
+			Name:           "css",
+			BaseName:       "styles",
+			IsPlainText:    true,
+			Rel:            "stylesheet",
+			NotAlternative: true,
+		},
 	}
 	CSVFormat = Format{
-		Name:        "csv",
-		MediaType:   media.Builtin.CSVType,
-		BaseName:    "index",
-		IsPlainText: true,
-		Rel:         "alternate",
+		MediaType: media.Builtin.CSVType,
+		FormatCommon: FormatCommon{
+			Name:        "csv",
+			BaseName:    "index",
+			IsPlainText: true,
+			Rel:         "alternate",
+		},
 	}
 
 	HTMLFormat = Format{
-		Name:          "html",
-		MediaType:     media.Builtin.HTMLType,
-		BaseName:      "index",
-		Rel:           "canonical",
-		IsHTML:        true,
-		Permalinkable: true,
+		MediaType: media.Builtin.HTMLType,
+		FormatCommon: FormatCommon{
+			Name:          "html",
+			BaseName:      "index",
+			Rel:           "canonical",
+			IsHTML:        true,
+			Permalinkable: true,
 
-		// Weight will be used as first sort criteria. HTML will, by default,
-		// be rendered first, but set it to 10 so it's easy to put one above it.
-		Weight: 10,
+			// Weight will be used as first sort criteria. HTML will, by default,
+			// be rendered first, but set it to 10 so it's easy to put one above it.
+			Weight: 10,
+		},
 	}
 
 	// Alias is the output format used for alias redirects.
 	AliasHTMLFormat = Format{
-		Name:          "alias",
-		MediaType:     media.Builtin.HTMLType,
-		IsHTML:        true,
-		Ugly:          true,
-		Permalinkable: false,
+		MediaType: media.Builtin.HTMLType,
+		FormatCommon: FormatCommon{
+			Name:          "alias",
+			IsHTML:        true,
+			Ugly:          true,
+			Permalinkable: false,
+		},
 	}
 
 	MarkdownFormat = Format{
-		Name:        "markdown",
-		MediaType:   media.Builtin.MarkdownType,
-		BaseName:    "index",
-		Rel:         "alternate",
-		IsPlainText: true,
+		MediaType: media.Builtin.MarkdownType,
+		FormatCommon: FormatCommon{
+			Name:        "markdown",
+			BaseName:    "index",
+			Rel:         "alternate",
+			IsPlainText: true,
+		},
 	}
 
 	JSONFormat = Format{
-		Name:        "json",
-		MediaType:   media.Builtin.JSONType,
-		BaseName:    "index",
-		IsPlainText: true,
-		Rel:         "alternate",
+		MediaType: media.Builtin.JSONType,
+		FormatCommon: FormatCommon{
+			Name:        "json",
+			BaseName:    "index",
+			IsPlainText: true,
+			Rel:         "alternate",
+		},
 	}
 
 	WebAppManifestFormat = Format{
-		Name:           "webappmanifest",
-		MediaType:      media.Builtin.WebAppManifestType,
-		BaseName:       "manifest",
-		IsPlainText:    true,
-		NotAlternative: true,
-		Rel:            "manifest",
+		MediaType: media.Builtin.WebAppManifestType,
+		FormatCommon: FormatCommon{
+			Name:           "webappmanifest",
+			BaseName:       "manifest",
+			IsPlainText:    true,
+			NotAlternative: true,
+			Rel:            "manifest",
+		},
 	}
 
 	RobotsTxtFormat = Format{
-		Name:        "robots",
-		MediaType:   media.Builtin.TextType,
-		BaseName:    "robots",
-		IsPlainText: true,
-		Root:        true,
-		Rel:         "alternate",
+		MediaType: media.Builtin.TextType,
+		FormatCommon: FormatCommon{
+			Name:        "robots",
+			BaseName:    "robots",
+			IsPlainText: true,
+			Root:        true,
+			Rel:         "alternate",
+		},
 	}
 
 	RSSFormat = Format{
-		Name:      "rss",
 		MediaType: media.Builtin.RSSType,
-		BaseName:  "index",
-		NoUgly:    true,
-		Rel:       "alternate",
+		FormatCommon: FormatCommon{
+			Name:     "rss",
+			BaseName: "index",
+			NoUgly:   true,
+			Rel:      "alternate",
+		},
 	}
 
 	SitemapFormat = Format{
-		Name:      "sitemap",
 		MediaType: media.Builtin.XMLType,
-		BaseName:  "sitemap",
-		Ugly:      true,
-		Rel:       "sitemap",
+		FormatCommon: FormatCommon{
+			Name:     "sitemap",
+			BaseName: "sitemap",
+			Ugly:     true,
+			Rel:      "sitemap",
+		},
 	}
 
 	SitemapIndexFormat = Format{
-		Name:      "sitemapindex",
 		MediaType: media.Builtin.XMLType,
-		BaseName:  "sitemap",
-		Ugly:      true,
-		Root:      true,
-		Rel:       "sitemap",
+		FormatCommon: FormatCommon{
+			Name:     "sitemapindex",
+			BaseName: "sitemap",
+			Ugly:     true,
+			Root:     true,
+			Rel:      "sitemap",
+		},
 	}
 
 	GotmplFormat = Format{
-		Name:           "gotmpl",
-		MediaType:      media.Builtin.GotmplType,
-		IsPlainText:    true,
-		NotAlternative: true,
+		MediaType: media.Builtin.GotmplType,
+		FormatCommon: FormatCommon{
+			Name:           "gotmpl",
+			IsPlainText:    true,
+			NotAlternative: true,
+		},
 	}
 
 	// I'm not sure having a 404 format is a good idea,
 	// for one, we would want to have multiple formats for this.
 	HTTPStatus404HTMLFormat = Format{
-		Name:           "404",
-		MediaType:      media.Builtin.HTMLType,
-		NotAlternative: true,
-		Ugly:           true,
-		IsHTML:         true,
-		Permalinkable:  true,
+		MediaType: media.Builtin.HTMLType,
+		FormatCommon: FormatCommon{
+			Name:           "404",
+			NotAlternative: true,
+			Ugly:           true,
+			IsHTML:         true,
+			Permalinkable:  true,
+		},
 	}
 )
 
