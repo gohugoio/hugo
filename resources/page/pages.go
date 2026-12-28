@@ -18,9 +18,13 @@ import (
 	"math/rand"
 
 	"github.com/gohugoio/hugo/compare"
+	"github.com/gohugoio/hugo/identity"
 
 	"github.com/gohugoio/hugo/resources/resource"
 )
+
+// SectionDatesIdentity changes when the aggregated dates of a branch page change.
+const SectionDatesIdentity = identity.StringIdentity("__hugo_section_dates")
 
 // Pages is a slice of Page objects. This is the most common list type in Hugo.
 type Pages []Page

@@ -948,7 +948,7 @@ func (sa *sitePagesAssembler) trackDatesChange(wctx *doctree.WalkContext[content
 	wctx.HooksPost().Push(
 		func() error {
 			if !p.m.pageConfig.Dates.Equal(p.m.datesPrevious) {
-				sa.assembleChanges.Add(p)
+				sa.assembleChanges.Add(p, page.SectionDatesIdentity)
 			}
 			return nil
 		},

@@ -2748,3 +2748,41 @@ func TestRebuildAggregatedDatesEditBody(t *testing.T) {
 	b.AssertFileContent("public/a/p/index.html", "P|2024-04-03|Edited")
 	b.AssertRenderCountPage(1)
 }
+
+// See issue 15880.
+func TestRebuildPickedSectionsOnDateChange(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "404"]
+disableLiveReload = true
+-- content/a/_index.md --
+---
+title: A
+---
+-- content/b/_index.md --
+---
+title: B
+---
+-- content/a/p.md --
+---
+date: 2024-01-01
+---
+-- content/b/q.md --
+---
+date: 2024-01-02
+---
+-- layouts/home.html --
+index={{ (index site.Sections 0).Title }}|first={{ range first 1 site.Sections }}{{ .Title }}{{ end }}|
+-- layouts/section.html --
+{{ .Title }}
+-- layouts/page.html --
+{{ .Title }}
+`
+
+	b := TestRunning(t, files)
+	b.AssertFileContent("public/index.html", "index=B|first=B|")
+	b.EditFileReplaceAll("content/a/p.md", "2024-01-01", "2024-01-03").Build()
+	b.AssertFileContent("public/index.html", "index=A|first=A|")
+}

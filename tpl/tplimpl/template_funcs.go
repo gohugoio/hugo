@@ -326,6 +326,19 @@ func (t *templateExecHelper) OnCalled(ctx context.Context, tmpl texttemplate.Pre
 	// This switch is mostly for speed.
 	switch name {
 	case "Unmarshal":
+	case "after", "first", "index", "last", "where":
+		// The pages picked depend on the order of the list they were picked from.
+		if len(args) > 0 && t.watching {
+			if idm := tpl.Context.GetDependencyManagerInCurrentScope(ctx); idm != nil {
+				for _, arg := range args {
+					if _, ok := arg.Interface().(page.Pages); ok {
+						idm.AddIdentity(page.SectionDatesIdentity)
+						break
+					}
+				}
+			}
+		}
+		return
 	default:
 		return
 	}
