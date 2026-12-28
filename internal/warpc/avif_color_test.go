@@ -12,7 +12,7 @@ import (
 )
 
 func TestAvifColorPropertyPreservation(t *testing.T) {
-	htesting.SkipSlowWasmTestOn32Bit(t)
+	htesting.SkipSlowWasmTest(t)
 
 	if testing.Short() {
 		t.Skip("Skipping in short mode")

@@ -214,11 +214,11 @@ func Is32Bit() bool {
 	return strconv.IntSize == 32
 }
 
-// SkipSlowWasmTestOn32Bit skips heavy WebAssembly tests on 32-bit,
-// where Wazero falls back to its (much slower) interpreter.
-func SkipSlowWasmTestOn32Bit(t testing.TB) {
-	if Is32Bit() {
-		t.Skip("skipping slow Wasm test on 32-bit")
+// SkipSlowWasmTest skips heavy WebAssembly tests on architectures not supported by
+// Wazero's compiler, where it falls back to its (much slower) interpreter.
+func SkipSlowWasmTest(t testing.TB) {
+	if runtime.GOARCH != "amd64" && runtime.GOARCH != "arm64" {
+		t.Skipf("skipping slow Wasm test on %s", runtime.GOARCH)
 	}
 }
 

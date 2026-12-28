@@ -24,7 +24,7 @@ import (
 )
 
 func TestWebPMisc(t *testing.T) {
-	htesting.SkipSlowWasmTestOn32Bit(t)
+	htesting.SkipSlowWasmTest(t)
 
 	files := `
 -- assets/sunrise.webp --
@@ -52,7 +52,7 @@ ImageConfig: {{ printf "%d/%d" $ic.Width $ic.Height }}|
 }
 
 func TestWebPEncodeGrayscale(t *testing.T) {
-	htesting.SkipSlowWasmTestOn32Bit(t)
+	htesting.SkipSlowWasmTest(t)
 
 	files := `
 -- assets/gopher.png --
@@ -94,7 +94,7 @@ Resized RelPermalink: {{ $resized.RelPermalink }}|
 
 // This test isn't great, but we have golden tests to verify the output itself.
 func TestWebPAnimation(t *testing.T) {
-	htesting.SkipSlowWasmTestOn32Bit(t)
+	htesting.SkipSlowWasmTest(t)
 
 	files := `
 -- hugo.toml --
