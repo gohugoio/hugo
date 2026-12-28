@@ -61,3 +61,31 @@ func TestScanner(t *testing.T) {
 	c.Assert(scan("<b"), qt.Equals, "<b>@0")
 	c.Assert(scan("a <"), qt.Equals, "")
 }
+
+func TestLookupAttribute(t *testing.T) {
+	c := qt.New(t)
+
+	for _, test := range []struct {
+		tag, name, value string
+		found            bool
+	}{
+		{`<p>`, "p", "", false},
+		{`<p class="a b">`, "class", "a b", true},
+		{`<p CLASS = 'a>b' id=c>`, "class", "a>b", true},
+		{`<p CLASS = 'a>b' id=c>`, "id", "c", true},
+		{`<p title="id=x">`, "id", "", false},
+		{`<p data-id="x">`, "id", "", false},
+		{`<p hidden id="a&amp;b"/>`, "id", "a&b", true},
+		{`<p hidden/>`, "hidden", "", true},
+		{`<p id=a id=b>`, "id", "a", true},
+		{`<p ="x" id=a>`, "id", "a", true},
+		{`<p id="a`, "id", "a", true},
+		{`<p id=`, "id", "", true},
+		{`<p title="a`, "id", "", false},
+		{`<p title="`, "id", "", false},
+	} {
+		value, found := LookupAttribute(test.tag, test.name)
+		c.Assert(found, qt.Equals, test.found, qt.Commentf(test.tag))
+		c.Assert(value, qt.Equals, test.value, qt.Commentf(test.tag))
+	}
+}
