@@ -15,6 +15,7 @@ package search_test
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -2026,4 +2027,74 @@ Run brew install hugo.
 		const rSpan2 = await s.search('"Getting Installation"');
 		assert.equal(rSpan2.total, 0);
 	`)
+}
+
+// See issue 15893.
+func TestSearchExcludeSelectors(t *testing.T) {
+	t.Parallel()
+
+	filesTemplate := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[markup.goldmark.parser.attribute]
+block = true
+[search]
+enable = true
+FRAGMENTS
+SELECTORS
+-- content/p1.md --
+---
+title: "P1"
+---
+Intro.
+
+| Foo |
+|-----|
+| tablecell |
+{data-hugo-search-exclude=true}
+
+## Section {#section}
+
+Outro.
+
+§§§go
+gocode
+§§§
+
+§§§
+plaincode
+§§§
+-- layouts/home.html --
+{{ .Title }}
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+`
+
+	for _, fragments := range []string{"", "fragments = true"} {
+		for _, test := range []struct {
+			selectors string
+			excluded  []string
+		}{
+			{``, []string{"tablecell"}},
+			{`excludeSelectors = []`, nil},
+			{`excludeSelectors = ["pre"]`, []string{"gocode", "plaincode"}},
+			{`excludeSelectors = ["[data-hugo-search-exclude]", ".highlight"]`, []string{"tablecell", "gocode"}},
+		} {
+			files := strings.NewReplacer("FRAGMENTS", fragments, "SELECTORS", test.selectors).Replace(filesTemplate)
+			b := hugolib.Test(t, files)
+
+			b.AssertFileContent("public/p1/index.html", "tablecell", "gocode", "plaincode")
+			// This includes the snippets.
+			meta := b.FileContent("public/_search/meta.json")
+			for _, w := range []string{"Intro", "Outro", "tablecell", "gocode", "plaincode"} {
+				b.Assert(strings.Contains(meta, w), qt.Equals, !slices.Contains(test.excluded, w), qt.Commentf("%s: %s: %s", fragments, test.selectors, w))
+			}
+		}
+	}
+
+	files := strings.NewReplacer("FRAGMENTS", "", "SELECTORS", `excludeSelectors = ["div > pre"]`).Replace(filesTemplate)
+	_, err := hugolib.TestE(t, files)
+	qt.Assert(t, err, qt.ErrorMatches, `.*invalid search\.excludeSelectors\[0\]: unsupported selector "div > pre".*`)
 }
