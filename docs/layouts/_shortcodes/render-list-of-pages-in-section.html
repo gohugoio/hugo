@@ -52,7 +52,7 @@ if any of the pages in the filter do not exist.
 					(and (eq $filterType "exclude") (not (in $filteredPages $page)))
 					(eq $filterType "none")
 				}}
-					{{- $linkTitle := .LinkTitle }}
+					{{- $linkTitle := cond .Params.isFunctionOrMethod .Title .LinkTitle }}
 					{{- with $titlePrefix }}
 						{{- $linkTitle = printf "%s%s" . $linkTitle }}
 					{{- end }}

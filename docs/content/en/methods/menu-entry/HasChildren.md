@@ -1,42 +1,43 @@
 ---
 title: HasChildren
 description: Reports whether the given menu entry has child menu entries.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     returnType: bool
     signatures: [MENUENTRY.HasChildren]
 ---
 
-Use the `HasChildren` method when rendering a nested menu.
+## Usage
 
-With this project configuration:
+The `HasChildren` method on a `MenuEntry` object reports whether the given menu entry has child menu entries. Use the [`Children`][] method to get the child entries.
+
+## Examples
+
+This example uses the following menu definition:
 
 {{< code-toggle file=hugo >}}
 [[menus.main]]
-name = 'Products'
-pageRef = '/product'
+name = 'About'
+pageRef = '/about'
 weight = 10
+
+[[menus.main]]
+name = 'Products'
+pageRef = '/products'
+weight = 20
 
 [[menus.main]]
 name = 'Product 1'
 pageRef = '/products/product-1'
 parent = 'Products'
 weight = 1
-
-[[menus.main]]
-name = 'Product 2'
-pageRef = '/products/product-2'
-parent = 'Products'
-weight = 2
 {{< /code-toggle >}}
 
-And this template:
+This template renders a nested list only for the entries that have children:
 
 ```go-html-template
 <ul>
-  {{ range .Site.Menus.main }}
+  {{ range site.Menus.main }}
     <li>
       <a href="{{ .URL }}">{{ .Name }}</a>
       {{ if .HasChildren }}
@@ -51,16 +52,20 @@ And this template:
 </ul>
 ```
 
-Hugo renders this HTML:
+Hugo renders this to:
 
 ```html
 <ul>
   <li>
+    <a href="/about/">About</a>
+  </li>
+  <li>
     <a href="/products/">Products</a>
     <ul>
       <li><a href="/products/product-1/">Product 1</a></li>
-      <li><a href="/products/product-2/">Product 2</a></li>
     </ul>
   </li>
 </ul>
 ```
+
+[`Children`]: /methods/menu-entry/children/

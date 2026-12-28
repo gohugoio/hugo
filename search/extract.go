@@ -30,7 +30,7 @@ type ExtractedSection struct {
 	Anchor      string
 	Title       string
 	LocalCrumbs []string
-	Headings    string
+	Headings    []string
 	Body        string
 }
 
@@ -53,7 +53,7 @@ func ExtractHTML(htmlStr string, fragments bool) []ExtractedSection {
 		curAnchor   string
 		curTitle    string
 		curCrumbs   []string
-		curHeadings strings.Builder
+		curHeadings []string
 		curBody     strings.Builder
 
 		stack     []crumbEntry
@@ -69,18 +69,17 @@ func ExtractHTML(htmlStr string, fragments bool) []ExtractedSection {
 
 	flushSection := func() {
 		body := collapseWhitespace(curBody.String())
-		headings := collapseWhitespace(curHeadings.String())
-		if curAnchor != "" || body != "" || headings != "" {
+		if curAnchor != "" || body != "" || len(curHeadings) > 0 {
 			sections = append(sections, ExtractedSection{
 				Anchor:      curAnchor,
 				Title:       curTitle,
 				LocalCrumbs: slices.Clone(curCrumbs),
-				Headings:    headings,
+				Headings:    curHeadings,
 				Body:        body,
 			})
 		}
 		curBody.Reset()
-		curHeadings.Reset()
+		curHeadings = nil
 	}
 
 	popToLevel := func(level int) {
@@ -126,7 +125,6 @@ func ExtractHTML(htmlStr string, fragments bool) []ExtractedSection {
 
 			if isBlockTag(a) {
 				appendSpace(&curBody)
-				appendSpace(&curHeadings)
 			}
 
 			if tt == html.StartTagToken {
@@ -175,8 +173,7 @@ func ExtractHTML(htmlStr string, fragments bool) []ExtractedSection {
 						popToLevel(headingLevel)
 						stack = append(stack, crumbEntry{level: headingLevel, text: text})
 					}
-					appendSpace(&curHeadings)
-					curHeadings.WriteString(text)
+					curHeadings = append(curHeadings, text)
 				}
 				continue
 			}

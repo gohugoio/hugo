@@ -1,8 +1,7 @@
 ---
 title: strings.ToLower
+linkTitle: ToLower
 description: Returns the given string, converting all characters to lowercase.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     aliases: [lower]
@@ -10,6 +9,12 @@ params:
     signatures: [strings.ToLower STRING]
 ---
 
+## Usage
+
+The `strings.ToLower` function returns the given string, converting all characters to lowercase.
+
+## Examples
+
 ```go-html-template
-{{ lower "BatMan" }} → batman
+{{ strings.ToLower "BatMan" }} → batman
 ```

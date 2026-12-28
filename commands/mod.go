@@ -279,9 +279,6 @@ Run "go help get" for more information. All flags available for "go get" is also
 							return err
 						}
 
-						rootMod := rootConf.configs.Base.Module
-						rootSec := rootConf.configs.Base.Security
-
 						return filepath.Walk(dirname, func(path string, info os.FileInfo, err error) error {
 							if err != nil {
 								return err
@@ -301,9 +298,8 @@ Run "go help get" for more information. All flags available for "go get" is also
 									cfg.Set("workingDir", dir)
 									conf, err = r.ConfigFromProvider(
 										configKey{
-											counter:           r.configVersionID.Add(1),
-											overrideModuleEnv: &rootMod,
-											overrideSecurity:  &rootSec,
+											counter:         r.configVersionID.Add(1),
+											invokingConfigs: rootConf.configs,
 										},
 										flagsToCfg(cd, cfg),
 									)

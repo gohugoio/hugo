@@ -1,8 +1,6 @@
 ---
 title: Sitemap
 description: Returns the sitemap settings for the given page as defined in front matter, falling back to the sitemap settings as defined in your project configuration.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     returnType: config.SitemapConfig
@@ -30,7 +28,7 @@ Use these methods on the `Sitemap` object.
   ```
 
 `Priority`
-: (`float`) The priority of a page relative to any other page on the site. Valid values range from 0.0 to 1.0. With the default value of `-1` Hugo will omit this field from the sitemap. See [details][prioritydef].
+: (`float64`) The priority of a page relative to any other page on the site. Valid values are in the range `[0, 1]`. With the default value of `-1` Hugo will omit this field from the sitemap. See [details][prioritydef].
 
   ```go-html-template
   {{ .Sitemap.Priority }}
@@ -38,7 +36,7 @@ Use these methods on the `Sitemap` object.
 
 ## Example
 
-With this project configuration:
+This example uses this project configuration:
 
 {{< code-toggle file=hugo >}}
 [sitemap]

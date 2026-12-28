@@ -36,7 +36,6 @@ methods_page_multilingual:
   - /methods/page/alltranslations
   - /methods/page/istranslated
   - /methods/page/language
-  - /methods/page/translationkey
   - /methods/page/translations
 methods_page_page_collections:
   - /methods/page/pages
@@ -89,5 +88,5 @@ methods_resource_image_processing:
   - /methods/resource/fill
   - /methods/resource/filter
   - /methods/resource/fit
-  - /methods/resource/fit
+  - /methods/resource/process
   - /methods/resource/resize

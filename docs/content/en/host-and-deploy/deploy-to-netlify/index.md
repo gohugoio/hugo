@@ -1,8 +1,6 @@
 ---
 title: Deploy to Netlify
 description: Deploy your project to Netlify.
-categories: []
-keywords: []
 ---
 
 Use these instructions to enable continuous deployment from a GitHub repository. The same general steps apply for other Git providers such as GitLab or Bitbucket.
@@ -11,7 +9,7 @@ Use these instructions to enable continuous deployment from a GitHub repository.
 
 ## Prerequisites
 
-Please complete the following tasks before continuing:
+Complete the following tasks before continuing:
 
 1. [Create](https://app.netlify.com/signup) a Netlify account.
 1. [Log in](https://app.netlify.com/login) to your Netlify account.
@@ -25,13 +23,13 @@ Please complete the following tasks before continuing:
 ## Procedure
 
 Step 1
-: Create a `netlify.toml` file in the root of your project, adjusting the tool versions and time zone as needed.
+: Create a `netlify.toml` file in the root of your project, adjusting the tool versions and [build time zone](#build-time-zone) as needed.
 
   ```toml {file="netlify.toml" copy=true}
   [build.environment]
-  GO_VERSION = "1.27.1"
-  HUGO_VERSION = "0.167.0"
-  NODE_VERSION = "24.21.0"
+  GO_VERSION = "1.27.5"
+  HUGO_VERSION = "0.173.1"
+  NODE_VERSION = "26.15.1"
   TZ = "Europe/Oslo"
 
   [build]
@@ -46,10 +44,10 @@ Step 1
 
   ```toml {file="netlify.toml" copy=true}
   [build.environment]
-  DART_SASS_VERSION = "1.105.0"
-  GO_VERSION = "1.27.1"
-  HUGO_VERSION = "0.167.0"
-  NODE_VERSION = "24.21.0"
+  DART_SASS_VERSION = "2.3.0"
+  GO_VERSION = "1.27.5"
+  HUGO_VERSION = "0.173.1"
+  NODE_VERSION = "26.15.1"
   TZ = "Europe/Oslo"
 
   [build]
@@ -128,14 +126,20 @@ Step 12
 
 In the future, whenever you push a change from your local Git repository, Netlify will rebuild and deploy your site.
 
+## Build time zone
+
+{{% include "/_common/build-time-zone.md" %}}
+
 ## Related resources
 
 For more information on hosting and managing your site with Netlify, consult the official documentation:
 
 - [General documentation][]
 - [Custom domain setup][]
+- [Custom 404 page][]
 
-[Custom domain setup]: https://docs.netlify.com/domains-https/custom-domains/
+[Custom 404 page]: https://docs.netlify.com/manage/routing/redirects/redirect-options/#custom-404-page-handling
+[Custom domain setup]: https://docs.netlify.com/manage/domains/get-started-with-domains/
 [General documentation]: https://docs.netlify.com/
 [`cacheDir`]: /configuration/all/#cachedir
 [configure file caches]: /configuration/caches/

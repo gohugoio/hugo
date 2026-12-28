@@ -14,14 +14,17 @@
 package tplimpl_test
 
 import (
+	"context"
 	"fmt"
 	"runtime"
 	"strings"
 	"testing"
 
+	qt "github.com/frankban/quicktest"
 	"github.com/gohugoio/hugo/hugolib"
 
 	"github.com/gohugoio/hugo/tpl/internal"
+	"github.com/gohugoio/hugo/tpl/tplimpl"
 )
 
 func TestTemplateFuncsExamples(t *testing.T) {
@@ -75,4 +78,20 @@ title: "**BatMan**"
 	b = hugolib.Test(t, files, hugolib.TestOptOsFs())
 
 	b.AssertFileContent("public/blog/hugo-rocks/index.html", expected...)
+}
+
+func TestTextTemplateParserCallIsDisabled(t *testing.T) {
+	t.Parallel()
+	c := qt.New(t)
+
+	tmpl, err := tplimpl.NewTextTemplateParser().Parse(`{{ if and .a (eq (len .a) 1) }}{{ printf "%s" .a }}{{ end }}{{ call .f }}`, "", "")
+	c.Assert(err, qt.IsNil)
+
+	called := false
+	_, err = tmpl.Execute(context.Background(), map[string]any{
+		"a": "a",
+		"f": func() string { called = true; return "called" },
+	})
+	c.Assert(err, qt.ErrorMatches, ".*error calling call.*")
+	c.Assert(called, qt.IsFalse)
 }

@@ -79,6 +79,12 @@ func (c *BuildClient) Build(opts Options) (api.BuildResult, error) {
 		return api.BuildResult{}, err
 	}
 
+	if opts.Stdin {
+		if err := opts.newInputSourceMapChecker(c.rs.ExecHelper.CheckReadPath).check(opts.Contents, "", opts.ResolveDir); err != nil {
+			return api.BuildResult{}, err
+		}
+	}
+
 	if opts.Inject != nil {
 		// Resolve the absolute filenames.
 		for i, ext := range opts.Inject {

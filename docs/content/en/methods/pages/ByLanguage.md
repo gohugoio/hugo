@@ -1,23 +1,28 @@
 ---
 title: ByLanguage
 description: Returns the given page collection sorted by language.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     returnType: page.Pages
     signatures: [PAGES.ByLanguage]
 ---
 
-When sorting by language, Hugo orders the page collection using the following priority:
+## Usage
 
-1. Language weight (ascending)
-1. Date (descending)
-1. LinkTitle (ascending)
+The `ByLanguage` method on a `Pages` object returns the given page collection sorted by language. To sort in descending order, chain the [`Reverse`][] method.
 
-This method is rarely, if ever, needed. Page collections that already contain multiple languages, such as those returned by the [`Rotate`][], [`Translations`][], or [`AllTranslations`][] methods on a `Page` object, are already sorted by language weight.
+Hugo sorts the page collection using these criteria, in order:
 
-This contrived example aggregates pages from all sites and then sorts them by language:
+1. Language weight, in ascending order, with languages that have a weight of `0` at the end
+1. Date, in descending order
+1. Link title, in ascending order
+1. Language code, in ascending order
+
+You rarely need this method. Page collections that contain more than one language, such as those returned by the [`Rotate`][], [`Translations`][], or [`AllTranslations`][] methods on a `Page` object, are already sorted by language weight.
+
+## Examples
+
+This example adds the pages from every site to a single page collection, then sorts the collection by language:
 
 ```go-html-template
 {{ $p := slice }}
@@ -32,7 +37,7 @@ This contrived example aggregates pages from all sites and then sorts them by la
 {{ end }}
 ```
 
-To sort in descending order:
+Sorting by language in descending order:
 
 ```go-html-template
 {{ range $p.ByLanguage.Reverse }}
@@ -41,5 +46,6 @@ To sort in descending order:
 ```
 
 [`AllTranslations`]: /methods/page/alltranslations/
+[`Reverse`]: /methods/pages/reverse/
 [`Rotate`]: /methods/page/rotate/
 [`Translations`]: /methods/page/translations/

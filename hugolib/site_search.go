@@ -403,7 +403,7 @@ func extractSearchPageInput(ctx context.Context, p *pageState, cfg search.Config
 
 	if cfg.Fields["summary"] > 0 || in.Description == "" {
 		if sum := p.Summary(ctx); sum != "" {
-			in.Summary = html.UnescapeString(tpl.StripHTML(string(sum)))
+			in.Summary = html.UnescapeString(tpl.StripHTML(cfg.StripExcluded(string(sum))))
 		}
 	}
 
@@ -414,9 +414,9 @@ func extractSearchPageInput(ctx context.Context, p *pageState, cfg search.Config
 		}
 		switch v := c.(type) {
 		case template.HTML:
-			in.ContentHTML = string(v)
+			in.ContentHTML = cfg.StripExcluded(string(v))
 		case string:
-			in.ContentHTML = v
+			in.ContentHTML = cfg.StripExcluded(v)
 		}
 	}
 
@@ -430,12 +430,12 @@ func extractSearchPageInput(ctx context.Context, p *pageState, cfg search.Config
 		}
 		if val, _ := page.ParamValue(p, fieldName); val != nil {
 			if in.ExtraFields == nil {
-				in.ExtraFields = make(map[string]string)
+				in.ExtraFields = make(map[string][]string)
 			}
 			if sl := types.ToStringSlicePreserveString(val); len(sl) > 0 {
-				in.ExtraFields[fieldName] = strings.Join(sl, " ")
+				in.ExtraFields[fieldName] = sl
 			} else if s := cast.ToString(val); s != "" {
-				in.ExtraFields[fieldName] = s
+				in.ExtraFields[fieldName] = []string{s}
 			}
 		}
 	}

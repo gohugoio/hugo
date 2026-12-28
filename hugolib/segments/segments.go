@@ -45,8 +45,8 @@ type SegmentFilter interface {
 }
 
 type segmentPredicate struct {
-	include predicate.PR[SegmentQuery]
-	exclude predicate.PR[SegmentQuery]
+	include predicate.P[SegmentQuery]
+	exclude predicate.P[SegmentQuery]
 }
 
 type segmentFilter struct {
@@ -57,7 +57,7 @@ type segmentFilter struct {
 // segment excludes it; a single segment that doesn't is enough to keep it.
 func (f segmentFilter) ShouldExcludeCoarse(q SegmentQuery) bool {
 	for _, s := range f.segments {
-		if !s.exclude(q).OK() {
+		if !s.exclude(q) {
 			return false
 		}
 	}
@@ -68,7 +68,7 @@ func (f segmentFilter) ShouldExcludeCoarse(q SegmentQuery) bool {
 // exclude it.
 func (f segmentFilter) ShouldExcludeFine(q SegmentQuery) bool {
 	for _, s := range f.segments {
-		if s.include(q).OK() && !s.exclude(q).OK() {
+		if s.include(q) && !s.exclude(q) {
 			return false
 		}
 	}
@@ -93,12 +93,12 @@ func (b *Segments) compile() error {
 	return nil
 }
 
-func (s *segmentsBuilder) buildOne(f []SegmentMatcherFields) (predicate.PR[SegmentQuery], error) {
+func (s *segmentsBuilder) buildOne(f []SegmentMatcherFields) (predicate.P[SegmentQuery], error) {
 	if f == nil {
 		return nil, nil
 	}
 	var (
-		result  predicate.PR[SegmentQuery]
+		result  predicate.P[SegmentQuery]
 		section predicate.PR[SegmentQuery]
 	)
 
@@ -196,13 +196,11 @@ func (s *segmentsBuilder) buildOne(f []SegmentMatcherFields) (predicate.PR[Segme
 			}
 		}
 
-		if result == nil {
-			result = section
-		} else {
-			result = result.Or(section)
+		if section != nil {
+			// A failed AND in one filter must not stop evaluation of the next.
+			result = result.Or(section.BoolFunc())
+			section = nil
 		}
-		section = nil
-
 	}
 	return result, nil
 }
@@ -251,8 +249,8 @@ func (b *Segments) InitConfig(logger loggers.Logger, _ sitesmatrix.VectorStore, 
 }
 
 var (
-	matchAll     = func(SegmentQuery) predicate.Match { return predicate.True }
-	matchNothing = func(SegmentQuery) predicate.Match { return predicate.False }
+	matchAll     = func(SegmentQuery) bool { return true }
+	matchNothing = func(SegmentQuery) bool { return false }
 )
 
 type SegmentConfig struct {

@@ -1,15 +1,13 @@
 ---
 title: MediaType
 description: Returns a media type object for the given resource.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     returnType: media.Type
     signatures: [RESOURCE.MediaType]
 ---
 
-{{% include "/_common/methods/resource/global-page-remote-resources.md" %}}
+{{% include "/_common/resource-types-note.md" %}}
 
 ## Example
 
@@ -27,4 +25,4 @@ params:
 
 Use these methods on the `MediaType` object.
 
-{{% include "/_common/methods/media-type/core-methods.md" %}}
+{{% include "/_common/media-type-methods.md" %}}

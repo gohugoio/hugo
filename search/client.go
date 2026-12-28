@@ -39,9 +39,12 @@ func BuildClientJS(lang, defaultBase string) (string, error) {
 
 	analyzerJSON, _ := json.Marshal(analyzer.ID())
 	baseJSON, _ := json.Marshal(defaultBase)
+	nativeLettersJSON, _ := json.Marshal(analyzer.nativeLetters)
 
 	fmt.Fprintf(&b, "const ANALYZER_ID = %s;\n", analyzerJSON)
-	fmt.Fprintf(&b, "const DEFAULT_BASE = %s;\n\n", baseJSON)
+	fmt.Fprintf(&b, "const DEFAULT_BASE = %s;\n", baseJSON)
+	fmt.Fprintf(&b, "const NATIVE_LETTERS = %s;\n", nativeLettersJSON)
+	fmt.Fprintf(&b, "const FOLD_FIRST = %t;\n\n", analyzer.foldFirst)
 
 	if alg == "" {
 		b.WriteString("class Stemmer { stem(w) { return w; } }\n\n")

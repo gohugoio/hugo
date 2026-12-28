@@ -224,3 +224,41 @@ func TestMyMinify(t *testing.T) {
 	c.Assert(mDis.Minify(media.Builtin.XMLType, &b, strings.NewReader(" <a/>\n")), qt.IsNil)
 	c.Assert(b.String(), qt.Equals, " <a/>\n")
 }
+
+func TestMyMinifyDoesNotUnescapeInlineScriptAndStyle(t *testing.T) {
+	c := qt.New(t)
+	v := config.New()
+	v.Set("minify", map[string]any{"minifier": "myminify"})
+	m, err := minifiers.New(media.DefaultTypes, output.DefaultFormats, testconfig.GetTestConfig(afero.NewMemMapFs(), v), nil)
+	c.Assert(err, qt.IsNil)
+
+	minify := func(tp media.Type, s string) string {
+		c.Helper()
+		var b bytes.Buffer
+		c.Assert(m.Minify(tp, &b, strings.NewReader(s)), qt.IsNil)
+		return b.String()
+	}
+
+	for _, s := range []string{
+		`<svg><style>.a  { content: "\3cimg onerror=x\3e "; }</style></svg>`,
+		`<svg><style>.a  { content: "\26lt;"; }</style></svg>`,
+		`<svg><script>var a  = "\u0026#34;";</script></svg>`,
+		`<math><style>.a  { content: "\3cimg onerror=x\3e "; }</style></math>`,
+		`<noscript><style>.a  { content: "\3c\2fnoscript\3e "; }</style></noscript>`,
+		`<script>var a  = "\u003c!--\u003cscript\u003e";</script>`,
+		`<script>var a  = "\x3C!--";</script>`,
+		`<script>var a  = "\u{3c}!--";</script>`,
+		`<style>.a  { content: "\00003C/script\3e "; }</style>`,
+	} {
+		c.Assert(minify(media.Builtin.HTMLType, s), qt.Equals, s)
+	}
+
+	svg := `<svg><style>.a  { content: "\3cimg onerror=x\3e "; }</style></svg>`
+	c.Assert(minify(media.Builtin.SVGType, svg), qt.Equals, svg)
+
+	// Still minified.
+	c.Assert(minify(media.Builtin.HTMLType, `<script>var a  = "\u0026" ; if (a  <  b) { c( ) }</script>`), qt.Equals, `<script>var a="&";a<b&&c();</script>`)
+	c.Assert(minify(media.Builtin.HTMLType, `<style>.a  { color: #ff0000; }</style>`), qt.Equals, `<style>.a{color:red}</style>`)
+	c.Assert(minify(media.Builtin.JavascriptType, `var a  = "\u003cb>";`), qt.Equals, `var a="<b>";`)
+	c.Assert(minify(media.Builtin.CSSType, `.a  { content: "\3c "; }`), qt.Equals, `.a{content:"<"}`)
+}

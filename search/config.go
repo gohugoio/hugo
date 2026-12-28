@@ -32,6 +32,8 @@ const (
 	defaultOutputFormat = "html"
 	defaultPath         = "_search"
 	defaultChunkSize    = 80 * 1024 // ~80 KB raw JSON (~20-25 KB gzipped)
+
+	defaultExcludeSelector = "[data-hugo-search-exclude]"
 )
 
 var defaultFields = map[string]float64{
@@ -73,19 +75,26 @@ type Config struct {
 	// Page matchers excluding matching pages from the index.
 	Excludes []page.PageMatcher
 
+	// Selectors excluding matching HTML elements in the page content and summary from the index.
+	// This is a subset of the CSS selector syntax: A combination of element, .class, #id, [attribute] and [attribute=value].
+	ExcludeSelectors []string
+
 	// Target raw JSON size in bytes per inverted-index chunk (default 80 KiB).
 	// Smaller sites whose full index fits within ChunkSize are inlined into meta.json.
 	ChunkSize int
+
+	excludeSelectors []selector
 }
 
 // DefaultConfig returns the default search configuration (disabled).
 func DefaultConfig() Config {
 	return Config{
-		OutputFormat: defaultOutputFormat,
-		Path:         defaultPath,
-		Positions:    true,
-		Fields:       maps.Clone(defaultFields),
-		ChunkSize:    defaultChunkSize,
+		OutputFormat:     defaultOutputFormat,
+		Path:             defaultPath,
+		Positions:        true,
+		Fields:           maps.Clone(defaultFields),
+		ExcludeSelectors: []string{defaultExcludeSelector},
+		ChunkSize:        defaultChunkSize,
 	}
 }
 
@@ -95,6 +104,7 @@ func (c Config) Clone() Config {
 	c.Fields = maps.Clone(c.Fields)
 	c.Includes = slices.Clone(c.Includes)
 	c.Excludes = slices.Clone(c.Excludes)
+	c.ExcludeSelectors = slices.Clone(c.ExcludeSelectors)
 	return c
 }
 
@@ -116,6 +126,11 @@ func DecodeConfig(in any) (Config, error) {
 	delete(m, "includes")
 	delete(m, "excludes")
 	delete(m, "fields")
+
+	if _, found := m["excludeselectors"]; found {
+		// mapstructure merges into existing slices, so an empty slice would keep the default.
+		cfg.ExcludeSelectors = nil
+	}
 
 	if err := mapstructure.WeakDecode(m, &cfg); err != nil {
 		return cfg, err
@@ -217,7 +232,7 @@ func decodeMatchers(in any) ([]page.PageMatcher, error) {
 	return out, nil
 }
 
-// InitConfig compiles PageMatcher globs and sites matrices.
+// InitConfig compiles PageMatcher globs, sites matrices and exclude selectors.
 func (c *Config) InitConfig(_ loggers.Logger, _ sitesmatrix.VectorStore, configuredDimensions *sitesmatrix.ConfiguredDimensions) error {
 	for i := range c.Includes {
 		if err := c.Includes[i].Compile(nil, configuredDimensions); err != nil {
@@ -227,6 +242,13 @@ func (c *Config) InitConfig(_ loggers.Logger, _ sitesmatrix.VectorStore, configu
 	for i := range c.Excludes {
 		if err := c.Excludes[i].Compile(nil, configuredDimensions); err != nil {
 			return fmt.Errorf("failed to compile search.excludes[%d]: %w", i, err)
+		}
+	}
+	c.excludeSelectors = make([]selector, len(c.ExcludeSelectors))
+	for i, s := range c.ExcludeSelectors {
+		var err error
+		if c.excludeSelectors[i], err = parseSelector(s); err != nil {
+			return fmt.Errorf("invalid search.excludeSelectors[%d]: %w", i, err)
 		}
 	}
 	return nil

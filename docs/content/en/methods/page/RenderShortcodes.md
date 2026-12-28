@@ -1,17 +1,27 @@
 ---
 title: RenderShortcodes
 description: Returns the content of the given page with all shortcodes rendered, preserving the surrounding markup.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     returnType: template.HTML
     signatures: [PAGE.RenderShortcodes]
 ---
 
-Use this method in _shortcode_ templates to compose a page from multiple content files, while preserving a global context for footnotes and the table of contents.
+## Usage
 
-For example:
+The `RenderShortcodes` method on a `Page` object returns the content of the given page with all shortcodes rendered, preserving the surrounding markup.
+
+Use this method in a _shortcode_ template to include the content of one page in another. Call the shortcode using [pre-render notation][]. Hugo replaces the shortcode with the content that the method returns, then renders the page content using the content format of the page that calls the shortcode.
+
+With post-render notation, Hugo inserts the content after rendering the page content, so the markup remains as plain text.
+
+To render the shortcodes in a named scope, call [`Markup.RenderShortcodes`][] on a `Page` object.
+
+If you call the shortcode within a raw HTML block in Markdown content, the Markdown renderer does not render the part of the returned content that falls within the block. If you allow raw HTML with the [`renderer.unsafe`][] setting, Hugo also logs a warning. To suppress the warning, add `warning-rendershortcodes-in-html` to the [`ignoreLogs`][] array in your project configuration.
+
+## Examples
+
+This _shortcode_ template renders the shortcodes in the content of the page at the given logical path:
 
 ```go-html-template {file="layouts/_shortcodes/include.html" copy=true}
 {{ with .Get 0 }}
@@ -21,67 +31,40 @@ For example:
     {{ errorf "The %q shortcode was unable to find %q. See %s" $.Name . $.Position }}
   {{ end }}
 {{ else }}
-  {{ errorf "The %q shortcode requires a positional parameter indicating the logical path of the file to include. See %s" .Name .Position }}
+  {{ errorf "The %q shortcode requires a positional parameter indicating the logical path of the page to include. See %s" .Name .Position }}
 {{ end }}
 ```
 
-Then call the shortcode in your Markdown:
+Calling the shortcode to include the content of two pages:
 
 ```md {file="content/about.md"}
 {{%/* include "/snippets/services" */%}}
+
 {{%/* include "/snippets/values" */%}}
-{{%/* include "/snippets/leadership" */%}}
 ```
 
-Each of the included Markdown files can contain calls to other shortcodes.
+Each included page can call other shortcodes. This page calls the [`ref`][] shortcode:
 
-## Shortcode notation
-
-In the example above it's important to understand the difference between the two delimiters used when calling a shortcode:
-
-- `{{</* myshortcode */>}}` tells Hugo that the rendered shortcode does not need further processing. For example, the shortcode content is HTML.
-- `{{%/* myshortcode */%}}` tells Hugo that the rendered shortcode needs further processing. For example, the shortcode content is Markdown.
-
-Use the latter for the "include" shortcode described above.
-
-## Further explanation
-
-To understand what is returned by the `RenderShortcodes` method, consider this content file
-
-```md {file="content/about.md"}
-+++
-title = 'About'
-date = 2023-10-07T12:28:33-07:00
-+++
-
-{{</* ref "privacy" */>}}
-
-An *emphasized* word.
+```md {file="content/snippets/contact.md"}
+Read our [privacy policy]({{%/* ref "/privacy" */%}}) before you contact us.
 ```
 
-With this template code:
+Rendering the shortcodes in that page:
 
 ```go-html-template
-{{ $p := site.GetPage "/about" }}
-{{ $p.RenderShortcodes }}
+{{ with site.GetPage "/snippets/contact" }}
+  {{ .RenderShortcodes }}
+{{ end }}
 ```
 
-Hugo renders this:;
+Hugo renders the `ref` shortcode, but not the Markdown:
 
-```html
-https://example.org/privacy/
-
-An *emphasized* word.
+```md
+Read our [privacy policy](https://example.org/privacy/) before you contact us.
 ```
 
-Note that the shortcode within the content file was rendered, but the surrounding Markdown was preserved.
-
-## Limitations
-
-The primary use case for `.RenderShortcodes` is inclusion of Markdown content. If you try to use `.RenderShortcodes` inside `HTML` blocks when inside Markdown, you will get a warning similar to this:
-
-```text
-WARN .RenderShortcodes detected inside HTML block in "/content/mypost.md"; this may not be what you intended ...
-```
-
-The above warning can be turned off is this is what you really want.
+[`Markup.RenderShortcodes`]: /methods/page/markup/#rendershortcodes
+[`ignoreLogs`]: /configuration/all/#ignorelogs
+[`ref`]: /shortcodes/ref/
+[`renderer.unsafe`]: /configuration/markup/#rendererunsafe
+[pre-render notation]: /content-management/shortcodes/#pre-render-notation

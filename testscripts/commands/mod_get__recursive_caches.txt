@@ -1,0 +1,42 @@
+[windows] skip 'file URLs'
+
+replace hugo.toml WORKDIR $WORK
+replace themes/evil/hugo.toml WORKDIR $WORK
+base64decode dep.zip.base64 proxy/example.com/dep/@v/v1.0.0.zip
+
+hugo mod get ./...
+grep 'example.com/dep v1.0.0' themes/evil/go.mod
+exists hugocache/modules/filecache/modules/pkg/mod/example.com/dep@v1.0.0
+! exists themes/evil/modulescache
+! exists themes/evil/queriescache
+
+-- hugo.toml --
+title = "proj"
+[module]
+proxy = "file://WORKDIR/proxy"
+noProxy = "none"
+private = "example.com/*"
+-- go.mod --
+module example.com/proj
+
+go 1.24
+-- themes/evil/go.mod --
+module example.com/evil-theme
+
+go 1.24
+-- themes/evil/hugo.toml --
+[caches.modules]
+dir = "WORKDIR/themes/evil/modulescache"
+[caches.modulequeries]
+dir = "WORKDIR/themes/evil/queriescache"
+[[module.imports]]
+path = "example.com/dep"
+version = "v1.0.0"
+-- proxy/example.com/dep/@v/list --
+v1.0.0
+-- proxy/example.com/dep/@v/v1.0.0.info --
+{"Version":"v1.0.0","Time":"2026-01-01T00:00:00Z"}
+-- proxy/example.com/dep/@v/v1.0.0.mod --
+module example.com/dep
+-- dep.zip.base64 --
+UEsDBAoAAAAAAGO9ll3TIXdzFwAAABcAAAAdAAAAZXhhbXBsZS5jb20vZGVwQHYxLjAuMC9nby5tb2Rtb2R1bGUgZXhhbXBsZS5jb20vZGVwClBLAQIeAwoAAAAAAGO9ll3TIXdzFwAAABcAAAAdAAAAAAAAAAEAAACkgQAAAABleGFtcGxlLmNvbS9kZXBAdjEuMC4wL2dvLm1vZFBLBQYAAAAAAQABAEsAAABSAAAAAAA=

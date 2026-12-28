@@ -15,6 +15,7 @@ package search_test
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -78,7 +79,7 @@ Unrelated gardening advice.
 	b.AssertFileExists("public/_search/meta.json", true)
 	b.AssertFileContent("public/_search/meta.json",
 		`"v":1`,
-		`"analyzer":"english:snowball-3.1.0:v1"`,
+		`"analyzer":"english:snowball-3.1.0:v2"`,
 		`"/posts/webpack/"`,
 		`"tailwind"`,
 	)
@@ -225,15 +226,15 @@ Nuclear launch codes.
 	b.AssertFileContent("public/topsecret/de/index.html", "CLIENT:/topsecret/de/_search/client.js")
 
 	// Check each dimension's client JS has its own stemmer and base path.
-	b.AssertFileContent("public/_search/client.js", `const ANALYZER_ID = "english:snowball-3.1.0:v1"`, `const DEFAULT_BASE = "/_search/"`)
-	b.AssertFileContent("public/de/_search/client.js", `const ANALYZER_ID = "german:snowball-3.1.0:v1"`, `const DEFAULT_BASE = "/de/_search/"`)
+	b.AssertFileContent("public/_search/client.js", `const ANALYZER_ID = "english:snowball-3.1.0:v2"`, `const DEFAULT_BASE = "/_search/"`)
+	b.AssertFileContent("public/de/_search/client.js", `const ANALYZER_ID = "german:snowball-3.1.0:v2"`, `const DEFAULT_BASE = "/de/_search/"`)
 	b.AssertFileContent("public/topsecret/_search/client.js", `const DEFAULT_BASE = "/topsecret/_search/"`)
 
 	// Security: classified content MUST appear only under /topsecret/_search/, never under /_search/.
 	b.AssertFileContent("public/topsecret/_search/meta.json", "classified", "nuclear")
 	b.Assert(b.FileContent("public/_search/meta.json"), qt.Not(qt.Contains), "classified")
 	b.Assert(b.FileContent("public/_search/meta.json"), qt.Not(qt.Contains), "nuclear")
-	b.AssertFileContent("public/de/_search/meta.json", `"analyzer":"german:snowball-3.1.0:v1"`)
+	b.AssertFileContent("public/de/_search/meta.json", `"analyzer":"german:snowball-3.1.0:v2"`)
 }
 
 func TestSearchMultihost(t *testing.T) {
@@ -272,7 +273,7 @@ Texte français.
 	b.AssertFileContent("public/en/index.html", "CLIENT:/docs/_search/client.js")
 	b.AssertFileContent("public/fr/index.html", "CLIENT:/_search/client.js")
 	b.AssertFileContent("public/en/_search/client.js", `const DEFAULT_BASE = "/docs/_search/"`)
-	b.AssertFileContent("public/fr/_search/client.js", `const DEFAULT_BASE = "/_search/"`, `const ANALYZER_ID = "french:snowball-3.1.0:v1"`)
+	b.AssertFileContent("public/fr/_search/client.js", `const DEFAULT_BASE = "/_search/"`, `const ANALYZER_ID = "french:snowball-3.1.0:v2"`)
 	b.AssertFileContent("public/en/_search/meta.json", `"/docs/p1/"`)
 	b.AssertFileContent("public/fr/_search/meta.json", `"/p1/"`)
 }
@@ -869,6 +870,189 @@ Also mentions hand, foot, and dog.
 			const r = await s.search(bad);
 			assert.equal(r.total, 0, 'unexpected match for ' + bad);
 		}
+	`)
+}
+
+// See issue 15871.
+func TestSearchNativeLetters(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+defaultContentLanguage = "nb"
+[languages.nb]
+[search]
+enable = true
+-- content/p1.md --
+---
+title: "Tur på fjellet"
+---
+-- content/p2.md --
+---
+title: "Pagination page"
+---
+-- content/p3.md --
+---
+title: "Kafé"
+---
+-- layouts/all.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+`
+	b := hugolib.Test(t, files)
+
+	b.RunPublishedSearchJS("public/_search", `
+		const urls = async (q) => (await s.search(q)).results.map((r) => r.url);
+		assert.deepEqual(await urls('på'), ['/p1/']);
+		assert.deepEqual(await urls('å'), []);
+		assert.deepEqual(await urls('kafe'), ['/p3/']);
+		assert.deepEqual(await urls('kafé'), ['/p3/']);
+	`)
+}
+
+func TestSearchSoftHyphenAndZeroWidthJoiner(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[markup.goldmark.renderer]
+unsafe = true
+[search]
+enable = true
+-- content/p1.md --
+---
+title: "P1"
+---
+Donau&shy;dampf&shy;schiff.
+-- content/p2.md --
+---
+title: "P2"
+---
+क्&zwj;ष.
+-- layouts/all.html --
+{{ .Content }}{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+`
+	b := hugolib.Test(t, files)
+
+	b.RunPublishedSearchJS("public/_search", `
+		const urls = async (q) => (await s.search(q)).results.map((r) => r.url);
+		assert.deepEqual(await urls('donaudampfschiff'), ['/p1/']);
+		assert.deepEqual(await urls('donau\u00addampfschiff'), ['/p1/']);
+		assert.deepEqual(await urls('क्ष'), ['/p2/']);
+		assert.deepEqual(await urls('क्\u200dष'), ['/p2/']);
+	`)
+}
+
+// See issue 15852.
+func TestSearchNonDecimalNumbers(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+-- content/p1.md --
+---
+title: "Villa à Lutry · 6½ chambres, 280 m²"
+---
+-- content/p2.md --
+---
+title: "Villa à Pully · 4 chambres"
+---
+-- layouts/all.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+`
+	b := hugolib.Test(t, files)
+
+	b.RunPublishedSearchJS("public/_search", `
+		for (const q of ['280', 'm²', '280 m²', '6½', '6']) {
+			const r = await s.search(q);
+			assert.deepEqual(r.results.map((r) => r.url), ['/p1/'], q);
+		}
+	`)
+}
+
+func TestSearchUnaccentedQuery(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+defaultContentLanguage = "pt"
+[languages.pt]
+[search]
+enable = true
+-- content/p1.md --
+---
+title: "Educação pública"
+---
+-- content/p2.md --
+---
+title: "Educacao publica"
+---
+-- layouts/all.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+`
+	b := hugolib.Test(t, files)
+
+	b.RunPublishedSearchJS("public/_search", `
+		for (const q of ['educação', 'educacao', 'Educação pública', 'educacao publica', '"educação pública"', '"educacao publica"']) {
+			const r = await s.search(q);
+			assert.deepEqual(r.results.map((r) => r.url).sort(), ['/p1/', '/p2/'], q);
+		}
+		const meta = await s.init();
+		assert.deepEqual(meta.tlen, [2, 2]);
+	`)
+}
+
+func TestSearchSingleCJKCharacter(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+defaultContentLanguage = "ja"
+[languages.ja]
+[search]
+enable = true
+-- content/p1.md --
+---
+title: "黒猫 Hugo"
+---
+-- content/p2.md --
+---
+title: "猫が好き"
+---
+-- content/p3.md --
+---
+title: "우리집"
+---
+-- content/p4.md --
+---
+title: "Zola 黒猫"
+---
+-- layouts/all.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+`
+	b := hugolib.Test(t, files)
+
+	b.RunPublishedSearchJS("public/_search", `
+		const urls = async (q) => (await s.search(q)).results.map((r) => r.url).sort();
+		assert.deepEqual(await urls('猫'), ['/p1/', '/p2/', '/p4/']);
+		assert.deepEqual(await urls('黒猫'), ['/p1/', '/p4/']);
+		assert.deepEqual(await urls('집'), ['/p3/']);
+		// The extra token must not break up phrases or count towards the length.
+		assert.deepEqual(await urls('"黒猫 hugo"'), ['/p1/']);
+		assert.deepEqual(await urls('"猫 hugo"'), ['/p1/']);
+		assert.deepEqual(await urls('"zola 黒猫"'), ['/p4/']);
+		assert.deepEqual(await urls('"zola 黒"'), ['/p4/']);
+		assert.deepEqual(await urls('"zola 猫"'), []);
+		assert.deepEqual(await urls('"黒 hugo"'), []);
+		const meta = await s.init();
+		const p1 = meta.pages.findIndex((p) => p[0] === '/p1/');
+		assert.equal(meta.tlen[p1], 2);
 	`)
 }
 
@@ -1580,6 +1764,52 @@ keywords: [yak]
 	`)
 }
 
+// See issue 15811.
+func TestSearchCustomFieldsDeterministicOrder(t *testing.T) {
+	t.Parallel()
+
+	for _, fragments := range []bool{false, true} {
+		t.Run(fmt.Sprintf("fragments=%t", fragments), func(t *testing.T) {
+			t.Parallel()
+
+			files := fmt.Sprintf(`
+-- hugo.toml --
+baseURL = "https://example.com/"
+[search]
+enable = true
+fragments = %t
+[[search.includes]]
+kind = "page"
+[search.fields]
+region = 1
+author = 1
+department = 1
+category = 1
+-- content/_content.gotmpl --
+{{ range 20 }}
+  {{ $params := dict "region" "north" "author" "bob" "department" "tech" "category" "book" }}
+  {{ $.AddPage (dict "path" (printf "p%%d" .) "title" "P" "params" $params) }}
+{{ end }}
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+`, fragments)
+			b := hugolib.Test(t, files)
+
+			// Each posting is recordDelta, fieldMask, tf, position.
+			postings := func(mask, pos int) string {
+				return fmt.Sprintf("[0,%d,1,%d", mask, pos) + strings.Repeat(fmt.Sprintf(",1,%d,1,%d", mask, pos), 19) + "]"
+			}
+			b.AssertFileContent("public/_search/meta.json",
+				`"fields":["author","category","department","region"]`,
+				`"w":["bob","book","north","tech"]`,
+				`"p":[`+postings(1, 0)+","+postings(2, 2)+","+postings(8, 6)+","+postings(4, 4)+"]",
+			)
+		})
+	}
+}
+
 // See issue 15783.
 func TestSearchInvalidParamNames(t *testing.T) {
 	t.Parallel()
@@ -1608,6 +1838,66 @@ enable = true
 }
 
 // See issue 15812.
+// See issue 15830.
+func TestSearchQuotedPhraseFieldBoundaries(t *testing.T) {
+	t.Parallel()
+
+	for _, fragments := range []bool{false, true} {
+		t.Run(fmt.Sprintf("fragments=%t", fragments), func(t *testing.T) {
+			t.Parallel()
+
+			files := fmt.Sprintf(`
+-- hugo.toml --
+baseURL = "https://example.com/"
+[markup.goldmark.parser]
+autoHeadingID = false
+[search]
+enable = true
+fragments = %t
+[[search.includes]]
+kind = "page"
+[search.fields]
+title = 5
+description = 2
+keywords = 2
+headings = 2
+content = 1
+colors = 1
+sizes = 1
+-- content/p1.md --
+---
+title: "Hello Hugo"
+description: "World summary"
+keywords: ["alpha one", "beta"]
+params:
+  colors: ["dark red", "green"]
+  sizes: ["large"]
+---
+## First Overview
+
+## Second Chapter
+
+Delta content.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+`, fragments)
+			b := hugolib.Test(t, files)
+
+			b.RunPublishedSearchJS("public/_search", `
+				for (const q of ['hello hugo', 'world summary', 'alpha one', 'dark red', 'first overview', 'second chapter', 'delta content']) {
+					assert.equal((await s.search('"' + q + '"')).total, 1, q);
+				}
+				for (const q of ['hugo world', 'summary alpha', 'one beta', 'beta dark', 'red green', 'green large', 'large first', 'overview second', 'chapter delta']) {
+					assert.equal((await s.search('"' + q + '"')).total, 0, q);
+					assert.equal((await s.search(q)).total, 1, q);
+				}
+			`)
+		})
+	}
+}
+
 func TestSearchFragmentQuotedPhrases(t *testing.T) {
 	t.Parallel()
 
@@ -1737,4 +2027,74 @@ Run brew install hugo.
 		const rSpan2 = await s.search('"Getting Installation"');
 		assert.equal(rSpan2.total, 0);
 	`)
+}
+
+// See issue 15893.
+func TestSearchExcludeSelectors(t *testing.T) {
+	t.Parallel()
+
+	filesTemplate := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[markup.goldmark.parser.attribute]
+block = true
+[search]
+enable = true
+FRAGMENTS
+SELECTORS
+-- content/p1.md --
+---
+title: "P1"
+---
+Intro.
+
+| Foo |
+|-----|
+| tablecell |
+{data-hugo-search-exclude=true}
+
+## Section {#section}
+
+Outro.
+
+§§§go
+gocode
+§§§
+
+§§§
+plaincode
+§§§
+-- layouts/home.html --
+{{ .Title }}
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+`
+
+	for _, fragments := range []string{"", "fragments = true"} {
+		for _, test := range []struct {
+			selectors string
+			excluded  []string
+		}{
+			{``, []string{"tablecell"}},
+			{`excludeSelectors = []`, nil},
+			{`excludeSelectors = ["pre"]`, []string{"gocode", "plaincode"}},
+			{`excludeSelectors = ["[data-hugo-search-exclude]", ".highlight"]`, []string{"tablecell", "gocode"}},
+		} {
+			files := strings.NewReplacer("FRAGMENTS", fragments, "SELECTORS", test.selectors).Replace(filesTemplate)
+			b := hugolib.Test(t, files)
+
+			b.AssertFileContent("public/p1/index.html", "tablecell", "gocode", "plaincode")
+			// This includes the snippets.
+			meta := b.FileContent("public/_search/meta.json")
+			for _, w := range []string{"Intro", "Outro", "tablecell", "gocode", "plaincode"} {
+				b.Assert(strings.Contains(meta, w), qt.Equals, !slices.Contains(test.excluded, w), qt.Commentf("%s: %s: %s", fragments, test.selectors, w))
+			}
+		}
+	}
+
+	files := strings.NewReplacer("FRAGMENTS", "", "SELECTORS", `excludeSelectors = ["div > pre"]`).Replace(filesTemplate)
+	_, err := hugolib.TestE(t, files)
+	qt.Assert(t, err, qt.ErrorMatches, `.*invalid search\.excludeSelectors\[0\]: unsupported selector "div > pre".*`)
 }

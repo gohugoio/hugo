@@ -8,12 +8,16 @@ This render hook resolves internal destinations by looking for a matching:
 
 It skips the section resource lookup if the current page is a leaf bundle.
 
-External destinations are not modified.
+This render hook adds rel="external nofollow" to external destinations if the
+destination is protocol-relative or its scheme is in the list of allowed
+schemes ($allowedSchemes). It replaces destinations with any other scheme, and
+malformed destinations that cannot be parsed, with "#ZgotmplZ", and throws a
+warning or error dependent on the errorLevel setting.
 
-You must place global resources in the assets directory. If you have placed
-your resources in the static directory, and you are unable or unwilling to move
-them, you must mount the static directory to the assets directory by including
-both of these entries in your project configuration:
+You must place global resources in the assets directory. If your resources are
+in the static directory and you cannot move them, you must mount the static
+directory to the assets directory by including both of these entries in your
+project configuration:
 
 	[[module.mounts]]
 	source = 'assets'
@@ -23,9 +27,10 @@ both of these entries in your project configuration:
 	source = 'static'
 	target = 'assets'
 
-By default, if this render hook is unable to resolve a destination, including a
-fragment if present, it passes the destination through without modification. To
-emit a warning or error, set the error level in your project configuration:
+By default, if this render hook is unable to resolve an internal destination,
+including a fragment if present, it passes the destination through without
+modification. To emit a warning or error, set the error level in your project
+configuration:
 
 	[params.render_hooks.link]
 	errorLevel = 'warning' # ignore (default), warning, or error (fails the build)
@@ -37,7 +42,7 @@ environment, you can visually highlight broken internal links:
 	errorLevel = 'warning' # ignore (default), warning, or error (fails the build)
 	highlightBroken = true # true or false (default)
 
-This will add a "broken" class to anchor elements with invalid src attributes.
+This will add a "broken" class to anchor elements with invalid href attributes.
 Add a rule to your CSS targeting the broken links:
 
 	a.broken {
@@ -47,26 +52,21 @@ Add a rule to your CSS targeting the broken links:
 	}
 
 This render hook may be unable to resolve destinations created with the ref and
-relref shortcodes. Unless you set the error level to ignore you should not use
+relref shortcodes. Unless you set the error level to ignore, you should not use
 either of these shortcodes in conjunction with this render hook.
 
 @context {string} Destination The link destination.
-@context {page} Page A reference to the page containing the link.
-@context {string} PlainText The link description as plain text.
-@context {string} Text The link description.
+@context {page} Page A reference to the current page.
+@context {page} PageInner A reference to the nested page when rendering content inserted by the RenderShortcodes method, otherwise the current page.
+@context {template.HTML} Text The link text.
 @context {string} Title The link title.
 
-@returns {template.html}
+@returns {template.HTML}
 */}}
 
 {{- /* Initialize. */}}
-{{- $renderHookName := "link" }}
-
-{{- /* Verify minimum required version. */}}
-{{- $minHugoVersion := "0.141.0" }}
-{{- if lt hugo.Version $minHugoVersion }}
-	{{- errorf "The %q render hook requires Hugo v%s or later." $renderHookName $minHugoVersion }}
-{{- end }}
+{{- $templateName := templates.Current.Name }}
+{{- $allowedSchemes := slice "http" "https" }}
 
 {{- /* Error level when unable to resolve destination: ignore, warning, or error. */}}
 {{- $errorLevel := or site.Params.render_hooks.link.errorLevel "ignore" | lower }}
@@ -76,32 +76,64 @@ either of these shortcodes in conjunction with this render hook.
 
 {{- /* Validate error level. */}}
 {{- if not (in (slice "ignore" "warning" "error") $errorLevel) }}
-	{{- errorf "The %q render hook is misconfigured. The errorLevel %q is invalid. Please check your project configuration." $renderHookName $errorLevel }}
+	{{- errorf "The %q template is misconfigured. The errorLevel %q is invalid. Please check your project configuration." $templateName $errorLevel }}
 {{- end }}
 
 {{- /* Determine content path for warning and error messages. */}}
 {{- $contentPath := .Page.String }}
 
 {{- /* Parse destination. */}}
-{{- $u := urls.Parse .Destination }}
+{{- $u := "" }}
+{{- $href := .Destination }}
+{{- $parseErr := "" }}
+{{- with try (urls.Parse .Destination) }}
+	{{- with .Err }}
+		{{- $parseErr = . }}
+	{{- else }}
+		{{- $u = .Value }}
+		{{- $href = $u.String }}
+	{{- end }}
+{{- end }}
 
 {{- /* Set common message. */}}
-{{- $msg := printf "The %q render hook was unable to resolve the destination %q in %s" $renderHookName $u.String $contentPath }}
+{{- $msg := printf "The %q template was unable to resolve the destination %q in %s" $templateName $href $contentPath }}
 
 {{- /* Set attributes for anchor element. */}}
-{{- $attrs := dict "href" $u.String }}
-{{- if eq $u.String "g" }}
+{{- $attrs := dict "href" $href }}
+{{- if $parseErr }}
+	{{- /* Destination is malformed. Replace it with the same value used by Go's html/template package. */}}
+	{{- $attrs = dict "href" "#ZgotmplZ" }}
+	{{- $msg = printf "The %q template was unable to parse the destination %q in %s: %s" $templateName .Destination $contentPath $parseErr }}
+	{{- if eq $errorLevel "warning" }}
+		{{- warnf "%s" $msg }}
+	{{- else if eq $errorLevel "error" }}
+		{{- errorf "%s" $msg }}
+	{{- end }}
+{{- else if eq $u.String "g" }}
 	{{- /* Destination is a glossary term. */}}
 	{{- $ctx := dict
 		"contentPath" $contentPath
 		"errorLevel" $errorLevel
-		"renderHookName" $renderHookName
+		"templateName" $templateName
 		"text" .Text
 	}}
 	{{- $attrs = partial "inline/h-rh-l/get-glossary-link-attributes.html" $ctx }}
-{{- else if $u.IsAbs }}
-	{{- /* Destination is a remote resource. */}}
-	{{- $attrs = merge $attrs (dict "rel" "external nofollow") }}
+{{- else if or $u.IsAbs $u.Host (strings.HasPrefix $href "//") }}
+	{{- /* Destination is absolute or protocol-relative. */}}
+	{{- /* Browsers treat three or more leading slashes as protocol-relative, but urls.Parse does not. */}}
+	{{- if or (not $u.Scheme) (in $allowedSchemes $u.Scheme) }}
+		{{- /* Destination is a remote resource. */}}
+		{{- $attrs = merge $attrs (dict "rel" "external nofollow") }}
+	{{- else }}
+		{{- /* Destination uses a scheme that is not allowed. Replace it with the same value used by Go's html/template package. */}}
+		{{- $attrs = dict "href" "#ZgotmplZ" }}
+		{{- $msg = printf "The %q template does not allow the %q scheme in destination %q in %s" $templateName $u.Scheme $href $contentPath }}
+		{{- if eq $errorLevel "warning" }}
+			{{- warnf "%s" $msg }}
+		{{- else if eq $errorLevel "error" }}
+			{{- errorf "%s" $msg }}
+		{{- end }}
+	{{- end }}
 {{- else }}
 	{{- with $u.Path }}
 		{{- with $p := or ($.PageInner.GetPage .) ($.PageInner.GetPage (strings.TrimRight "/" .)) }}
@@ -116,9 +148,12 @@ either of these shortcodes in conjunction with this render hook.
 					"errorLevel" $errorLevel
 					"page" $p
 					"parsedURL" $u
-					"renderHookName" $renderHookName
+					"templateName" $templateName
 				}}
 				{{- partial "inline/h-rh-l/validate-fragment.html" $ctx }}
+			{{- end }}
+			{{- /* Use the escaped fragment to preserve percent-encoded characters. */}}
+			{{- with $u.EscapedFragment }}
 				{{- $href = printf "%s#%s" $href . }}
 			{{- end }}
 			{{- $attrs = dict "href" $href }}
@@ -133,34 +168,37 @@ either of these shortcodes in conjunction with this render hook.
 			{{- $attrs = dict "href" .RelPermalink }}
 		{{- else }}
 			{{- if eq $errorLevel "warning" }}
-				{{- warnf $msg }}
+				{{- warnf "%s" $msg }}
 				{{- if and $highlightBrokenLinks hugo.IsDevelopment }}
 					{{- $attrs = merge $attrs (dict "class" "broken") }}
 				{{- end }}
 			{{- else if eq $errorLevel "error" }}
-				{{- errorf $msg }}
+				{{- errorf "%s" $msg }}
 			{{- end }}
 		{{- end }}
 	{{- else }}
-		{{- with $u.Fragment }}
+		{{- if strings.HasPrefix $.Destination "#" }}
 			{{- /* Destination is on the same page; prepend relative permalink. */}}
-			{{- $ctx := dict
-				"contentPath" $contentPath
-				"errorLevel" $errorLevel
-				"page" $.Page
-				"parsedURL" $u
-				"renderHookName" $renderHookName
-			}}
-			{{- partial "inline/h-rh-l/validate-fragment.html" $ctx }}
-			{{- $attrs = dict "href" (printf "%s#%s" $.Page.RelPermalink .) }}
+			{{- with $u.Fragment }}
+				{{- $ctx := dict
+					"contentPath" $contentPath
+					"errorLevel" $errorLevel
+					"page" $.Page
+					"parsedURL" $u
+					"templateName" $templateName
+				}}
+				{{- partial "inline/h-rh-l/validate-fragment.html" $ctx }}
+			{{- end }}
+			{{- /* Use the escaped fragment to preserve percent-encoded characters. */}}
+			{{- $attrs = dict "href" (printf "%s#%s" $.Page.RelPermalink $u.EscapedFragment) }}
 		{{- else }}
 			{{- if eq $errorLevel "warning" }}
-				{{- warnf $msg }}
+				{{- warnf "%s" $msg }}
 				{{- if and $highlightBrokenLinks hugo.IsDevelopment }}
 					{{- $attrs = merge $attrs (dict "class" "broken") }}
 				{{- end }}
 			{{- else if eq $errorLevel "error" }}
-				{{- errorf $msg }}
+				{{- errorf "%s" $msg }}
 			{{- end }}
 		{{- end }}
 	{{- end }}
@@ -168,10 +206,10 @@ either of these shortcodes in conjunction with this render hook.
 
 {{- /* Render anchor element. */ -}}
 <a
-	{{- with .Title }}title="{{ . }}"{{- end }}
+	{{- with .Title }} title="{{ . }}"{{- end }}
 	{{- range $k, $v := $attrs }}
 		{{- if $v }}
-			{{- printf " %s=%q" $k ($v | transform.HTMLEscape) | safeHTMLAttr }}
+			{{- printf ` %s="%s"` $k ($v | transform.HTMLEscape) | safeHTMLAttr }}
 		{{- end }}
 	{{- end -}}>{{ .Text }}</a>
 
@@ -179,11 +217,11 @@ either of these shortcodes in conjunction with this render hook.
 {{- /*
     Validates the fragment portion of a link destination.
 
-    @context {string} contentPath The page containing the link.
-    @context {string} errorLevel The error level when unable to resolve destination; ignore (default), warning, or error.
-    @context {page} page The page corresponding to the link destination
+    @context {string} contentPath The path to the page containing the link.
+    @context {string} errorLevel The error level when unable to resolve a destination: ignore (default), warning, or error.
+    @context {page} page The page corresponding to the link destination.
     @context {struct} parsedURL The link destination parsed by urls.Parse.
-    @context {string} renderHookName The name of the render hook.
+    @context {string} templateName The name of the calling template.
   */}}
 
 {{- /* Initialize. */}}
@@ -191,17 +229,17 @@ either of these shortcodes in conjunction with this render hook.
 {{- $errorLevel := .errorLevel }}
 {{- $p := .page }}
 {{- $u := .parsedURL }}
-{{- $renderHookName := .renderHookName }}
+{{- $templateName := .templateName }}
 
-{{- /* Validate. */}}
-{{- with $u.Fragment }}
+{{- /* Validate. Skip text fragment directives such as #:~:text=foo, but validate the element ID that may precede them, such as bar in #bar:~:text=foo. */}}
+{{- with index (strings.Split $u.Fragment ":~:") 0 }}
 	{{- if $p.Fragments.Identifiers.Contains . }}
 		{{- if gt ($p.Fragments.Identifiers.Count .) 1 }}
-			{{- $msg := printf "The %q render hook detected duplicate heading IDs %q in %s" $renderHookName . $contentPath }}
+			{{- $msg := printf "The %q template detected duplicate heading IDs %q in %s" $templateName . $contentPath }}
 			{{- if eq $errorLevel "warning" }}
-				{{- warnf $msg }}
+				{{- warnf "%s" $msg }}
 			{{- else if eq $errorLevel "error" }}
-				{{- errorf $msg }}
+				{{- errorf "%s" $msg }}
 			{{- end }}
 		{{- end }}
 	{{- else }}
@@ -210,18 +248,18 @@ either of these shortcodes in conjunction with this render hook.
 		{{- with $p.File }}
 			{{- $targetPath = .Path }}
 		{{- else }}
-			{{- $targetPath = .Path }}
+			{{- $targetPath = $p.Path }}
 		{{- end }}
 		{{- /* Set common message. */}}
-		{{- $msg := printf "The %q render hook was unable to find heading ID %q in %s. See %s" $renderHookName . $targetPath $contentPath }}
+		{{- $msg := printf "The %q template was unable to find heading ID %q in %s. See %s" $templateName . $targetPath $contentPath }}
 		{{- if eq $targetPath $contentPath }}
-			{{- $msg = printf "The %q render hook was unable to find heading ID %q in %s" $renderHookName . $targetPath }}
+			{{- $msg = printf "The %q template was unable to find heading ID %q in %s" $templateName . $targetPath }}
 		{{- end }}
 		{{- /* Throw warning or error. */}}
 		{{- if eq $errorLevel "warning" }}
-			{{- warnf $msg }}
+			{{- warnf "%s" $msg }}
 		{{- else if eq $errorLevel "error" }}
-			{{- errorf $msg }}
+			{{- errorf "%s" $msg }}
 		{{- end }}
 	{{- end }}
 {{- end }}
@@ -233,22 +271,23 @@ either of these shortcodes in conjunction with this render hook.
 
     It first checks for the existence of a glossary page for the given term. If
     no page is found, it then checks for a glossary page for the singular form of
-    the term. If neither page exists it throws a warning or error dependent on
-    the errorLevel setting
+    the term, and then for a glossary page that lists the term in its
+    params.variants front matter field. If no matching page exists, it throws an
+    error regardless of the errorLevel setting.
 
     The returned href attribute does not point to the glossary term page.
     Instead, via its fragment, it points to an entry on the glossary page.
 
-    @context {string} contentPath The page containing the link.
-    @context {string} errorLevel The error level when unable to resolve destination; ignore (default), warning, or error.
-    @context {string} renderHookName The name of the render hook.
-    @context {string} text The link text.
+    @context {string} contentPath The path to the page containing the link.
+    @context {string} errorLevel The error level when unable to resolve a destination: ignore (default), warning, or error.
+    @context {string} templateName The name of the calling template.
+    @context {template.HTML} text The link text.
   */}}
 
-{{- /* Get context.. */}}
+{{- /* Get context. */}}
 {{- $contentPath := .contentPath }}
 {{- $errorLevel := .errorLevel }}
-{{- $renderHookName := .renderHookName }}
+{{- $templateName := .templateName }}
 {{- $text := .text | transform.Plainify | strings.ToLower }}
 
 {{- /* Initialize. */}}
@@ -260,19 +299,8 @@ either of these shortcodes in conjunction with this render hook.
 {{- /* Verify that the glossary page exists. */}}
 {{- $glossaryPage := site.GetPage $glossaryPath }}
 {{- if not $glossaryPage }}
-	{{- errorf "The %q render hook was unable to find %s: see %s" $renderHookName $glossaryPath $contentPath }}
+	{{- errorf "The %q template was unable to find %s: see %s" $templateName $glossaryPath $contentPath }}
 {{- end }}
-
-{{- /* There's a better way to handle this, but it works for now. */}}
-{{- $cheating := dict
-	"chaining" "chain"
-	"ci/cd" "cicd"
-	"interleaved" "interleave"
-	"localize" "localization"
-	"localized" "localization"
-	"paginating" "paginate"
-	"walking" "walk"
-}}
 
 {{- /* Verify that a glossary term page exists for the given term. */}}
 {{- if site.GetPage (urls.JoinPath $glossaryPath ($termGiven | urlize)) }}
@@ -280,14 +308,24 @@ either of these shortcodes in conjunction with this render hook.
 {{- else if site.GetPage (urls.JoinPath $glossaryPath ($termSingular | urlize)) }}
 	{{- $termActual = $termSingular }}
 {{- else }}
-	{{- $termToTest := index $cheating $termGiven }}
-	{{- if site.GetPage (urls.JoinPath $glossaryPath ($termToTest | urlize)) }}
-		{{- $termActual = $termToTest }}
+	{{- /* Look for a glossary term page that lists the given term as a variant. */}}
+	{{- with $glossaryPage }}
+		{{- range $p := .Pages }}
+			{{- range $p.Params.variants }}
+				{{- if eq (strings.ToLower .) $termGiven }}
+					{{- $termActual = path.BaseName $p.Path }}
+					{{- break }}
+				{{- end }}
+			{{- end }}
+			{{- if $termActual }}
+				{{- break }}
+			{{- end }}
+		{{- end }}
 	{{- end }}
 {{- end }}
 
 {{- if not $termActual }}
-	{{- errorf "The %q render hook was unable to find a glossary page for either the singular or plural form of the term %q: see %s" $renderHookName $termGiven $contentPath }}
+	{{- errorf "The %q template was unable to find a glossary page for the term %q, its singular form, or a variant listed in the params.variants front matter field: see %s" $templateName $termGiven $contentPath }}
 {{- end }}
 
 {{- /* Create the href attribute. */}}

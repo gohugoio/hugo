@@ -1,8 +1,6 @@
 ---
 title: Deploy to Firebase
 description: Deploy your project to Firebase.
-categories: []
-keywords: []
 ---
 
 Use these instructions to enable continuous deployment from a GitHub repository. The same general steps apply for other Git providers such as GitLab or Bitbucket.
@@ -11,7 +9,7 @@ Use these instructions to enable continuous deployment from a GitHub repository.
 
 ## Prerequisites
 
-Please complete the following tasks before continuing:
+Complete the following tasks before continuing:
 
 1. [Create](https://accounts.google.com/) a Google account.
 1. [Log in](https://accounts.google.com/) to your Google account.
@@ -71,16 +69,16 @@ Step 2
   1. Delete the downloaded JSON file.
 
 Step 3
-: Create a `hugo.yaml` file in the `.github/workflows` directory, adjusting the tool versions and time zone as needed. Set the `FIREBASE_PROJECT_ID` to the Project ID that you noted earlier in this procedure.
+: Create a `hugo.yaml` file in the `.github/workflows` directory, adjusting the tool versions and [build time zone](#build-time-zone) as needed. Set the `FIREBASE_PROJECT_ID` to the Project ID that you noted earlier in this procedure.
 
   ```yaml {file=".github/workflows/hugo.yaml" copy=true}
   name: Build and deploy
   env:
     # Define tool versions
-    DART_SASS_VERSION: 1.105.0
-    GO_VERSION: 1.27.1
-    HUGO_VERSION: 0.167.0
-    NODE_VERSION: 24.21.0
+    DART_SASS_VERSION: 2.3.0
+    GO_VERSION: 1.27.5
+    HUGO_VERSION: 0.173.1
+    NODE_VERSION: 26.15.1
 
     # Set the build time zone
     TZ: Europe/Oslo
@@ -277,13 +275,19 @@ Step 8
 
 In the future, whenever you push a change from your local Git repository, GitHub will rebuild and deploy your site.
 
+## Build time zone
+
+{{% include "/_common/build-time-zone.md" %}}
+
 ## Related resources
 
 For more information on hosting and managing your site with Firebase Hosting, consult the official documentation:
 
 - [General documentation][]
 - [Custom domain setup][]
+- [Custom 404 page][]
 
+[Custom 404 page]: https://firebase.google.com/docs/hosting/full-config#404
 [Custom domain setup]: https://firebase.google.com/docs/hosting/custom-domain
 [Firebase console]: https://console.firebase.google.com/
 [General documentation]: https://firebase.google.com/docs/hosting

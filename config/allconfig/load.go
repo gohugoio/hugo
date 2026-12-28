@@ -17,9 +17,11 @@ package allconfig
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 
 	"github.com/gohugoio/hugo/common/herrors"
@@ -31,7 +33,6 @@ import (
 	"github.com/gohugoio/hugo/common/paths"
 	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/config"
-	"github.com/gohugoio/hugo/config/security"
 	"github.com/gohugoio/hugo/helpers"
 	hglob "github.com/gohugoio/hugo/hugofs/hglob"
 	"github.com/gohugoio/hugo/modules"
@@ -137,11 +138,10 @@ type ConfigSourceDescriptor struct {
 	// If set, skip the npm pack staleness check (used by hugo mod npm pack).
 	SkipNpmCheck bool
 
-	// Optional overrides from the invoking root project config (e.g. during
-	// recursive "hugo mod get ./..."), preventing nested configs from setting
-	// Go module environment variables or security policies.
-	OverrideModuleEnv *modules.Config
-	OverrideSecurity  *security.Config
+	// Set when loading a nested, untrusted config on behalf of another project,
+	// e.g. in "hugo mod get ./...". The security policy, the caches and
+	// the environment used to run Go will be taken from this config.
+	InvokingConfigs *Configs
 }
 
 func (d ConfigSourceDescriptor) configFilenames() []string {
@@ -469,6 +469,39 @@ func (l *configLoader) loadConfigMain(d ConfigSourceDescriptor) (config.LoadConf
 	return res, l.ModulesConfig, err
 }
 
+// projectOnlyKeys can only be set in the root of the project config.
+// They are never merged from modules, regardless of merge strategy.
+var projectOnlyKeys = []string{"enableinlineshortcodes", "newcontenteditor", "security"}
+
+func isProjectOnlyKey(key string) bool {
+	return slices.Contains(projectOnlyKeys, key)
+}
+
+// withoutProjectOnlyKeys returns a copy of the module config p without any of
+// the projectOnlyKeys in the root or in any of the languages.
+func withoutProjectOnlyKeys(p hmaps.Params) hmaps.Params {
+	filter := func(p hmaps.Params) hmaps.Params {
+		p = maps.Clone(p)
+		maps.DeleteFunc(p, func(k string, v any) bool {
+			return isProjectOnlyKey(k)
+		})
+		return p
+	}
+
+	p = filter(p)
+	if languages, ok := p["languages"].(hmaps.Params); ok {
+		languages = maps.Clone(languages)
+		for k, v := range languages {
+			if language, ok := v.(hmaps.Params); ok {
+				languages[k] = filter(language)
+			}
+		}
+		p["languages"] = languages
+	}
+
+	return p
+}
+
 func (l *configLoader) loadModules(configs *Configs, ignoreModuleDoesNotExist bool) (modules.ModulesConfig, *modules.Client, error) {
 	bcfg := configs.LoadingInfo.BaseConfig
 	conf := configs.Base
@@ -483,13 +516,17 @@ func (l *configLoader) loadModules(configs *Configs, ignoreModuleDoesNotExist bo
 		ignoreVendor, _ = hglob.GetGlob(hglob.NormalizePath(s))
 	}
 
-	sec := conf.Security
-	if l.OverrideSecurity != nil {
-		sec = *l.OverrideSecurity
+	trusted := configs
+	if l.InvokingConfigs != nil {
+		trusted = l.InvokingConfigs
 	}
-	ex := hexec.New(sec, workingDir, l.Logger)
+
+	ex := hexec.New(trusted.Base.Security, workingDir, l.Logger)
 
 	hook := func(m *modules.ModulesConfig) error {
+		// Cover any map created after the main config was loaded, e.g. the default languages map.
+		cfg.SetDefaultMergeStrategy()
+
 		for _, tc := range m.AllModules {
 			if len(tc.ConfigFilenames()) > 0 {
 				if tc.Watch() {
@@ -498,7 +535,7 @@ func (l *configLoader) loadModules(configs *Configs, ignoreModuleDoesNotExist bo
 
 				// Merge in the theme config using the configured
 				// merge strategy.
-				cfg.Merge("", tc.Cfg().Get(""))
+				cfg.Merge("", withoutProjectOnlyKeys(tc.Cfg().GetParams("")))
 
 			}
 		}
@@ -507,13 +544,11 @@ func (l *configLoader) loadModules(configs *Configs, ignoreModuleDoesNotExist bo
 	}
 
 	modCfg := conf.Module
-	if l.OverrideModuleEnv != nil {
-		modCfg.Auth = l.OverrideModuleEnv.Auth
-		modCfg.Proxy = l.OverrideModuleEnv.Proxy
-		modCfg.Private = l.OverrideModuleEnv.Private
-		modCfg.NoProxy = l.OverrideModuleEnv.NoProxy
-		modCfg.Workspace = l.OverrideModuleEnv.Workspace
-	}
+	modCfg.Auth = trusted.Base.Module.Auth
+	modCfg.Proxy = trusted.Base.Module.Proxy
+	modCfg.Private = trusted.Base.Module.Private
+	modCfg.NoProxy = trusted.Base.Module.NoProxy
+	modCfg.Workspace = trusted.Base.Module.Workspace
 
 	modulesClient := modules.NewClient(modules.ClientConfig{
 		Fs:                       l.Fs,
@@ -524,8 +559,8 @@ func (l *configLoader) loadModules(configs *Configs, ignoreModuleDoesNotExist bo
 		ThemesDir:                themesDir,
 		PublishDir:               publishDir,
 		Environment:              l.Environment,
-		CacheDir:                 conf.Caches.CacheDirModules(),
-		ModuleQueriesCache:       configs.FileCaches.ModuleQueriesCache(),
+		CacheDir:                 trusted.Base.Caches.CacheDirModules(),
+		ModuleQueriesCache:       trusted.FileCaches.ModuleQueriesCache(),
 		ModuleConfig:             modCfg,
 		IgnoreVendor:             ignoreVendor,
 		IgnoreModuleDoesNotExist: ignoreModuleDoesNotExist,

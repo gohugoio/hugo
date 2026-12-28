@@ -15,9 +15,11 @@ package search_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -29,7 +31,7 @@ func TestAnalyzer(t *testing.T) {
 
 	en := search.NewAnalyzer("en-US")
 	c.Assert(en.Algorithm(), qt.Equals, "english")
-	c.Assert(en.ID(), qt.Equals, "english:snowball-3.1.0:v1")
+	c.Assert(en.ID(), qt.Equals, "english:snowball-3.1.0:v2")
 
 	// Snowball 3.1.0 edge cases, diacritics, apostrophes, compounds, Turkish I.
 	cases := []struct {
@@ -54,8 +56,63 @@ func TestAnalyzer(t *testing.T) {
 
 	ja := search.NewAnalyzer("ja")
 	c.Assert(ja.Algorithm(), qt.Equals, "")
-	c.Assert(ja.ID(), qt.Equals, "none:none:v1")
+	c.Assert(ja.ID(), qt.Equals, "none:none:v2")
 	c.Assert(ja.Tokenize("日本語"), qt.DeepEquals, []string{"日本", "本語"})
+}
+
+// See issue 15871.
+func TestAnalyzerNativeLetters(t *testing.T) {
+	c := qt.New(t)
+
+	samples := []struct {
+		lang string
+		in   string
+		want []string
+	}{
+		{"nb", "på Å idé kafé Malmö", []string{"på", "å", "ide", "kaf", "malmo"}},
+		{"da", "på æø", []string{"på", "æø"}},
+		{"sv", "Malmö på idé", []string{"malmö", "på", "ide"}},
+		{"sv", "Malmo\u0308", []string{"malmö"}},
+		{"fi", "pää", []string{"pää"}},
+		{"de", "Häuser Haus", []string{"haus", "haus"}},
+		{"fr", "générée générer", []string{"gener", "gener"}},
+		{"ru", "мой ёлка елка", []string{"мо", "елк", "елк"}},
+		{"ko", "한국어", []string{"한국", "국어"}},
+		{"ja", "ガイド カイト", []string{"ガイ", "イド", "カイ", "イト"}},
+		{"ja", "カ\u3099イド", []string{"ガイ", "イド"}},
+		{"en", "280 m² 6½ Ⅳ", []string{"280", "m²", "6½", "ⅳ"}},
+		{"ja", "葛\U000E0100飾", []string{"葛飾"}},
+		{"xx", "हिन्दी", []string{"हिन्दी"}},
+		{"xx", "क्\u200dष", []string{"क्ष"}},
+		{"xx", "می\u200cخواهم", []string{"می", "خواهم"}},
+		{"de", "Donau\u00addampf\u00adschiff", []string{"donaudampfschiff"}},
+		{"xx", "é İ שָׁלוֹם مُحَمَّد 1\ufe0f\u20e3", []string{"e", "i", "שלום", "محمد", "1"}},
+	}
+
+	for _, tc := range samples {
+		c.Check(search.NewAnalyzer(tc.lang).Tokenize(tc.in), qt.DeepEquals, tc.want, qt.Commentf("%s: %q", tc.lang, tc.in))
+	}
+
+	nodeBin, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node not installed")
+	}
+	dir := t.TempDir()
+	var js strings.Builder
+	js.WriteString("import assert from 'node:assert/strict';\n")
+	for i, tc := range samples {
+		client, err := search.BuildClientJS(tc.lang, "/")
+		c.Assert(err, qt.IsNil)
+		name := fmt.Sprintf("client%d.mjs", i)
+		c.Assert(os.WriteFile(filepath.Join(dir, name), []byte(client), 0o644), qt.IsNil)
+		in, _ := json.Marshal(tc.in)
+		want, _ := json.Marshal(tc.want)
+		fmt.Fprintf(&js, "assert.deepEqual((await import('./%s')).createSearch().tokenize(%s), %s);\n", name, in, want)
+	}
+	main := filepath.Join(dir, "main.mjs")
+	c.Assert(os.WriteFile(main, []byte(js.String()), 0o644), qt.IsNil)
+	out, err := exec.Command(nodeBin, main).CombinedOutput()
+	c.Assert(err, qt.IsNil, qt.Commentf("%s", out))
 }
 
 func TestExtractHTMLFragments(t *testing.T) {
@@ -79,7 +136,7 @@ func TestExtractHTMLFragments(t *testing.T) {
 	pageSecs := search.ExtractHTML(htmlStr, false)
 	c.Assert(pageSecs, qt.HasLen, 1)
 	c.Assert(pageSecs[0].Anchor, qt.Equals, "")
-	c.Assert(pageSecs[0].Headings, qt.Equals, "Options display markup")
+	c.Assert(pageSecs[0].Headings, qt.DeepEquals, []string{"Options", "display", "markup"})
 	c.Assert(pageSecs[0].Body, qt.Contains, "Renders markup to HTML. Second paragraph.")
 	c.Assert(pageSecs[0].Body, qt.Contains, "Valid values are block and inline.")
 	c.Assert(pageSecs[0].Body, qt.Not(qt.Contains), "secret")
@@ -317,4 +374,69 @@ await assert.rejects(bad.init(), IndexCompatibilityError);
 	cmd := exec.Command(nodeBin, filepath.Join(tmpDir, "run.mjs"), tmpDir, string(expectedJSON))
 	cmdOut, err := cmd.CombinedOutput()
 	c.Assert(err, qt.IsNil, qt.Commentf("node output:\n%s", string(cmdOut)))
+}
+
+// See issue 15893.
+func TestStripExcluded(t *testing.T) {
+	c := qt.New(t)
+
+	for _, test := range []struct {
+		selector, in, expect string
+	}{
+		{"pre", `a<pre>x</pre>b`, `a b`},
+		{"pre", `<p>a</p>`, `<p>a</p>`},
+		{"pre", `<PRE>x</PRE>b`, ` b`},
+		{"span", `a<span>x<span>y</span>z</span>b`, `ab`},
+		{".x", `<div class="a x b">c<div>d</div>e</div>f`, ` f`},
+		{".x", `<div class="xy">c</div>`, `<div class="xy">c</div>`},
+		{"div.x", `<p class="x">c</p>`, `<p class="x">c</p>`},
+		{".x.y", `<b class=x>c</b><b class="y x">d</b>`, `<b class=x>c</b>`},
+		{"#x", `<b id=x>c</b>d`, `d`},
+		{"[data-x]", `<b DATA-X>c</b>d`, `d`},
+		{"[data-x]", `<b title="data-x">c</b>d`, `<b title="data-x">c</b>d`},
+		{"[data-x=y]", `<b data-x="y">c</b><b data-x="z">d</b>`, `<b data-x="z">d</b>`},
+		{`b[ data-x = "y z" ]`, `<b data-x="y z">c</b>d`, `d`},
+		{`[data-x='']`, `<b data-x>c</b><b data-x=y>d</b>`, `<b data-x=y>d</b>`},
+		// Void, self-closing and raw text elements.
+		{".x", `<p>a<br class=x>b<img class="x"/>c</p>`, `<p>abc</p>`},
+		{".x", `<div class=x>a<br>b<script>"</div>"</script></div>c`, ` c`},
+		{".x", `<!-- <b class=x> -->a`, `<!-- <b class=x> -->a`},
+		// Omitted and missing end tags.
+		{".x", `<p class=x>a<p>b`, ` <p>b`},
+		{".x", `<ul><li class=x><p>a<li>b</ul>c`, `<ul> <li>b</ul>c`},
+		{".x", `<ul><li class=x>a<ul><li>b</ul><li>c</ul>`, `<ul> <li>c</ul>`},
+		{".x", `<table><tr><td class=x>a<td>b<tr><td>c</table>`, `<table><tr> <td>b<tr><td>c</table>`},
+		{".x", `<div><b class=x>a</div>b`, `<div></div>b`},
+		{".x", `<p class=x>a<p class=x>b<p>c`, `  <p>c`},
+		{".x", `a<div class=x>b</p>c`, `a `},
+		{".x", `<p title="a`, `<p title="a`},
+		{".x", `<select><option class=x>a<option>b</select>`, `<select><option>b</select>`},
+		{".x", `<select><optgroup class=x><option>a<optgroup><option>b</select>`, `<select><optgroup><option>b</select>`},
+		{".x", `<ruby>a<rp class=x>(<rt>b<rp class=x>)</ruby>`, `<ruby>a<rt>b</ruby>`},
+	} {
+		cfg := search.DefaultConfig()
+		cfg.ExcludeSelectors = []string{test.selector}
+		c.Assert(cfg.InitConfig(nil, nil, nil), qt.IsNil)
+		c.Assert(cfg.StripExcluded(test.in), qt.Equals, test.expect, qt.Commentf("%s: %s", test.selector, test.in))
+	}
+
+	for _, s := range []string{"", " ", "*", "a b", "a > b", "a,b", "a:hover", ".", "#", "[a", "[a^=b]", "[a=b c]", ".1a", "a/b"} {
+		cfg := search.DefaultConfig()
+		cfg.ExcludeSelectors = []string{s}
+		c.Assert(cfg.InitConfig(nil, nil, nil), qt.ErrorMatches, `invalid search\.excludeSelectors\[0\]: (empty|unsupported) selector.*`, qt.Commentf(s))
+	}
+}
+
+func BenchmarkStripExcluded(b *testing.B) {
+	cfg := search.DefaultConfig()
+	cfg.ExcludeSelectors = append(cfg.ExcludeSelectors, "pre", ".foo")
+	if err := cfg.InitConfig(nil, nil, nil); err != nil {
+		b.Fatal(err)
+	}
+	s := strings.Repeat(`<p>Some <a href="/foo" class="bar">text</a>.</p><div class="highlight"><code><span style="display:flex"><span style="color:#a6e22e">x</span></span></code></div>`, 100)
+	b.SetBytes(int64(len(s)))
+	b.ReportAllocs()
+	for b.Loop() {
+		cfg.StripExcluded(s)
+	}
 }

@@ -154,6 +154,7 @@ type pageMeta struct {
 	content *cachedContent // The source and the parsed page content.
 
 	datesOriginal pagemeta.Dates // Original dates for rebuilds.
+	datesPrevious pagemeta.Dates // Dates from the previous build, including any aggregated values.
 
 	// The keys in Params set from a params section, in front matter or in a cascade.
 	userParamKeys map[string]bool
@@ -400,7 +401,8 @@ func (s *Site) newPageMetaFromPageMetasource(ms *pageMetaSource) (*pageMeta, err
 
 // Prepare for a rebuild of the data passed in from front matter.
 func (m *pageMeta) prepareRebuild() {
-	// Restore orignal date values so we can repeat aggregation.
+	m.datesPrevious = m.pageConfig.Dates
+	// Restore original date values so we can repeat aggregation.
 	m.pageConfig.Dates = m.datesOriginal
 }
 

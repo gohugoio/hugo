@@ -942,6 +942,19 @@ func (a *allPagesAssembler) doCreatePages(prefix string, depth int) error {
 	return nil
 }
 
+// trackDatesChange adds p to the change set if its dates differ from the previous build.
+// We need to wait until after the walk to determine that.
+func (sa *sitePagesAssembler) trackDatesChange(wctx *doctree.WalkContext[contentNode], p *pageState) {
+	wctx.HooksPost().Push(
+		func() error {
+			if !p.m.pageConfig.Dates.Equal(p.m.datesPrevious) {
+				sa.assembleChanges.Add(p)
+			}
+			return nil
+		},
+	)
+}
+
 // Calculate and apply aggregate values to the page tree (e.g. dates).
 func (sa *sitePagesAssembler) applyAggregates() error {
 	sectionPageCount := map[string]int{}
@@ -971,17 +984,7 @@ func (sa *sitePagesAssembler) applyAggregates() error {
 
 		if rebuild {
 			if pageBundle.IsHome() || pageBundle.IsSection() {
-				oldDates := pageBundle.m.pageConfig.Dates
-
-				// We need to wait until after the walk to determine if any of the dates have changed.
-				pw.WalkContext.HooksPost().Push(
-					func() error {
-						if oldDates != pageBundle.m.pageConfig.Dates {
-							sa.assembleChanges.Add(pageBundle)
-						}
-						return nil
-					},
-				)
+				sa.trackDatesChange(pw.WalkContext, pageBundle)
 			}
 		}
 
@@ -1080,6 +1083,7 @@ func (sa *sitePagesAssembler) applyAggregates() error {
 
 func (sa *sitePagesAssembler) applyAggregatesToTaxonomiesAndTerms() error {
 	walkContext := &doctree.WalkContext[contentNode]{}
+	rebuild := sa.s.h.isRebuild()
 
 	handlePlural := func(key string) error {
 		var pw *doctree.NodeShiftTreeWalker[contentNode]
@@ -1094,6 +1098,10 @@ func (sa *sitePagesAssembler) applyAggregatesToTaxonomiesAndTerms() error {
 				if p.Kind() != kinds.KindTerm && p.Kind() != kinds.KindTaxonomy {
 					// Already handled.
 					return radix.WalkContinue, nil
+				}
+
+				if rebuild {
+					sa.trackDatesChange(walkContext, p)
 				}
 
 				const eventName = "dates"

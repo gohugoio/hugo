@@ -1,15 +1,21 @@
 ---
 title: ByDate
 description: Returns the given page collection sorted by date in ascending order.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     returnType: page.Pages
     signatures: [PAGES.ByDate]
 ---
 
-When sorting by date, the value is determined by your [project configuration][], defaulting to the `date` field in front matter.
+## Usage
+
+The `ByDate` method on a `Pages` object returns the given page collection sorted by the date of each page, as returned by the [`Date`][] method, in ascending order. To sort in descending order, chain the [`Reverse`][] method.
+
+{{% include "/_common/pages-sort-date.md" %}}
+
+## Examples
+
+Sorting by date:
 
 ```go-html-template
 {{ range .Pages.ByDate }}
@@ -17,7 +23,7 @@ When sorting by date, the value is determined by your [project configuration][],
 {{ end }}
 ```
 
-To sort in descending order:
+Sorting by date in descending order:
 
 ```go-html-template
 {{ range .Pages.ByDate.Reverse }}
@@ -25,4 +31,5 @@ To sort in descending order:
 {{ end }}
 ```
 
-[project configuration]: /configuration/front-matter/#dates
+[`Date`]: /methods/page/date/
+[`Reverse`]: /methods/pages/reverse/

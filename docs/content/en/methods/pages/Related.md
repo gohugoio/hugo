@@ -1,8 +1,6 @@
 ---
 title: Related
 description: Returns a collection of pages related to the given page.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     returnType: page.Pages
@@ -11,14 +9,42 @@ params:
       - PAGES.Related OPTIONS
 ---
 
-Based on front matter, Hugo uses several factors to identify content related to the given page. Use the default [related content configuration][], or tune the results to the desired indices and parameters. See [details][].
-
 ## Usage
 
-The argument passed to the `Related` method may be a `Page` or an options map. For example, to pass the current page:
+The `Related` method on a `Pages` object returns the pages from the given page collection that are [related][] to the given page, or that match the given options. Hugo ranks the pages using the indices in your [related content configuration][], and excludes the given page, or the page in the `document` option, from the result. If the given page collection is empty, the method returns an empty collection.
+
+By default, the result includes only pages with a publish date on or before that of the given page, or the page in the `document` option. To include newer pages, set [`includeNewer`][] to `true` in your related content configuration.
+
+## Arguments
+
+`PAGE`
+: (`page.Page`) The page for which to find related content. Hugo searches every index in your related content configuration.
+
+`OPTIONS`
+: (`map`) See [options](#options).
+
+## Options
+
+Specify at least one of the `document`, `fragments`, or `namedSlices` options. Otherwise, the method returns an empty collection.
+
+`document`
+: (`page.Page`) The page for which to find related content.
+
+`fragments`
+: (`[]string`) The [fragment](g) identifiers to search for in indices of type `fragments`.
+
+`indices`
+: (`[]string`) The names of the indices to search for the `document` and `fragments` options. The `namedSlices` option always searches the indices named by its keys. Default is every index in your related content configuration. Each name must match an index name in your related content configuration exactly, in lower case. Otherwise, the build fails. For example, if the index name is `params.tags`, use `params.tags`, not `tags`.
+
+`namedSlices`
+: (`slice`) The keywords to search for, each a `KeyValues` value created with the [`collections.KeyVals`][] function. The key of each `KeyValues` value must match an index name in your related content configuration exactly, in lower case. Otherwise, the build fails. For example, if the index name is `params.tags`, use `params.tags`, not `tags`.
+
+## Examples
+
+Passing the current page:
 
 ```go-html-template {file="layouts/page.html"}
-{{ with .Site.RegularPages.Related . | first 5 }}
+{{ with site.RegularPages.Related . | first 5 }}
   <p>Related pages:</p>
   <ul>
     {{ range . }}
@@ -28,14 +54,14 @@ The argument passed to the `Related` method may be a `Page` or an options map. F
 {{ end }}
 ```
 
-To pass an options map:
+Passing an options map that limits the search to the `tags` and `keywords` indices:
 
 ```go-html-template {file="layouts/page.html"}
 {{ $opts := dict
   "document" .
   "indices" (slice "tags" "keywords")
 }}
-{{ with .Site.RegularPages.Related $opts | first 5 }}
+{{ with site.RegularPages.Related $opts | first 5 }}
   <p>Related pages:</p>
   <ul>
     {{ range . }}
@@ -45,32 +71,23 @@ To pass an options map:
 {{ end }}
 ```
 
-## Options
+Passing an options map that searches for pages with the `hugo` or `rocks` tags, without a document:
 
-`indices`
-: (`slice`) The indices to search within.
-
-`document`
-: (`page`) The page for which to find related content. Required when specifying an options map.
-
-`namedSlices`
-: (`slice`) The keywords to search for, expressed as a slice of `KeyValues` using the [`keyVals`][] function.
-
-`fragments`
-: (`slice`) A list of special keywords that is used for indices configured as type "fragments". This will match the [fragment](g) identifiers of the documents.
-
-A contrived example using all of the above:
-
-```go-html-template
-{{ $page := . }}
+```go-html-template {file="layouts/page.html"}
 {{ $opts := dict
-  "indices" (slice "tags" "keywords")
-  "document" $page
-  "namedSlices" (slice (keyVals "tags" "hugo" "rocks") (keyVals "date" $page.Date))
-  "fragments" (slice "heading-1" "heading-2")
+  "namedSlices" (slice (keyVals "tags" "hugo" "rocks"))
 }}
+{{ with site.RegularPages.Related $opts | first 5 }}
+  <p>Related pages:</p>
+  <ul>
+    {{ range . }}
+      <li><a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a></li>
+    {{ end }}
+  </ul>
+{{ end }}
 ```
 
-[`keyVals`]: /functions/collections/keyvals/
-[details]: /content-management/related-content/
+[`collections.KeyVals`]: /functions/collections/keyvals/
+[`includeNewer`]: /configuration/related-content/#includenewer
+[related]: /content-management/related-content/
 [related content configuration]: /configuration/related-content/

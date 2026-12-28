@@ -1,8 +1,7 @@
 ---
 title: encoding.Base64Encode
-description: Returns the base64 decoding of the given content.
-categories: []
-keywords: []
+linkTitle: Base64Encode
+description: Returns the base64 encoding of the given content.
 params:
   functions_and_methods:
     aliases: [base64Encode]
@@ -10,6 +9,15 @@ params:
     signatures: [encoding.Base64Encode INPUT]
 ---
 
+## Usage
+
+The `encoding.Base64Encode` function returns the base64 encoding of the given content. The function converts the input to a string before encoding it. Use the [`encoding.Base64Decode`][] function to reverse the operation.
+
+## Examples
+
 ```go-html-template
-{{ "Hugo" | base64Encode }} → SHVnbw==
+{{ "Hugo" | encoding.Base64Encode }} → SHVnbw==
+{{ 42 | encoding.Base64Encode }} → NDI=
 ```
+
+[`encoding.Base64Decode`]: /functions/encoding/base64decode/

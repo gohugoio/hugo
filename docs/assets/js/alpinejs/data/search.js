@@ -2,123 +2,140 @@ import { LRUCache } from '../../helpers';
 
 const designMode = false;
 
-const groupByLvl0 = (array) => {
-	if (!array) return [];
-	return array.reduce((result, currentValue) => {
-		(result[currentValue.hierarchy.lvl0] = result[currentValue.hierarchy.lvl0] || []).push(currentValue);
-		return result;
-	}, {});
+const escapeHTML = (s) =>
+	String(s ?? '')
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;');
+
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const highlight = (text, query) => {
+	const safe = escapeHTML(text);
+	const terms = query
+		.replace(/"/g, ' ')
+		.trim()
+		.split(/\s+/)
+		.filter((t) => t.length >= 2)
+		.sort((a, b) => b.length - a.length);
+	if (!terms.length || !safe) return safe;
+	const re = new RegExp(`(${terms.map(escapeRegex).join('|')})`, 'gi');
+	return safe.replace(re, '<mark class="search-highlight">$1</mark>');
 };
 
-const adjustHits = (array, isServer) => {
-	if (!array) return [];
-	return array.map((item) => {
-		item.getHeadingHTML = function () {
-			let lvl2 = this._highlightResult.hierarchy.lvl2;
-			let lvl3 = this._highlightResult.hierarchy.lvl3;
+const groupResults = (hits, query) => {
+	const groups = {};
+	for (const hit of hits) {
+		const pc = hit.pageCrumbs ?? [];
+		const lc = hit.localCrumbs ?? [];
+		const group = pc[0] || 'Docs';
+		const pageTitle = pc.length > 1 ? pc.slice(1).join(' › ') : pc[0] || hit.title;
+		const subCrumbs = lc.length ? lc : [hit.title];
 
-			if (!lvl3) {
-				if (lvl2) {
-					return lvl2.value;
-				}
-				return '';
-			}
+		const headingHTML = subCrumbs
+			.map((c) => highlight(c, query))
+			.join(' <span class="text-gray-500">&nbsp;&gt;&nbsp;</span> ');
 
-			if (!lvl2) {
-				return lvl3.value;
-			}
-
-			return `${lvl2.value} <span class="text-gray-500">&nbsp;>&nbsp;</span> ${lvl3.value}`;
-		};
-
-		if (isServer) {
-			// Trim https://gohugo.io from the url to make it work locally.
-			item.url = item.url.replace('https://gohugo.io', '');
-		}
-		return item;
-	});
+		(groups[group] = groups[group] || []).push({
+			id: hit.id,
+			url: hit.url,
+			pageTitle,
+			headingHTML,
+			snippetHTML: hit.snippet ? highlight(hit.snippet, query) : '',
+		});
+	}
+	return groups;
 };
 
-export const search = (Alpine, cfg) => ({
-	query: designMode ? 'apac' : '',
-	open: designMode,
-	result: {},
-	cache: new LRUCache(10), // Small cache, avoids network requests on e.g. backspace.
-	init() {
-		Alpine.bind(this.$root, this.root);
+const formatDuration = (ms) => `${ms.toFixed(1)} ms`;
 
-		this.checkOpen();
-		return this.$nextTick(() => {
-			this.$watch('query', () => {
-				this.search();
+export const search = (Alpine, clientURL) => {
+	let clientPromise = null;
+	const getClient = () => {
+		if (!clientPromise && clientURL) {
+			clientPromise = import(clientURL).then(async ({ createSearch }) => {
+				const s = createSearch();
+				await s.init();
+				return s;
 			});
-		});
-	},
-	toggleOpen: function () {
-		this.open = !this.open;
-		this.checkOpen();
-	},
-	checkOpen: function () {
-		if (!this.open) {
-			return;
 		}
-		this.search();
-		this.$nextTick(() => {
-			this.$refs.input.focus();
-		});
-	},
+		return clientPromise;
+	};
 
-	search: function () {
-		if (!this.query) {
-			this.result = {};
-			return;
-		}
+	return {
+		// Persisted per tab so the query survives page navigation.
+		query: designMode ? 'display' : Alpine.$persist('').as('search-query').using(sessionStorage),
+		open: designMode,
+		result: {},
+		searchTime: '',
+		cache: new LRUCache(20),
+		init() {
+			Alpine.bind(this.$root, this.root);
 
-		// Check cache first.
-		const cached = this.cache.get(this.query);
-		if (cached) {
-			this.result = cached;
-			return;
-		}
-		var queries = {
-			requests: [
-				{
-					indexName: cfg.index,
-					params: `query=${encodeURIComponent(this.query)}`,
-					attributesToHighlight: ['hierarchy', 'content'],
-					attributesToRetrieve: ['hierarchy', 'url', 'content'],
-				},
-			],
-		};
-
-		const host = `https://${cfg.app_id}-dsn.algolia.net`;
-		const url = `${host}/1/indexes/*/queries`;
-
-		fetch(url, {
-			method: 'POST',
-			headers: {
-				'X-Algolia-Application-Id': cfg.app_id,
-				'X-Algolia-API-Key': cfg.api_key,
-			},
-			body: JSON.stringify(queries),
-		})
-			.then((response) => response.json())
-			.then((data) => {
-				this.result = groupByLvl0(adjustHits(data.results[0].hits, cfg.params.isServer));
-				this.cache.put(this.query, this.result);
+			this.checkOpen();
+			return this.$nextTick(() => {
+				this.$watch('query', () => {
+					this.search();
+				});
 			});
-	},
-	root: {
-		['@click']() {
+		},
+		toggleOpen: function () {
+			this.open = !this.open;
+			this.checkOpen();
+		},
+		checkOpen: function () {
 			if (!this.open) {
-				this.toggleOpen();
+				return;
+			}
+			// Preload search client + meta.json as soon as the search drawer opens.
+			getClient();
+			this.search();
+			this.$nextTick(() => {
+				this.$refs.input.focus();
+			});
+		},
+
+		search: async function () {
+			const query = this.query;
+			if (!query || !query.trim()) {
+				this.result = {};
+				this.searchTime = '';
+				return;
+			}
+
+			const start = performance.now();
+
+			const cached = this.cache.get(query);
+			if (cached) {
+				this.result = cached;
+				this.searchTime = formatDuration(performance.now() - start);
+				return;
+			}
+
+			const client = await getClient();
+			if (!client) return;
+
+			const { results } = await client.search(query, { limit: 30 });
+			const grouped = groupResults(results, query);
+			this.cache.put(query, grouped);
+			if (query === this.query) {
+				this.result = grouped;
+				this.searchTime = formatDuration(performance.now() - start);
 			}
 		},
-		['@search-toggle.window']() {
-			this.toggleOpen();
+		root: {
+			['@click']() {
+				if (!this.open) {
+					this.toggleOpen();
+				}
+			},
+			['@search-toggle.window']() {
+				this.toggleOpen();
+			},
+			['@keydown.slash.window.prevent']() {
+				this.toggleOpen();
+			},
 		},
-		['@keydown.slash.window.prevent']() {
-			this.toggleOpen();
-		},
-	},
-});
+	};
+};

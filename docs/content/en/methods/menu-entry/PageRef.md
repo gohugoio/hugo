@@ -1,45 +1,35 @@
 ---
 title: PageRef
 description: Returns the pageRef property of the given menu entry.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     returnType: string
     signatures: [MENUENTRY.PageRef]
 ---
 
-> [!NOTE]
-> The use case for this method is rare.
-> In almost also scenarios you should use the [`URL`][] method instead.
+## Usage
 
-## Explanation
+The `PageRef` method on a `MenuEntry` object returns the `pageRef` property of the given menu entry, exactly as defined. If the property is not defined, the method returns an empty string. In most cases, use the [`URL`][] method instead.
 
-If you specify a `pageRef` property when [defining a menu entry][] in your project configuration, Hugo looks for a matching page when rendering the entry.
+When you [define a menu entry][] in your project configuration with a `pageRef` property, Hugo looks for a page with the given [logical path](g).
 
-If a matching page is found:
+If Hugo finds the page:
 
-- The [`URL`][] method returns the page's relative permalink
-- The [`Page`][] method returns the corresponding `Page` object
-- The [`HasMenuCurrent`][] and [`IsMenuCurrent`][] methods on a `Page` object return the expected values
+- The `URL` method returns the page's relative permalink.
+- The [`Page`][] method returns the `Page` object.
+- The [`IsMenuCurrent`][] and [`HasMenuCurrent`][] methods on a `Page` object return the expected values.
 
-If a matching page is not found:
+If Hugo does not find the page:
 
-- The [`URL`][] method returns the entry's `url` property if set, else an empty string
-- The [`Page`][] method returns `nil`
-- The [`HasMenuCurrent`][] and [`IsMenuCurrent`][] methods on a `Page` object return `false`
+- The `URL` method returns the `url` property if defined, otherwise an empty string.
+- The `Page` method returns `nil`.
+- The `IsMenuCurrent` method on a `Page` object returns `false`.
 
-> [!NOTE]
-> In almost also scenarios you should use the [`URL`][] method instead.
+Hugo ignores the `pageRef` property of a menu entry defined in front matter, and associates the entry with the page whose front matter defines it.
 
-## Example
+## Examples
 
-This example is contrived.
-
-> [!NOTE]
-> In almost also scenarios you should use the [`URL`][] method instead.
-
-Consider this content structure:
+This example uses the following content structure, which does not include a `services` page:
 
 ```tree
 content/
@@ -47,30 +37,31 @@ content/
 └── _index.md
 ```
 
-And this menu definition:
+The project configuration defines these menu entries:
 
 {{< code-toggle file=hugo >}}
 [[menus.main]]
 name = 'Products'
 pageRef = '/products'
 weight = 10
+
 [[menus.main]]
 name = 'Services'
 pageRef = '/services'
 weight = 20
 {{< /code-toggle >}}
 
-With this template code:
+This template renders the URL of each entry. Because Hugo cannot find a `services` page, the `href` attribute of the second entry is empty:
 
-```go-html-template {file="layouts/_partials/menu.html"}
+```go-html-template
 <ul>
-  {{ range .Site.Menus.main }}
+  {{ range site.Menus.main }}
     <li><a href="{{ .URL }}">{{ .Name }}</a></li>
   {{ end }}
 </ul>
 ```
 
-Hugo render this HTML:
+Hugo renders this to:
 
 ```html
 <ul>
@@ -79,19 +70,17 @@ Hugo render this HTML:
 </ul>
 ```
 
-In the above note that the `href` attribute of the second `anchor` element is blank because Hugo was unable to find the `services` page.
+Falling back to the `pageRef` property:
 
-With this template code:
-
-```go-html-template {file="layouts/_partials/menu.html"}
+```go-html-template
 <ul>
-  {{ range .Site.Menus.main }}
+  {{ range site.Menus.main }}
     <li><a href="{{ or .URL .PageRef }}">{{ .Name }}</a></li>
   {{ end }}
 </ul>
 ```
 
-Hugo renders this HTML:
+Hugo renders this to:
 
 ```html
 <ul>
@@ -100,10 +89,8 @@ Hugo renders this HTML:
 </ul>
 ```
 
-In the above note that Hugo populates the `href` attribute of the second `anchor` element with the `pageRef` property as defined in your project configuration because the template code falls back to the `PageRef` method.
-
 [`HasMenuCurrent`]: /methods/page/hasmenucurrent/
 [`IsMenuCurrent`]: /methods/page/ismenucurrent/
 [`Page`]: /methods/menu-entry/page/
 [`URL`]: /methods/menu-entry/url/
-[defining a menu entry]: /content-management/menus/#define-in-project-configuration
+[define a menu entry]: /configuration/menus/

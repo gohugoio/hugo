@@ -1,10 +1,16 @@
 ---
 title: Configure pagination
 linkTitle: Pagination
-description: Configure pagination.
-categories: []
-keywords: []
+description: Configure the number of pages per pager and the URL of each pager.
 ---
+
+## Usage
+
+The `pagination` key controls how Hugo divides a list of pages into pagers, including the number of pages per pager and the URL of each pager.
+
+You can define these settings separately for each language, as described in [localized settings][].
+
+## Settings
 
 This is the default configuration:
 
@@ -19,27 +25,4 @@ This is the default configuration:
 `path`
 : (`string`) The segment of each pager URL indicating that the target page is a pager. Default is `page`.
 
-With multilingual projects you can define the pagination behavior for each language:
-
-{{< code-toggle file=hugo >}}
-[languages.en]
-contentDir = 'content/en'
-direction = 'ltr'
-label = 'English'
-locale = 'en-US'
-weight = 1
-[languages.en.pagination]
-disableAliases = true
-pagerSize = 10
-path = 'page'
-[languages.de]
-contentDir = 'content/de'
-direction = 'ltr'
-label = 'Deutsch'
-locale = 'de-DE'
-weight = 2
-[languages.de.pagination]
-disableAliases = true
-pagerSize = 20
-path = 'blatt'
-{{< /code-toggle >}}
+[localized settings]: /configuration/languages/#localized-settings
