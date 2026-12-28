@@ -162,7 +162,7 @@ func CreateTargetPaths(d TargetPathDescriptor) (tp TargetPaths) {
 		pb.Add(d.Type.Path)
 	}
 
-	if d.Type == output.HTTPStatus404HTMLFormat || d.Type == output.SitemapFormat || d.Type == output.RobotsTxtFormat {
+	if d.Type.Name == output.HTTPStatus404HTMLFormat.Name || d.Type.Name == output.SitemapFormat.Name || d.Type.Name == output.RobotsTxtFormat.Name {
 		pb.noSubResources = true
 	} else if d.Kind != kinds.KindPage && d.URL == "" {
 		if d.ExpandedPermalink != "" {

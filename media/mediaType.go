@@ -273,6 +273,24 @@ func (t Types) GetByType(tp string) (Type, bool) {
 	return Type{}, false
 }
 
+// HasTemplateSuffix reports whether suffix can be used in the filename of a template for tp.
+// This includes the suffixes of the built-in media type, so that e.g. rss.xml
+// still works for RSS if the project has configured other suffixes for it.
+func HasTemplateSuffix(tp Type, suffix string) bool {
+	return tp.HasSuffix(suffix) || DefaultTypes.Resolve(tp).HasSuffix(suffix)
+}
+
+// Resolve returns the media type in t with the same Type as tp, or tp if not found.
+// Use this to get the configured variant of a built-in media type, e.g. with custom suffixes.
+func (t Types) Resolve(tp Type) Type {
+	for _, tt := range t {
+		if tt.Type == tp.Type {
+			return tt
+		}
+	}
+	return tp
+}
+
 func (t Types) normalizeSuffix(s string) string {
 	return strings.ToLower(strings.TrimPrefix(s, "."))
 }
