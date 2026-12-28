@@ -1460,6 +1460,69 @@ Rotate(language): {{ with .Rotate "language" }}{{ range . }}{{ template "printp"
 	b.AssertFileContent("public/en/bar/index.html", "Rotate(language): /en/bar/:/l:en/v:v1.0.0/r:guest|/en/foo/:/l:en/v:v1.0.0/r:guest|$")
 }
 
+// See issue 15709.
+func TestTranslationKeyDeprecated(t *testing.T) {
+	t.Parallel()
+
+	filesTemplate := `
+-- hugo.toml --
+disableKinds = ['home','rss','section','sitemap','taxonomy','term']
+-- content/p1.md --
+---
+title: p1
+FRONTMATTER
+---
+-- content/s1/_index.md --
+---
+title: s1
+CASCADE
+---
+-- content/s1/p2.md --
+---
+title: p2
+---
+-- content/_content.gotmpl --
+{{ .AddPage (dict "path" "p3" "title" "p3" ADAPTER) }}
+-- layouts/all.html --
+{{ .Title }}|TEMPLATE
+`
+
+	const msgFrontMatter = `"translationKey" front matter field was deprecated`
+	const msgMethod = `.Page.TranslationKey was deprecated`
+	const msgParams = `.Params.translationkey in template`
+
+	for _, test := range []struct {
+		name        string
+		frontMatter string
+		cascade     string
+		adapter     string
+		template    string
+		expect      []string
+	}{
+		{"params", "translationKey: k1", "", "", "{{ .Params.translationKey }}", []string{msgParams, msgMethod, msgFrontMatter}},
+		{"front matter", "translationKey: k1", "", "", "", []string{msgFrontMatter, "! " + msgMethod}},
+		{"cascade", "", "cascade:\n  translationKey: k1", "", "", []string{msgFrontMatter, "! " + msgMethod}},
+		{"content adapter", "", "", `"translationKey" "k1"`, "", []string{msgFrontMatter, "! " + msgMethod}},
+		{"method", "", "", "", "{{ .TranslationKey }}", []string{msgMethod, "! " + msgFrontMatter}},
+		{"lang.Merge", "", "", "", "{{ len (lang.Merge site.RegularPages site.RegularPages) }}", []string{"! " + msgMethod, "! " + msgFrontMatter}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			files := strings.NewReplacer(
+				"FRONTMATTER", test.frontMatter,
+				"CASCADE", test.cascade,
+				"ADAPTER", test.adapter,
+				"TEMPLATE", test.template,
+			).Replace(filesTemplate)
+			b := Test(t, files, TestOptInfo())
+			b.AssertLogContains(test.expect...)
+			if test.frontMatter != "" && test.template != "" {
+				b.AssertFileContent("public/p1/index.html", "p1|k1")
+			}
+		})
+	}
+}
+
 func TestChompBOM(t *testing.T) {
 	t.Parallel()
 	const utf8BOM = "\xef\xbb\xbf"

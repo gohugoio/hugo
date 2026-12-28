@@ -1,8 +1,6 @@
 ---
 title: Glob patterns
-description: A quick reference guide to glob pattern syntax and matching rules for wildcards, character sets, and delimiters, featuring illustrative examples.
-categories: []
-keywords: []
+description: Look up glob pattern syntax and matching rules for wildcards, character sets, and delimiters, with examples.
 ---
 
 {{% glossary-term "glob pattern" %}}
@@ -31,9 +29,25 @@ The table below details the supported glob pattern syntax and its matching behav
 The matching logic follows these rules:
 
 - Standard wildcard (`*`) matches any character except for a delimiter.
-- Super wildcard (`**`) matches any character including delimiters, but when placed between two delimiters it requires at least one intervening character; it does not match zero directories.
+- Super wildcard (`**`) matches any character including delimiters, but when placed between two delimiters it requires at least one intervening character. It does not match zero directories.
 - Single character (`?`) matches exactly one character, excluding delimiters.
 - Negation (`!`) matches any character except those specified in a list or range when used inside brackets.
 - Character ranges (`[a-z]`) match any single character within the specified range.
 
-The delimiter is a slash (`/`), except when matching semantic version strings, where the delimiter is a dot&nbsp;(`.`).
+The delimiter is a slash (`/`), except when matching version names, where the delimiter is a dot (`.`).
+
+## Logical paths
+
+Some settings, such as the `path` of a [page matcher](g), match a glob pattern against a page's [logical path](g). For example, these patterns match the top-level `books` section page, its descendants, or both:
+
+| Glob pattern | Matches |
+| :--- | :--- |
+| `/books` | The `books` section page |
+| `/books/**` | The descendants of the `books` section page |
+| `{/books,/books/**}` | The `books` section page and its descendants |
+
+The `/books/**` pattern does not match the `books` section page, because the super wildcard (`**`) requires at least one character after `/books/`. To match both, combine the two patterns with pattern alternates.
+
+## Glob slices
+
+{{% glossary-term "glob slice" %}}

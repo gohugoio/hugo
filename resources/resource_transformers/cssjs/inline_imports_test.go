@@ -65,6 +65,13 @@ func TestShouldImport(t *testing.T) {
 		{input: `@import url("navigation.css");`, expect: false},
 		{input: `@import url('https://fonts.googleapis.com/css?family=Open+Sans:400,400i,800,800i&display=swap');`, expect: false},
 		{input: `@import "printstyle.css" print;`, expect: false},
+		// See issue 15682.
+		{input: `@import "https://example.org/styles.css";`, expect: false},
+		{input: `@import 'http://example.org/styles.css';`, expect: false},
+		{input: `@import "//example.org/styles.css";`, expect: false},
+		{input: `@import "data:text/css,a{}";`, expect: false},
+		{input: `@import "/css/styles.css";`, expect: true},
+		{input: `@import "./https.css";`, expect: true},
 	} {
 		c.Assert(imp.shouldImport(test.input), qt.Equals, test.expect)
 	}
@@ -132,6 +139,30 @@ E_STYLE`)
 		Offset:   1,
 		Filename: "d.css",
 	})
+}
+
+// See issue 15681.
+func TestImportResolverDuplicateImportInSameFile(t *testing.T) {
+	c := qt.New(t)
+	fs := afero.NewMemMapFs()
+	c.Assert(afero.WriteFile(fs, "a.css", []byte("A_STYLE"), 0o777), qt.IsNil)
+
+	mainStyles := strings.NewReader(`@import "a.css";
+LOCAL_STYLE
+@import "a.css";`)
+
+	imp := newImportResolver(
+		t.Context(),
+		mainStyles,
+		"styles.css",
+		InlineImports{},
+		fs, loggers.NewDefault(),
+		identity.NopManager,
+	)
+
+	r, err := imp.resolve()
+	c.Assert(err, qt.IsNil)
+	c.Assert(helpers.ReaderToString(r), qt.Equals, "A_STYLE\nLOCAL_STYLE\n")
 }
 
 func TestImportResolverImportContext(t *testing.T) {

@@ -231,23 +231,19 @@ func (r Resources) Match(pattern any) Resources {
 	return matches
 }
 
-type translatedResource interface {
-	TranslationKey() string
-}
-
 // MergeByLanguage adds missing translations in r1 from r2.
 func (r Resources) MergeByLanguage(r2 Resources) Resources {
 	result := slices.Clone(r)
 	m := make(map[string]bool)
 	for _, rr := range r {
-		if translated, ok := rr.(translatedResource); ok {
-			m[translated.TranslationKey()] = true
+		if translated, ok := rr.(TranslationKeyProvider); ok {
+			m[translated.TranslationKeyInternal()] = true
 		}
 	}
 
 	for _, rr := range r2 {
-		if translated, ok := rr.(translatedResource); ok {
-			if _, found := m[translated.TranslationKey()]; !found {
+		if translated, ok := rr.(TranslationKeyProvider); ok {
+			if _, found := m[translated.TranslationKeyInternal()]; !found {
 				result = append(result, rr)
 			}
 		}

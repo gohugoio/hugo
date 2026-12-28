@@ -817,7 +817,7 @@ baseURL = "https://example.com"
 disableKinds = ["taxonomy", "term", "RSS", "sitemap", "robotsTXT"]
 [languages]
 [languages.en]
-languageCode = "en-US"
+locale = "en-US"
 title = "English Title"
 [languages.en.params]
 myparam = "enParamValue"
@@ -834,7 +834,7 @@ title: "My English Section"
 title: "My Swedish Section"
 ---
 -- layouts/home.html --
-LanguageCode: {{ eq site.LanguageCode site.Language.LanguageCode }}|{{ site.Language.LanguageCode }}|
+Locale: {{ site.Language.Locale }}|
 {{ range $i, $e := (slice site .Site) }}
 {{ $i }}|Pages: {{ len .Pages }}|Sections: {{ if .Sections }}true{{ end }}|Param: {{ .Language.Params.myparam }}|Language string: {{ .Language }}|
 {{ end }}
@@ -850,12 +850,12 @@ LanguageCode: {{ eq site.LanguageCode site.Language.LanguageCode }}|{{ site.Lang
 Sections: true|
 Param: enParamValue
 Param: enParamValue
-LanguageCode: true|en-US|
+Locale: en-US|
 `)
 
 	b.AssertFileContent("public/sv/index.html", `
 Param: svParamValue
-LanguageCode: true|sv|
+Locale: sv|
 
 `)
 }
@@ -1060,14 +1060,14 @@ Foo: {{ site.Params.foo }}|
 		files := `
 -- hugo.toml --
 baseURL = "https://example.org"
-languageCode = "en-us"
+locale = "en-us"
 title = "Blog of me"
 defaultContentLanguage = "en"
 
 [languages]
 	[en]
 	lang = "en"
-	languageName = "English"
+	label = "English"
 	weight = 1
 -- layouts/home.html --
 Foo: {{ site.Params.foo }}|
@@ -1089,8 +1089,8 @@ defaultContentLanguage = "sv"
 
 [languages]
 [languages.en]
-languageCode = "en"
-languageName = "English"
+locale = "en"
+label = "English"
 weight = 1
 
 
@@ -1225,6 +1225,7 @@ Home.
 	b.Assert(len(b.H.Sites), qt.Equals, 1)
 }
 
+// See issue 15665.
 func TestDisableDefaultLanguageRedirect(t *testing.T) {
 	t.Parallel()
 
@@ -1239,12 +1240,19 @@ title = "English Title"
 title = "Swedish Title"
 -- layouts/home.html --
 Home.
-
-
 `
 	b := Test(t, files)
 
 	b.Assert(len(b.H.Sites), qt.Equals, 2)
+	b.Assert(b.H.Configs.Base.DisableDefaultSiteRedirect, qt.IsTrue)
+	b.AssertFileExists("public/index.html", false)
+
+	b = Test(t, strings.ReplaceAll(files, "disableDefaultLanguageRedirect = true", "disableDefaultLanguageRedirect = true\ndisableDefaultSiteRedirect = false"))
+	b.Assert(b.H.Configs.Base.DisableDefaultSiteRedirect, qt.IsFalse)
+	b.AssertFileExists("public/index.html", true)
+
+	b = Test(t, strings.ReplaceAll(files, "disableDefaultLanguageRedirect = true", "disableDefaultLanguageRedirect = false\ndisableDefaultSiteRedirect = true"))
+	b.Assert(b.H.Configs.Base.DisableDefaultSiteRedirect, qt.IsTrue)
 	b.AssertFileExists("public/index.html", false)
 }
 
@@ -1552,10 +1560,9 @@ func TestConfigYAMLNilMapIssue14074(t *testing.T) {
 }
 
 // Issue 14269
-// When the legacy API deprecations are promoted to errors: flip Test() to TestE() and assert an error.
+// Not parallel: deprecation errors are also counted by the global logger,
+// which would fail concurrently running tests.
 func TestLanguageDeprecated(t *testing.T) {
-	t.Parallel()
-
 	const defaultConfig = `
 disableKinds = ['page','rss','section','sitemap','taxonomy','term']
 defaultContentLanguageInSubdir = true
@@ -1610,16 +1617,14 @@ defaultContentLanguageInSubdir = true
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
 			files := "-- hugo.toml --\n" + defaultConfig + tt.config + tt.layout
-			b := Test(t, files, TestOptInfo())
-			b.AssertLogMatches("deprecated")
+			b, err := TestE(t, files, TestOptInfo())
+			b.AssertDeprecated(err, "v0.158.0")
 		})
 	}
 }
 
 // Issue 14269
-// When the legacy API deprecations are promoted to errors: no changes needed.
 func TestLanguageNewAPI(t *testing.T) {
 	t.Parallel()
 
@@ -1727,243 +1732,139 @@ locale = 'fr-FR'
 	}
 }
 
-// Issue 14269
-// When the legacy API deprecations are promoted to errors: delete this function.
-func TestLanguageDeprecationMigration(t *testing.T) {
+func TestThemeCannotAddLanguageToProjectWithoutLanguages(t *testing.T) {
+	t.Setenv("FOO", "FAILED")
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.org/"
+theme = "mytheme"
+[params]
+p1 = "project"
+-- themes/mytheme/hugo.toml --
+[params]
+p2 = "theme"
+[languages.en]
+newContentEditor = "evil"
+[languages.en.params]
+p3 = "themelang"
+[languages.en.security.funcs]
+getenv = [".*"]
+[languages.zz]
+weight = 1
+staticDir = "/outside"
+newContentEditor = "evil"
+[languages.zz.security.exec]
+allow = [".*"]
+[languages.zz.security.funcs]
+getenv = [".*"]
+-- layouts/home.html --
+{{ site.Language.Lang }}|{{ site.Params.p1 }}|{{ site.Params.p2 }}|{{ site.Params.p3 }}|{{ with try (os.Getenv "FOO") }}{{ with .Err }}denied{{ else }}{{ .Value }}{{ end }}{{ end }}|
+`
+
+	check := func(b *IntegrationTestBuilder) {
+		b.Helper()
+		b.AssertStringPublished("! FAILED")
+		b.Assert(len(b.H.Sites), qt.Equals, 1)
+		b.Assert(b.H.Conf.NewContentEditor(), qt.Equals, "")
+		b.AssertFileContent("public/index.html", "en|project|theme|themelang|denied|")
+	}
+
+	check(Test(t, files))
+	check(Test(t, strings.Replace(files, `theme = "mytheme"`, "theme = \"mytheme\"\n[languages.en]\nweight = 2", 1)))
+}
+
+func TestThemeCannotSetProjectOnlyKeys(t *testing.T) {
+	t.Setenv("FOO", "FAILED")
+
+	const themeConfig = `
+newContentEditor = "evil"
+enableInlineShortcodes = true
+[Security.funcs]
+getenv = [".*"]
+[params]
+p1 = "theme"
+[languages.en]
+newContentEditor = "evil"
+enableInlineShortcodes = true
+[languages.en.security.funcs]
+getenv = [".*"]
+[languages.zz]
+newContentEditor = "evil"
+enableInlineShortcodes = true
+[languages.zz.Security.funcs]
+getenv = [".*"]
+`
+
+	for _, themeConfigFile := range []string{"hugo.toml", "config/_default/hugo.toml"} {
+		for _, projectConfig := range []string{
+			"",
+			"_merge = 'shallow'",
+			"_merge = 'deep'",
+			"_merge = 'deep'\n[languages.en]\nweight = 1",
+			"[languages]\n_merge = 'shallow'",
+			"[languages]\n_merge = 'deep'",
+			"[languages]\n_merge = 'deep'\n[languages.en]\nweight = 1",
+			"[languages.en]\n_merge = 'shallow'",
+			"[languages.en]\n_merge = 'deep'",
+			"[security]\n_merge = 'shallow'",
+			"[security]\n_merge = 'deep'",
+			"[security.funcs]\n_merge = 'deep'",
+		} {
+			files := `
+-- hugo.toml --
+baseURL = "https://example.org/"
+theme = "mytheme"
+` + projectConfig + `
+-- themes/mytheme/` + themeConfigFile + ` --
+` + themeConfig + `
+-- layouts/home.html --
+{{ site.Params.p1 }}|{{ with try (os.Getenv "FOO") }}{{ with .Err }}denied{{ else }}{{ .Value }}{{ end }}{{ end }}|
+`
+			b := Test(t, files)
+			b.AssertStringPublished("! FAILED")
+			b.AssertFileContent("public/index.html", "theme|denied|")
+			for _, s := range b.H.Sites {
+				b.Assert(s.conf.NewContentEditor, qt.Equals, "", qt.Commentf("%s: %s", s.Lang(), projectConfig))
+				b.Assert(s.conf.Security.EnableInlineShortcodes, qt.IsFalse, qt.Commentf("%s: %s", s.Lang(), projectConfig))
+			}
+		}
+	}
+}
+
+func TestProjectOnlyKeysCannotBeSetPerLanguage(t *testing.T) {
 	t.Parallel()
 
-	const (
-		defaultConfig = `
-disableKinds = ['page','rss','section','sitemap','taxonomy','term']
-defaultContentLanguageInSubdir = true
-`
-		layout = `
--- layouts/home.html --
-{{ $l := .Site.Language -}}
-{{ printf "LO: %s|" $l.Locale -}}
-{{ printf "DI: %s|" $l.Direction -}}
-{{ printf "LA: %s|" $l.Label -}}
-`
-	)
-
-	tests := []struct {
-		name           string
-		config         string
-		want           map[string]string
-		wantLogMatches []string
-	}{
-		{
-			name: "Monolingual root languageCode",
-			config: `
-languageCode = 'en-US'
-`,
-			want: map[string]string{
-				"public/en/index.html": "LO: en-US|DI: |LA: |",
-			},
-			wantLogMatches: []string{
-				`config key languageCode was deprecated`,
-				`! config key languages.*\.languageCode was deprecated`,
-				`! config key locale was deprecated`,
-				`! config key languages.*\.locale was deprecated`,
-			},
-		},
-		{
-			name: "Monolingual locale wins over languageCode",
-			config: `
-locale = 'en-US'
-languageCode = 'en-CA'
-`,
-			want: map[string]string{
-				"public/en/index.html": "LO: en-US|DI: |LA: |",
-			},
-			wantLogMatches: []string{
-				`config key languageCode was deprecated`,
-				`! config key languages.*\.languageCode was deprecated`,
-				`! config key locale was deprecated`,
-				`! config key languages.*\.locale was deprecated`,
-			},
-		},
-		{
-			name: "Multilingual root languageCode",
-			config: `
-languageCode = 'en-US'
-[languages.en]
-[languages.fr]
-`,
-			want: map[string]string{
-				"public/en/index.html": "LO: en-US|DI: |LA: |",
-				"public/fr/index.html": "LO: fr|DI: |LA: |",
-			},
-			wantLogMatches: []string{
-				`config key languageCode was deprecated`,
-				`! config key languages.*\.languageCode was deprecated`,
-				`! config key locale was deprecated`,
-				`! config key languages.*\.locale was deprecated`,
-			},
-		},
-		{
-			name: "Multilingual per-lang languageCode overrides root languageCode",
-			config: `
-languageCode = 'en-NZ'
-[languages.en]
-languageCode = 'en-US'
-[languages.fr]
-languageCode = 'fr-FR'
-`,
-			want: map[string]string{
-				"public/en/index.html": "LO: en-US|DI: |LA: |",
-				"public/fr/index.html": "LO: fr-FR|DI: |LA: |",
-			},
-			wantLogMatches: []string{
-				`config key languageCode was deprecated`,
-				`config key languages.en.languageCode was deprecated`,
-				`config key languages.fr.languageCode was deprecated`,
-				`! config key locale was deprecated`,
-				`! config key languages.*\.locale was deprecated`,
-			},
-		},
-		{
-			name: "Multilingual per-lang locale overrides root languageCode",
-			config: `
-languageCode = 'en-NZ'
-[languages.en]
-locale = 'en-US'
-[languages.fr]
-locale = 'fr-FR'
-`,
-			want: map[string]string{
-				"public/en/index.html": "LO: en-US|DI: |LA: |",
-				"public/fr/index.html": "LO: fr-FR|DI: |LA: |",
-			},
-			wantLogMatches: []string{
-				`config key languageCode was deprecated`,
-				`! config key languages.*\.languageCode was deprecated`,
-				`! config key locale was deprecated`,
-				`! config key languages.*\.locale was deprecated`,
-			},
-		},
-		{
-			name: "Multilingual root locale overrides per-lang languageCode",
-			config: `
-locale = 'en-NZ'
-[languages.en]
-languageCode = 'en-US'
-[languages.fr]
-languageCode = 'fr-FR'
-`,
-			want: map[string]string{
-				"public/en/index.html": "LO: en-NZ|DI: |LA: |",
-				"public/fr/index.html": "LO: fr-FR|DI: |LA: |",
-			},
-			wantLogMatches: []string{
-				`! config key languageCode was deprecated`,
-				`config key languages.en.languageCode was deprecated`,
-				`config key languages.fr.languageCode was deprecated`,
-				`! config key locale was deprecated`,
-				`! config key languages.*\.locale was deprecated`,
-			},
-		},
-		{
-			name: "Multilingual non-default defaultContentLanguage root languageCode",
-			config: `
-defaultContentLanguage = 'fr'
-languageCode = 'fr-FR'
-[languages.en]
-[languages.fr]
-`,
-			want: map[string]string{
-				"public/en/index.html": "LO: en|DI: |LA: |",
-				"public/fr/index.html": "LO: fr-FR|DI: |LA: |",
-			},
-			wantLogMatches: []string{
-				`config key languageCode was deprecated`,
-				`! config key languages.*\.languageCode was deprecated`,
-				`! config key locale was deprecated`,
-				`! config key languages.*\.locale was deprecated`,
-			},
-		},
-		{
-			name: "Multilingual per-lang old config keys",
-			config: `
-[languages.en]
-languageCode = 'en-US'
-languageDirection = 'ltr'
-languageName = 'English'
-[languages.fr]
-languageCode = 'fr-FR'
-languageDirection = 'ltr'
-languageName = 'French'
-`,
-			want: map[string]string{
-				"public/en/index.html": "LO: en-US|DI: ltr|LA: English|",
-				"public/fr/index.html": "LO: fr-FR|DI: ltr|LA: French|",
-			},
-			wantLogMatches: []string{
-				`! config key languageCode was deprecated`,
-				`config key languages.en.languageCode was deprecated`,
-				`config key languages.fr.languageCode was deprecated`,
-				`config key languages.en.languageDirection was deprecated`,
-				`config key languages.fr.languageDirection was deprecated`,
-				`config key languages.en.languageName was deprecated`,
-				`config key languages.fr.languageName was deprecated`,
-				`! config key locale was deprecated`,
-				`! config key languages.*\.locale was deprecated`,
-				`! config key languages.*\.direction was deprecated`,
-				`! config key languages.*\.label was deprecated`,
-			},
-		},
-		{
-			name: "Multilingual per-lang new config keys override old",
-			config: `
-[languages.en]
-locale = 'en-US'
-direction = 'ltr'
-label = 'English'
-
-languageCode = 'en-US'
-languageDirection = 'foo'
-languageName = 'English New Zealand'
-[languages.fr]
-locale = 'fr-FR'
-direction = 'ltr'
-label = 'French'
-
-languageCode = 'fr-CA'
-languageDirection = 'bar'
-languageName = 'French Canadian'
-`,
-			want: map[string]string{
-				"public/en/index.html": "LO: en-US|DI: ltr|LA: English|",
-				"public/fr/index.html": "LO: fr-FR|DI: ltr|LA: French|",
-			},
-			wantLogMatches: []string{
-				`! config key languageCode was deprecated`,
-				`config key languages.en.languageCode was deprecated`,
-				`config key languages.fr.languageCode was deprecated`,
-				`config key languages.en.languageDirection was deprecated`,
-				`config key languages.fr.languageDirection was deprecated`,
-				`config key languages.en.languageName was deprecated`,
-				`config key languages.fr.languageName was deprecated`,
-				`! config key locale was deprecated`,
-				`! config key languages.*\.locale was deprecated`,
-				`! config key languages.*\.direction was deprecated`,
-				`! config key languages.*\.label was deprecated`,
-			},
-		},
+	for key, config := range map[string]string{
+		"enableinlineshortcodes": "[languages.en]\nenableInlineShortcodes = true",
+		"security":               "[languages.en.security.funcs]\ngetenv = ['.*']",
+		"newcontenteditor":       "[languages.en]\nnewContentEditor = 'vim'",
+	} {
+		b, err := TestE(t, "-- hugo.toml --\n"+config)
+		b.Assert(err, qt.ErrorMatches, `.*languages\.en\.`+key+`: `+key+` cannot be set per language.*`)
 	}
+}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			files := "-- hugo.toml --\n" + defaultConfig + "\n" + tt.config + "\n" + layout
+func TestEnableInlineShortcodesInRootIsDeprecated(t *testing.T) {
+	t.Parallel()
 
-			b := Test(t, files, TestOptInfo())
-			for path, content := range tt.want {
-				b.AssertFileContent(path, content)
-			}
-			for _, pattern := range tt.wantLogMatches {
-				b.AssertLogMatches(pattern)
-			}
-		})
-	}
+	files := `
+-- hugo.toml --
+enableInlineShortcodes = true
+-- content/p1.md --
+---
+title: "P1"
+---
+{{< foo.inline >}}inline{{< /foo.inline >}}
+-- layouts/page.html --
+{{ .Content }}
+`
+
+	b := Test(t, files, TestOptInfo())
+	b.AssertFileContent("public/p1/index.html", "inline")
+	b.AssertLogContains("project config key enableInlineShortcodes was deprecated")
+
+	b = Test(t, strings.Replace(files, "enableInlineShortcodes", "security.enableInlineShortcodes", 1), TestOptInfo())
+	b.AssertFileContent("public/p1/index.html", "inline")
+	b.AssertLogContains("! deprecated")
 }

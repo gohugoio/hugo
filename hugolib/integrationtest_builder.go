@@ -9,6 +9,7 @@ import (
 	"io"
 	"math/rand"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -26,6 +27,7 @@ import (
 	"github.com/gohugoio/hugo/common/hexec"
 	"github.com/gohugoio/hugo/common/himage"
 	"github.com/gohugoio/hugo/common/hmaps"
+	"github.com/gohugoio/hugo/common/hugo"
 	"github.com/gohugoio/hugo/common/loggers"
 	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/config"
@@ -329,6 +331,12 @@ func (s *IntegrationTestSiteHelper) DimensionNames() types.Strings3 {
 	}
 }
 
+func (s *IntegrationTestSiteHelper) SearchLastIndexedCount() int {
+	s.S.searchState.mu.Lock()
+	defer s.S.searchState.mu.Unlock()
+	return s.S.searchState.lastIndexedCount
+}
+
 type lockingBuffer struct {
 	sync.Mutex
 	buf bytes.Buffer
@@ -408,6 +416,23 @@ func (s *IntegrationTestBuilder) AssertLogMatches(expression string) {
 	}
 
 	s.Assert(re.MatchString(s.lastBuildLog), checker, qt.Commentf(s.lastBuildLog))
+}
+
+// AssertDeprecated asserts that a deprecation introduced in version was handled
+// as expected for the current Hugo version: a build error once removed,
+// else no error and a log entry if the log level is enabled.
+// Use this instead of hardcoding the level; see hugo.DeprecationLogLevel.
+func (s *IntegrationTestBuilder) AssertDeprecated(err error, version string) {
+	s.Helper()
+	level := hugo.DeprecationLogLevel(version)
+	if level == logg.LevelError {
+		s.Assert(err, qt.IsNotNil)
+	} else {
+		s.Assert(err, qt.IsNil)
+	}
+	if level >= s.Cfg.LogLevel {
+		s.AssertLogMatches(`(?i)` + level.String() + `\s+deprecated`)
+	}
 }
 
 func (s *IntegrationTestBuilder) AssertFileCount(dirname string, expected int) {
@@ -659,6 +684,55 @@ func (s *IntegrationTestBuilder) AssertRenderCountPageBetween(from, to int) {
 	s.Helper()
 	i := int(s.counters.pageRenderCounter.Load())
 	s.Assert(i >= from && i <= to, qt.IsTrue)
+}
+
+// RunPublishedSearchJS copies the published search directory to a temp dir and
+// executes assertions against the published client.js in Node (skipped if node is absent).
+func (s *IntegrationTestBuilder) RunPublishedSearchJS(pubSearchDir, jsBody string) {
+	s.Helper()
+	nodeBin, err := exec.LookPath("node")
+	if err != nil {
+		return
+	}
+	tmpDir := s.TempDir()
+
+	fsDir := strings.TrimPrefix(pubSearchDir, "public/")
+	entries, err := afero.ReadDir(s.H.Fs.PublishDir, fsDir)
+	s.Assert(err, qt.IsNil)
+	var clientFile string
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		data, err := afero.ReadFile(s.H.Fs.PublishDir, filepath.Join(fsDir, e.Name()))
+		s.Assert(err, qt.IsNil)
+		name := e.Name()
+		if filepath.Ext(name) == ".js" {
+			name = "client.mjs"
+			clientFile = name
+		}
+		s.Assert(os.WriteFile(filepath.Join(tmpDir, name), data, 0o644), qt.IsNil)
+	}
+	s.Assert(clientFile, qt.Not(qt.Equals), "")
+
+	script := `
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createSearch } from './client.mjs';
+const dir = process.argv[2];
+const s = createSearch({
+	fetchJSON: async (p) => JSON.parse(readFileSync(join(dir, p), 'utf8')),
+});
+await s.init();
+` + jsBody
+
+	runFile := filepath.Join(tmpDir, "run.mjs")
+	s.Assert(os.WriteFile(runFile, []byte(script), 0o644), qt.IsNil)
+
+	cmd := exec.Command(nodeBin, runFile, tmpDir)
+	out, err := cmd.CombinedOutput()
+	s.Assert(err, qt.IsNil, qt.Commentf("node output:\n%s", string(out)))
 }
 
 func (s *IntegrationTestBuilder) Build() *IntegrationTestBuilder {
@@ -988,8 +1062,9 @@ func (s *IntegrationTestBuilder) initBuilder() error {
 		}
 
 		fs := hugofs.NewFrom(afs, res.LoadingInfo.BaseConfig)
-
-		s.Assert(err, qt.IsNil)
+		if res.Base.PrintPathWarnings {
+			fs.PublishDir = hugofs.NewCreateCountingFs(fs.PublishDir)
+		}
 
 		// changes received from Hugo in watch mode.
 		// In the full setup, this channel is created in the commands package.

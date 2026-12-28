@@ -30,7 +30,7 @@ type Client struct {
 // New creates a new Client given a specification. Note that it is the media types
 // configured for the site that is used to match files to the correct minifier.
 func New(rs *resources.Spec) (*Client, error) {
-	m, err := minifiers.New(rs.MediaTypes(), rs.OutputFormats(), rs.Cfg)
+	m, err := minifiers.New(rs.MediaTypes(), rs.OutputFormats(), rs.Cfg, rs.MemCache)
 	if err != nil {
 		return nil, err
 	}
@@ -43,6 +43,9 @@ type minifyTransformation struct {
 }
 
 func (t *minifyTransformation) Key() internal.ResourceTransformationKey {
+	if k := t.m.Key(); k != "" {
+		return internal.NewResourceTransformationKey("minify", k)
+	}
 	return internal.NewResourceTransformationKey("minify")
 }
 

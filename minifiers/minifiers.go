@@ -20,6 +20,8 @@ import (
 	"io"
 	"regexp"
 
+	"github.com/bep/myminify"
+	"github.com/gohugoio/hugo/cache/dynacache"
 	"github.com/gohugoio/hugo/config"
 	"github.com/gohugoio/hugo/output"
 	"github.com/gohugoio/hugo/transform"
@@ -33,12 +35,36 @@ type Client struct {
 	// Whether output minification is enabled (HTML in /public)
 	MinifyOutput bool
 
+	minifierEngine string
+
 	m *minify.M
+
+	mymin         *myminify.M
+	myminMediaMap map[string]string
+	myminEnabled  map[string]bool
+}
+
+// Key returns a cache key suffix distinguishing non-default minifier engines.
+func (m Client) Key() string {
+	if m.minifierEngine == minifierMyMinify {
+		return minifierMyMinify
+	}
+	return ""
 }
 
 // Transformer returns a func that can be used in the transformer publishing chain.
 // TODO(bep) minify config etc
 func (m Client) Transformer(mediatype media.Type) transform.Transformer {
+	if m.mymin != nil {
+		mt, ok := m.resolveMyMinifyType(mediatype)
+		if !ok {
+			return nil
+		}
+		return func(ft transform.FromTo) error {
+			return m.mymin.Minify(mt, ft.To(), ft.From())
+		}
+	}
+
 	_, params, min := m.m.Match(mediatype.Type)
 	if min == nil {
 		// No minifier for this MIME type
@@ -54,6 +80,10 @@ func (m Client) Transformer(mediatype media.Type) transform.Transformer {
 
 // Minify tries to minify the src into dst given a MIME type.
 func (m Client) Minify(mediatype media.Type, dst io.Writer, src io.Reader) error {
+	if m.mymin != nil {
+		mt, _ := m.resolveMyMinifyType(mediatype)
+		return m.mymin.Minify(mt, dst, src)
+	}
 	return m.m.Minify(mediatype.Type, dst, src)
 }
 
@@ -74,8 +104,11 @@ func (m noopMinifier) Minify(_ *minify.M, w io.Writer, r io.Reader, _ map[string
 // New creates a new Client with the provided MIME types as the mapping foundation.
 // The HTML minifier is also registered for additional HTML types (AMP etc.) in the
 // provided list of output formats.
-func New(mediaTypes media.Types, outputFormats output.Formats, cfg config.AllProvider) (Client, error) {
+func New(mediaTypes media.Types, outputFormats output.Formats, cfg config.AllProvider, memCache *dynacache.Cache) (Client, error) {
 	conf := cfg.GetConfigSection("minify").(MinifyConfig)
+	if conf.Minifier == minifierMyMinify {
+		return newMyMinifyClient(mediaTypes, outputFormats, conf, memCache)
+	}
 	m := minify.New()
 
 	// We use the Type definition of the media types defined in the site if found.

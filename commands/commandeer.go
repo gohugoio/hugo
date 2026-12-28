@@ -99,6 +99,7 @@ type configKey struct {
 	counter                    int32
 	ignoreModulesDoesNotExists bool
 	skipNpmCheck               bool
+	invokingConfigs            *allconfig.Configs
 }
 
 // This is the root command.
@@ -215,6 +216,7 @@ func (r *rootCommand) ConfigFromConfig(key configKey, oldConf *commonConfig) (*c
 				Environment:              r.environment,
 				IgnoreModuleDoesNotExist: key.ignoreModulesDoesNotExists,
 				SkipNpmCheck:             key.skipNpmCheck,
+				InvokingConfigs:          key.invokingConfigs,
 			},
 		)
 		if err != nil {
@@ -273,6 +275,7 @@ func (r *rootCommand) ConfigFromProvider(key configKey, cfg config.Provider) (*c
 				Logger:                   r.logger,
 				IgnoreModuleDoesNotExist: key.ignoreModulesDoesNotExists,
 				SkipNpmCheck:             key.skipNpmCheck,
+				InvokingConfigs:          key.invokingConfigs,
 			},
 		)
 		if err != nil {
@@ -628,7 +631,7 @@ func applyLocalFlagsBuild(cmd *cobra.Command, r *rootCommand) {
 	cmd.Flags().BoolP("noTimes", "", false, "don't sync modification time of files")
 	cmd.Flags().BoolP("noChmod", "", false, "don't sync permission mode of files")
 	cmd.Flags().BoolP("printI18nWarnings", "", false, "print missing translations")
-	cmd.Flags().BoolP("printPathWarnings", "", false, "print warnings on duplicate target paths etc.")
+	cmd.Flags().BoolP("printPathWarnings", "", false, "print warnings when two or more files are published to the same path")
 	cmd.Flags().BoolP("printUnusedTemplates", "", false, "print warnings on unused templates.")
 	cmd.Flags().StringVarP(&r.cpuprofile, "profile-cpu", "", "", "write cpu profile to `file`")
 	cmd.Flags().StringVarP(&r.memprofile, "profile-mem", "", "", "write memory profile to `file`")

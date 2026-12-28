@@ -1,15 +1,21 @@
 ---
 title: Name
-description: Returns the shortcode file name, excluding the file extension.
-categories: []
-keywords: []
+description: Returns the name of the given shortcode.
 params:
   functions_and_methods:
     returnType: string
     signatures: [SHORTCODE.Name]
 ---
 
-The `Name` method is useful for error reporting. For example, if your shortcode requires a "greeting" argument:
+## Usage
+
+The `Name` method on a `Shortcode` object returns the name of the given shortcode as written in the shortcode call. For a _shortcode_ template in a subdirectory of the `layouts/_shortcodes` directory, the name includes the subdirectory, such as `images/gallery`. For an [inline shortcode][], the name includes the `.inline` suffix.
+
+The `Name` method is useful for error reporting.
+
+## Examples
+
+This _shortcode_ template requires a `greeting` argument:
 
 ```go-html-template {file="layouts/_shortcodes/myshortcode.html"}
 {{ $greeting := "" }}
@@ -20,8 +26,10 @@ The `Name` method is useful for error reporting. For example, if your shortcode 
 {{ end }}
 ```
 
-In the absence of a "greeting" argument, Hugo will throw an error message and fail the build:
+If the shortcode call does not include a `greeting` argument, Hugo logs this error and fails the build:
 
 ```text
 ERROR The "myshortcode" shortcode requires a 'greeting' argument. See "/home/user/project/content/about.md:11:1"
 ```
+
+[inline shortcode]: /content-management/shortcodes/#inline

@@ -24,6 +24,7 @@ import (
 	"sync/atomic"
 
 	"github.com/gohugoio/hugo/common/herrors"
+	"github.com/gohugoio/hugo/common/hugio"
 	"github.com/gohugoio/hugo/common/paths"
 
 	"github.com/bep/overlayfs"
@@ -45,7 +46,7 @@ func NewRootMappingFs(fs afero.Fs, rms ...*RootMapping) (*RootMappingFs, error) 
 	rootMapToReal := radix.New[[]*RootMapping]()
 	realMapToRoot := radix.New[[]*RootMapping]()
 	id := fmt.Sprintf("rfs-%d", rootMappingFsCounter.Add(1))
-	symlinks := newSymlinkChecker(fs)
+	symlinks := NewSymlinkChecker(fs)
 
 	addMapping := func(key string, rm *RootMapping, to *radix.Tree[[]*RootMapping]) {
 		mappings, _ := to.Get(key)
@@ -66,7 +67,7 @@ func NewRootMappingFs(fs afero.Fs, rms ...*RootMapping) (*RootMappingFs, error) 
 		// the module root) to escape the module. The main project is exempt;
 		// its mount sources may be absolute, so a symlink gains nothing.
 		if !rm.IsProject {
-			symlink, err := symlinks.isSymlinkOrHasSymlinkParent(rm.ToBase, rm.To)
+			symlink, err := symlinks.IsSymlinkOrHasSymlinkParent(rm.ToBase, rm.To)
 			if err != nil {
 				return nil, err
 			}
@@ -105,6 +106,9 @@ func NewRootMappingFs(fs afero.Fs, rms ...*RootMapping) (*RootMappingFs, error) 
 			dirFrom, nameFrom := filepath.Split(rm.From)
 			dirTo, nameTo := filepath.Split(rm.To)
 			dirFrom, dirTo = strings.TrimSuffix(dirFrom, filepathSeparator), strings.TrimSuffix(dirTo, filepathSeparator)
+			if dirTo == "" {
+				dirTo = filepathSeparator
+			}
 			rm.From = dirFrom
 			singleFileMeta := rm.Meta.Copy()
 			singleFileMeta.Name = nameFrom
@@ -244,7 +248,7 @@ type RootMappingFs struct {
 	afero.Fs
 	rootMapToReal *radix.Tree[[]*RootMapping]
 	realMapToRoot *radix.Tree[[]*RootMapping]
-	symlinks      *symlinkChecker
+	symlinks      *SymlinkChecker
 }
 
 var rootMappingFsCounter atomic.Int32
@@ -649,7 +653,7 @@ func (rfs *RootMappingFs) collectDirEntries(prefix string) ([]iofs.DirEntry, err
 				fi, err := rm.fi.Meta().JoinStat(subdir)
 				if err == nil {
 					// Apply the same symlink rules as statRoot.
-					symlink, err := rfs.symlinks.isSymlinkOrHasSymlinkParent(rm.To, fi.Meta().Filename)
+					symlink, err := rfs.symlinks.IsSymlinkOrHasSymlinkParent(rm.To, fi.Meta().Filename)
 					if err != nil {
 						return nil, err
 					}
@@ -743,19 +747,20 @@ func (fs *RootMappingFs) statRoot(root *RootMapping, filename string) (FileMetaI
 		filename = filepath.Join(dir, n)
 	}
 
-	if !root.Meta.InclusionFilter.Match(root.trimFrom(filename), true) {
-		return nil, os.ErrNotExist
-	}
-
+	trimmed := root.trimFrom(filename)
 	filename = root.filename(filename)
 	fi, err := LstatIfPossible(fs.Fs, filename)
 	if err != nil {
 		return nil, err
 	}
 
+	if !root.Meta.InclusionFilter.Match(trimmed, fi.IsDir()) {
+		return nil, os.ErrNotExist
+	}
+
 	// Don't allow symlinks to escape the mount, neither as the file itself
 	// nor as any directory between it and the mount root.
-	if fi.Mode()&os.ModeSymlink != 0 {
+	if hugio.IsSymlink(fi) {
 		return nil, os.ErrNotExist
 	}
 	symlinkParent, err := fs.symlinks.hasSymlinkParent(root.To, filepath.Dir(filename))

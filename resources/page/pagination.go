@@ -17,7 +17,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"path"
 	"reflect"
+	"strconv"
 
 	"github.com/gohugoio/hugo/config"
 
@@ -395,12 +397,18 @@ func newPaginator(elements []paginatedElement, total, size int, urlFactory pagin
 	return p, nil
 }
 
+// PaginationAddend returns the target path addend for the pager with the given
+// number, e.g. "/page/2". An empty paginationPath gives "/2".
+func PaginationAddend(paginationPath string, pageNumber int) string {
+	return path.Join("/", paginationPath, strconv.Itoa(pageNumber))
+}
+
 func newPaginationURLFactory(d TargetPathDescriptor) paginationURLFactory {
 	return func(pageNumber int) string {
 		pathDescriptor := d
 		var rel string
 		if pageNumber > 1 {
-			rel = fmt.Sprintf("/%s/%d/", d.PathSpec.Cfg.Pagination().Path, pageNumber)
+			rel = PaginationAddend(d.PathSpec.Cfg.Pagination().Path, pageNumber) + "/"
 			pathDescriptor.Addends = rel
 		}
 

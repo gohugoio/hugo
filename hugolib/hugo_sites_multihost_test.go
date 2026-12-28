@@ -1,6 +1,7 @@
 package hugolib
 
 import (
+	"strings"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -285,4 +286,75 @@ CSS: {{ $css.Permalink }}|{{ $css.RelPermalink }}|
 
 	b.AssertFileContent("public/css/main.min.css", "body{color:red}")
 	b.AssertFileContent("public/index.html", "CSS: https://example.en/css/main.min.css|/css/main.min.css|")
+}
+
+// See issue 15768.
+func TestMultihostOneOfThreeLanguagesDisabled(t *testing.T) {
+	t.Parallel()
+
+	filesTemplate := `
+-- hugo.toml --
+disableKinds = ['rss','sitemap','taxonomy','term','section']
+DISABLE_LANGUAGES
+[languages.en]
+baseURL = 'https://en.example.org/'
+weight = 1
+[languages.de]
+baseURL = 'https://de.example.org/'
+weight = 2
+[languages.fr]
+baseURL = 'https://fr.example.org/'
+weight = 3
+DISABLED
+-- layouts/home.html --
+{{ hugo.IsMultihost }}|{{ .Permalink }}
+`
+
+	for _, r := range [][]string{
+		{"DISABLE_LANGUAGES", "", "DISABLED", "disabled = true"},
+		{"DISABLE_LANGUAGES", "disableLanguages = ['fr']", "DISABLED", ""},
+	} {
+		files := strings.NewReplacer(r...).Replace(filesTemplate)
+		b := Test(t, files)
+
+		b.Assert(b.H.Conf.IsMultihost(), qt.IsTrue)
+		b.AssertFileContent("public/en/index.html", "true|https://en.example.org/")
+		b.AssertFileContent("public/de/index.html", "true|https://de.example.org/")
+		b.AssertFileExists("public/index.html", false)
+		b.AssertFileExists("public/fr", false)
+	}
+}
+
+// See issue 15768.
+func TestMultihostBaseURLOnDisabledLanguageOnly(t *testing.T) {
+	t.Parallel()
+
+	filesTemplate := `
+-- hugo.toml --
+baseURL = 'https://example.org/'
+disableKinds = ['rss','sitemap','taxonomy','term','section']
+DISABLE_LANGUAGES
+[languages.en]
+weight = 1
+[languages.de]
+weight = 2
+[languages.fr]
+baseURL = 'https://fr.example.org/'
+weight = 3
+DISABLED
+-- layouts/home.html --
+{{ hugo.IsMultihost }}|{{ .Permalink }}
+`
+
+	for _, r := range [][]string{
+		{"DISABLE_LANGUAGES", "", "DISABLED", "disabled = true"},
+		{"DISABLE_LANGUAGES", "disableLanguages = ['fr']", "DISABLED", ""},
+	} {
+		files := strings.NewReplacer(r...).Replace(filesTemplate)
+		b := Test(t, files)
+
+		b.Assert(b.H.Conf.IsMultihost(), qt.IsFalse)
+		b.AssertFileContent("public/index.html", "false|https://example.org/")
+		b.AssertFileContent("public/de/index.html", "false|https://example.org/de/")
+	}
 }

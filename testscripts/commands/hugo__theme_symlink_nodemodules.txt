@@ -1,0 +1,62 @@
+# A module mounts a path in the project's node_modules, where the package is a
+# symlink. Hugo ignores symlinks that escape WorkingDir, while allowing symlinks
+# that resolve within WorkingDir (e.g. pnpm's .pnpm layout or local workspaces).
+[!symlink] skip
+ln $WORK/outside/pkg site/node_modules/pkg
+ln $WORK/site/node_modules/.pnpm/inpkg@1.0.0/node_modules/inpkg site/node_modules/inpkg
+ln $WORK/site/packages/wspkg site/node_modules/wspkg
+cd site
+hugo
+
+# Control: the project mount from node_modules works (the project may use symlinks).
+grep 'project: OK' public/index.html
+
+# Module mount of or below a symlink pointing outside WorkingDir: ignored.
+grep 'link: IGNORED' public/index.html
+grep 'below: IGNORED' public/index.html
+
+# Module mount of or below a symlink staying within WorkingDir (pnpm / local workspace): allowed.
+grep 'pnpm-link: OK' public/index.html
+grep 'pnpm-below: OK' public/index.html
+grep 'ws-below: OK' public/index.html
+
+-- site/node_modules/.pnpm/inpkg@1.0.0/node_modules/inpkg/scss/main.scss --
+.inpkg { color: green; }
+-- site/packages/wspkg/scss/main.scss --
+.wspkg { color: blue; }
+-- outside/pkg/package.json --
+{"name":"pkg","version":"1.0.0"}
+-- outside/pkg/scss/main.scss --
+.pkg { color: red; }
+-- site/hugo.toml --
+theme = "mytheme"
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "robotsTXT", "404", "page", "section"]
+[[module.mounts]]
+source = "layouts"
+target = "layouts"
+[[module.mounts]]
+source = "node_modules/pkg/scss"
+target = "assets/project"
+-- site/themes/mytheme/hugo.toml --
+[[module.mounts]]
+source = "node_modules/pkg"
+target = "assets/link"
+[[module.mounts]]
+source = "node_modules/pkg/scss"
+target = "assets/below"
+[[module.mounts]]
+source = "node_modules/inpkg"
+target = "assets/pnpm-link"
+[[module.mounts]]
+source = "node_modules/inpkg/scss"
+target = "assets/pnpm-below"
+[[module.mounts]]
+source = "node_modules/wspkg/scss"
+target = "assets/ws-below"
+-- site/layouts/home.html --
+project: {{ with resources.Get "project/main.scss" }}OK{{ else }}MISSING{{ end }}
+link: {{ with resources.Get "link/scss/main.scss" }}MOUNTED{{ else }}IGNORED{{ end }}
+below: {{ with resources.Get "below/main.scss" }}MOUNTED{{ else }}IGNORED{{ end }}
+pnpm-link: {{ with resources.Get "pnpm-link/scss/main.scss" }}OK{{ else }}MISSING{{ end }}
+pnpm-below: {{ with resources.Get "pnpm-below/main.scss" }}OK{{ else }}MISSING{{ end }}
+ws-below: {{ with resources.Get "ws-below/main.scss" }}OK{{ else }}MISSING{{ end }}

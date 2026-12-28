@@ -1,63 +1,102 @@
 ---
 title: Configure markup
 linkTitle: Markup
-description: Configure markup.
-categories: []
-keywords: []
+description: Configure the renderers that convert Markdown and other markup to HTML, along with syntax highlighting and the table of contents.
 ---
 
-## Default handler
+## Usage
 
-In its default configuration, Hugo uses [Goldmark][] to render Markdown to HTML.
+The `markup` key controls how Hugo renders Markdown and other markup languages to HTML, including syntax highlighting and the table of contents.
+
+Files ending with `.md`, `.mdown`, or `.markdown` are processed as Markdown, unless you've explicitly set a different format using the `markup` field in your front matter.
+
+You can define these settings separately for each language, as described in [localized settings][].
+
+## General settings
+
+This is the default configuration, excluding the keys described in their own sections:
 
 {{< code-toggle file=hugo >}}
 [markup]
 defaultMarkdownHandler = 'goldmark'
 {{< /code-toggle >}}
 
-Files with ending with `.md`, `.mdown`, or `.markdown` are processed as Markdown, unless you've explicitly set a different format using the `markup` field in your front matter.
+`defaultMarkdownHandler`
+: (`string`) The renderer to use for Markdown files. One of `asciidocext`, `goldmark`, `org`, `pandoc`, or `rst`. Default is `goldmark`.
 
-To use a different renderer for Markdown files, specify one of `asciidocext`, `org`, `pandoc`, or `rst` in your project configuration.
+  Value|Renderer
+  :--|:--
+  `asciidocext`|[AsciiDoc][]
+  `goldmark`|[Goldmark][]
+  `org`|[Emacs Org Mode][]
+  `pandoc`|[Pandoc][]
+  `rst`|[reStructuredText][]
 
-`defaultMarkdownHandler` | Renderer
-:------------------------|:--------------------
-`asciidocext`            | [AsciiDoc][]
-`goldmark`               | [Goldmark][]
-`org`                    | [Emacs Org Mode][]
-`pandoc`                 | [Pandoc][]
-`rst`                    | [reStructuredText][]
+  To use AsciiDoc, Pandoc, or reStructuredText you must install the relevant renderer and update your [security policy][].
 
-To use AsciiDoc, Pandoc, or reStructuredText you must install the relevant renderer and update your [security policy][].
-
-> [!NOTE]
-> Unless you need a unique capability provided by one of the alternative Markdown handlers, we strongly recommend that you use the default setting. Goldmark is fast, well maintained, conforms to the [CommonMark][] specification, and is compatible with [GitHub Flavored Markdown][] (GFM).
+> [!TIP]
+> Unless you need a unique capability provided by one of the alternative Markdown handlers, use the default setting. Goldmark is fast, well maintained, conforms to the [CommonMark][] specification, and is compatible with [GitHub Flavored Markdown][] (GFM).
 
 ## Goldmark
 
-This is the default configuration for the Goldmark Markdown renderer:
+Use the `goldmark` key to configure the Goldmark Markdown renderer. This is the default configuration:
 
 {{< code-toggle config=markup.goldmark />}}
 
+The following subsections describe the extensions and the other Goldmark settings.
+
 ### Extensions
 
-The extensions below, excluding Extras and Passthrough, are enabled by default.
+Use the `extensions` key to enable, disable, and configure Goldmark extensions.
 
-Extension        | Documentation                                 |      Enabled
-:----------------|:----------------------------------------------|:-----------------:
-`cjk`            | [Goldmark Extensions: CJK][]                  | :heavy_check_mark:
-`definitionList` | [PHP Markdown Extra: Definition lists][]      | :heavy_check_mark:
-`extras`         | [Hugo Goldmark Extensions: Extras][]          |       &nbsp;
-`footnote`       | [PHP Markdown Extra: Footnotes][]             | :heavy_check_mark:
-`linkify`        | [GitHub Flavored Markdown: Autolinks][]       | :heavy_check_mark:
-`passthrough`    | [Hugo Goldmark Extensions: Passthrough][]     |       &nbsp;
-`strikethrough`  | [GitHub Flavored Markdown: Strikethrough][]   | :heavy_check_mark:
-`table`          | [GitHub Flavored Markdown: Tables][]          | :heavy_check_mark:
-`taskList`       | [GitHub Flavored Markdown: Task list items][] | :heavy_check_mark:
-`typographer`    | [Goldmark Extensions: Typographer][]          | :heavy_check_mark:
+`definitionList`
+: (`bool`) Whether to enable the [definition list][] extension. Default is `true`.
+
+`linkify`
+: (`bool`) Whether to enable the [autolink][] extension, which converts URLs and `www.` domains in text to links. Default is `true`.
+
+`linkifyProtocol`
+: (`string`) The protocol that the autolink extension adds to a `www.` domain without a protocol, such as `https://www.example.com` for `www.example.com`. Default is `https`.
+
+`strikethrough`
+: (`bool`) Whether to enable the [strikethrough][] extension, which renders text between double tildes, such as `~~foo~~`, as a `del` element. Default is `true`.
+
+`table`
+: (`bool`) Whether to enable the [table][] extension. Default is `true`.
+
+`taskList`
+: (`bool`) Whether to enable the [task list item][] extension, which renders list items that begin with `[ ]` or `[x]` as check boxes. Default is `true`.
+
+The extensions described in the sections below have settings of their own.
+
+#### CJK
+
+The CJK extension improves the rendering of Chinese, Japanese, and Korean text. This is the default configuration:
+
+{{< code-toggle config=markup.goldmark.extensions.cjk />}}
+
+`eastAsianLineBreaks`
+: (`bool`) Whether to remove a line break between two East Asian wide characters, instead of rendering it as a space. Applicable when `enable` is `true`. Default is `false`.
+
+`eastAsianLineBreaksStyle`
+: (`string`) Which line breaks to remove when `eastAsianLineBreaks` is `true`. One of `simple` or `css3draft`. Applicable when `enable` is `true`. Default is `simple`.
+
+  - `simple`: Removes a line break only between two East Asian wide characters.
+  - `css3draft`: Also removes a line break between an East Asian wide character and another character, following the [CSS text module][] draft.
+
+`enable`
+: (`bool`) Whether to enable the [CJK][] extension. Default is `false`.
+
+`escapedSpace`
+: (`bool`) Whether to remove a backslash (`\`) followed by a space, instead of rendering both characters. Use this to separate East Asian text from emphasis markers without adding a visible space. Applicable when `enable` is `true`. Default is `false`.
 
 #### Extras
 
-Enable [deleted text][], [inserted text][], [mark text][], [subscript][], and [superscript][] elements in Markdown.
+The [Extras][] extension renders [deleted text][], [inserted text][], [mark text][], [subscript][], and [superscript][] elements. This is the default configuration:
+
+{{< code-toggle config=markup.goldmark.extensions.extras />}}
+
+When you enable a setting, Hugo renders the Markdown syntax for that element as shown below:
 
 Element       | Markdown  | Rendered
 :-------------|:----------|:------------------
@@ -67,7 +106,22 @@ Mark text     | `==baz==` | `<mark>baz</mark>`
 Subscript     | `H~2~O`   | `H<sub>2</sub>O`
 Superscript   | `1^st^`   | `1<sup>st</sup>`
 
-To avoid a conflict[^1], if you enable the "subscript" feature of the Extras extension, you must disable the Strikethrough extension:
+`delete.enable`
+: (`bool`) Whether to render text between double tildes, such as `~~foo~~`, as a `del` element. Default is `false`.
+
+`insert.enable`
+: (`bool`) Whether to render text between double plus signs, such as `++bar++`, as an `ins` element. Default is `false`.
+
+`mark.enable`
+: (`bool`) Whether to render text between double equals signs, such as `==baz==`, as a `mark` element. Default is `false`.
+
+`subscript.enable`
+: (`bool`) Whether to render text between single tildes, such as `~2~`, as a `sub` element. Default is `false`.
+
+`superscript.enable`
+: (`bool`) Whether to render text between carets, such as `^st^`, as a `sup` element. Default is `false`.
+
+Both the Strikethrough extension and the "subscript" feature of the Extras extension use tildes, so they [conflict][]. If you enable the "subscript" feature, you must disable the Strikethrough extension:
 
 {{< code-toggle file=hugo >}}
 [markup.goldmark.extensions]
@@ -91,69 +145,84 @@ With this configuration, to format text as deleted, wrap it with double-tildes.
 
 #### Footnote
 
-Enabled by default, the Footnote extension enables inclusion of footnotes in Markdown.
+The [footnote][] extension renders footnotes. This is the default configuration:
 
-`enable`
-: {{< new-in 0.151.0 />}}
-: (`bool`) Whether to enable the Footnotes extension. Default is `true`.
+{{< code-toggle config=markup.goldmark.extensions.footnote />}}
 
 `backlinkHTML`
 : {{< new-in 0.151.0 />}}
-: (`string`) The HTML to be displayed at the end of a footnote that links the user back to the corresponding reference in the main text. The default is &#x21a9;&#xfe0e; (a return arrow symbol).
+: (`string`) The HTML to display at the end of a footnote that links back to the corresponding reference in the main text. Default is `&#x21a9;&#xfe0e;`, which renders as a return arrow.
+
+`enable`
+: {{< new-in 0.151.0 />}}
+: (`bool`) Whether to enable the footnote extension. Default is `true`.
 
 `enableAutoIDPrefix`
 : {{< new-in 0.151.0 />}}
-: (`bool`) Whether to prepend a unique prefix to footnote IDs, preventing clashes when multiple documents are rendered together. This prefix is unique to each logical path, which means that the prefix is not unique across content dimensions such as language. Default is `false`.
+: (`bool`) Whether to prepend a unique prefix to footnote IDs, preventing clashes when multiple documents are rendered together. This prefix is unique to each [logical path](g), which means that the prefix is not unique across [dimensions](g) such as language. Default is `false`.
 
 #### Passthrough
 
-Enable the Passthrough extension to include mathematical equations and expressions in Markdown using LaTeX markup. See [mathematics in Markdown][] for details.
+The [Passthrough][] extension preserves raw content between the delimiters you define, such as mathematical equations and expressions written in the LaTeX markup language, so that a JavaScript library or a [passthrough render hook][] can render it. See [mathematics in Markdown][] for details. This is the default configuration:
+
+{{< code-toggle config=markup.goldmark.extensions.passthrough />}}
+
+`delimiters.block`
+: (`[][]string`) A slice of delimiter pairs for block passthrough elements, where each pair is a slice containing the opening and closing delimiter, such as `[['\[', '\]'], ['$$', '$$']]`.
+
+`delimiters.inline`
+: (`[][]string`) A slice of delimiter pairs for inline passthrough elements, using the same format as `delimiters.block`, such as `[['\(', '\)']]`.
+
+`enable`
+: (`bool`) Whether to enable the Passthrough extension. The extension preserves content only between the delimiters that you define. Default is `false`.
 
 #### Typographer
 
-The Typographer extension replaces certain character combinations with HTML entities as specified below:
+The [Typographer][] extension replaces ASCII punctuation with typographic punctuation. This is the default configuration:
 
-Markdown|Replaced by|Description
-:--|:--|:--
-`...`|`&hellip;`|horizontal ellipsis
-`'`|`&rsquo;`|apostrophe
-`--`|`&ndash;`|en dash
-`---`|`&mdash;`|em dash
-`«`|`&laquo;`|left angle quote
-`“`|`&ldquo;`|left double quote
-`‘`|`&lsquo;`|left single quote
-`»`|`&raquo;`|right angle quote
-`”`|`&rdquo;`|right double quote
-`’`|`&rsquo;`|right single quote
+{{< code-toggle config=markup.goldmark.extensions.typographer />}}
 
-### Settings
+Each setting other than `disable` is the replacement for the punctuation shown below. The replacement can be any text, such as an HTML entity or a character.
 
-Most of the Goldmark settings above are self-explanatory, but some require explanation.
+`apostrophe`
+: (`string`) The replacement for an apostrophe (`'`) within a word, such as in `it's`. Default is `&rsquo;`.
+
+`disable`
+: (`bool`) Whether to disable the Typographer extension. Default is `false`.
+
+`ellipsis`
+: (`string`) The replacement for three periods (`...`). Default is `&hellip;`.
+
+`emDash`
+: (`string`) The replacement for three hyphens (`---`). Default is `&mdash;`.
+
+`enDash`
+: (`string`) The replacement for two hyphens (`--`). Default is `&ndash;`.
+
+`leftAngleQuote`
+: (`string`) The replacement for two less-than signs (`<<`). Default is `&laquo;`.
+
+`leftDoubleQuote`
+: (`string`) The replacement for an opening double quotation mark (`"`). Default is `&ldquo;`.
+
+`leftSingleQuote`
+: (`string`) The replacement for an opening single quotation mark (`'`). Default is `&lsquo;`.
+
+`rightAngleQuote`
+: (`string`) The replacement for two greater-than signs (`>>`). Default is `&raquo;`.
+
+`rightDoubleQuote`
+: (`string`) The replacement for a closing double quotation mark (`"`). Default is `&rdquo;`.
+
+`rightSingleQuote`
+: (`string`) The replacement for a closing single quotation mark (`'`). Default is `&rsquo;`.
+
+### Other settings
+
+These settings configure the Goldmark parser, renderer, and render hooks:
 
 `duplicateResourceFiles`
-: (`bool`) Whether to duplicate shared page resources for each language on multilingual single-host projects. See [multilingual page resources][] for details. Default is `false`.
-
-  > [!NOTE]
-  > With multilingual single-host projects, setting this parameter to `false` will enable Hugo's [embedded link render hook][] and [embedded image render hook][]. This is the default configuration for multilingual single-host projects.
-
-`parser.wrapStandAloneImageWithinParagraph`
-: (`bool`) Whether to wrap image elements without adjacent content within a `p` element when rendered. This is the default Markdown behavior. Set to `false` when using an [image render hook][] to render standalone images as `figure` elements. Default is `true`.
-
-`parser.autoDefinitionTermID`
-: {{< new-in 0.144.0 />}}
-: (`bool`) Whether to automatically add `id` attributes to description list terms (i.e., `dt` elements). When `true`, the `id` attribute of each `dt` element is accessible through the [`Fragments.Identifiers`][] method on a `Page` object.
-
-`parser.autoHeadingID`
-: (`bool`) Whether to automatically add `id` attributes to headings (i.e., `h1`, `h2`, `h3`, `h4`, `h5`, and `h6` elements).
-
-`parser.autoIDType`
-: (`string`) The strategy used to automatically generate `id` attributes, one of `github`, `github-ascii` or `blackfriday`. Default is `github`.
-
-  - `github`: Generate GitHub-compatible `id` attributes
-  - `github-ascii`: Drop any non-ASCII characters after accent normalization
-  - `blackfriday`: Generate `id` attributes compatible with the Blackfriday Markdown renderer
-
-  This is also the strategy used by the [`urls.Anchorize`][] function.
+: (`bool`) Whether to publish each shared page resource once per language and version on [single-host](g) projects. When `false`, Hugo publishes each [shared page resource][shared page resources] once per role, and uses the embedded link and image render hooks to resolve Markdown destinations to the copy in the same role. This setting applies only to Markdown content. Default is `false`.
 
 `parser.attribute.block`
 : (`bool`) Whether to enable [Markdown attributes][] for block elements. Default is `false`.
@@ -161,30 +230,24 @@ Most of the Goldmark settings above are self-explanatory, but some require expla
 `parser.attribute.title`
 : (`bool`) Whether to enable [Markdown attributes][] for headings. Default is `true`.
 
-`renderHooks.image.enableDefault`
-: {{< deprecated-in 0.148.0 />}}
-: Use the `renderHooks.image.useEmbedded` setting instead.
+`parser.autoDefinitionTermID`
+: {{< new-in 0.144.0 />}}
+: (`bool`) Whether to automatically add `id` attributes to description list terms. When `true`, the `id` attribute of each `dt` element is accessible through the [`Fragments.Identifiers`][] method on a `Page` object. Default is `false`.
 
-`renderHooks.image.useEmbedded`
-: {{< new-in 0.148.0 />}}
-: (`string`) When to use the [embedded image render hook][]. One of `auto`, `never`, `always`, or `fallback`. Default is `auto`.
+`parser.autoHeadingID`
+: (`bool`) Whether to automatically add `id` attributes to headings, which are `h1` through `h6` elements. Default is `true`.
 
-  - `auto`: Use the embedded image render hook only for multilingual single-host projects where the [duplication of shared page resources][] feature is disabled. If custom image render hooks are defined by your project, modules, or themes, these will be used instead.
-  - `never`: Never use the embedded image render hook. If custom image render hooks are defined by your project, modules, or themes, these will be used instead.
-  - `always`: Always use the embedded image render hook, even if custom image render hooks are provided by your project, modules, or themes.
-  - `fallback`: Use the embedded image render hook only if custom image render hooks are not provided by your project, modules, or themes. If custom image render hooks exist, these will be used instead.
+`parser.autoIDType`
+: (`string`) The strategy used to automatically generate `id` attributes. One of `github`, `github-ascii`, or `blackfriday`. Default is `github`.
 
-`renderHooks.link.enableDefault`
-: {{< deprecated-in 0.148.0 />}}
-: Use the `renderHooks.link.useEmbedded` setting instead.
+  - `github`: Generate GitHub-compatible `id` attributes.
+  - `github-ascii`: Drop any non-ASCII characters after accent normalization.
+  - `blackfriday`: Generate `id` attributes compatible with the Blackfriday Markdown renderer.
 
-`renderHooks.link.useEmbedded`
-: (`string`) When to use the [embedded link render hook][]. One of `auto`, `never`, `always`, or `fallback`. Default is `auto`.
+  This is also the strategy used by the [`urls.Anchorize`][] function.
 
-  - `auto`: Use the embedded link render hook only for multilingual single-host projects where the [duplication of shared page resources][] feature is disabled. If custom link render hooks are defined by your project, modules, or themes, these will be used instead.
-  - `never`: Never use the embedded link render hook. If custom link render hooks are defined by your project, modules, or themes, these will be used instead.
-  - `always`: Always use the embedded link render hook, even if custom link render hooks are provided by your project, modules, or themes.
-  - `fallback`: Use the embedded link render hook only if custom link render hooks are not provided by your project, modules, or themes. If custom link render hooks exist, these will be used instead.
+`parser.wrapStandAloneImageWithinParagraph`
+: (`bool`) Whether to wrap image elements without adjacent content within a `p` element when rendered. This is the default Markdown behavior. Set to `false` when using an [image render hook][] to render standalone images as `figure` elements. Default is `true`.
 
 `renderer.hardWraps`
 : (`bool`) Whether to replace newline characters within a paragraph with `br` elements. Default is `false`.
@@ -192,9 +255,44 @@ Most of the Goldmark settings above are self-explanatory, but some require expla
 `renderer.unsafe`
 : (`bool`) Whether to render raw HTML mixed within Markdown. This is unsafe unless the content is under your control. Default is `false`.
 
+`renderer.xhtml`
+: (`bool`) Whether to render XHTML instead of HTML, closing void elements with a slash, such as `<br />` instead of `<br>`. Default is `false`.
+
+`renderHooks.image.enableDefault`
+: {{< deprecated-in 0.148.0 />}}
+: Use the [`renderHooks.image.useEmbedded`](#renderhooksimageuseembedded) setting instead.
+
+`renderHooks.image.useEmbedded`
+: {{< new-in 0.148.0 />}}
+: (`string`) When to use the [embedded image render hook][]. One of `fallback`, `always`, or `never`. Default is `fallback`.
+
+  {{< new-in 0.171.0 >}}
+  The default value changed from `auto` to `fallback`. The `auto` value is an alias for `fallback`, kept for backward compatibility.
+  {{< /new-in >}}
+
+  - `fallback`: Use the embedded image render hook only if your project and its modules do not define custom image render hooks. Otherwise, Hugo uses the custom image render hooks.
+  - `always`: Always use the embedded image render hook, even if your project or its modules define custom image render hooks.
+  - `never`: Never use the embedded image render hook. If your project or its modules define custom image render hooks, Hugo uses those instead.
+
+`renderHooks.link.enableDefault`
+: {{< deprecated-in 0.148.0 />}}
+: Use the [`renderHooks.link.useEmbedded`](#renderhookslinkuseembedded) setting instead.
+
+`renderHooks.link.useEmbedded`
+: {{< new-in 0.148.0 />}}
+: (`string`) When to use the [embedded link render hook][]. One of `fallback`, `always`, or `never`. Default is `fallback`.
+
+  {{< new-in 0.171.0 >}}
+  The default value changed from `auto` to `fallback`. The `auto` value is an alias for `fallback`, kept for backward compatibility.
+  {{< /new-in >}}
+
+  - `fallback`: Use the embedded link render hook only if your project and its modules do not define custom link render hooks. Otherwise, Hugo uses the custom link render hooks.
+  - `always`: Always use the embedded link render hook, even if your project or its modules define custom link render hooks.
+  - `never`: Never use the embedded link render hook. If your project or its modules define custom link render hooks, Hugo uses those instead.
+
 ## AsciiDoc
 
-This is the default configuration for the AsciiDoc renderer:
+Use the `asciidocExt` key to configure the AsciiDoc renderer. This is the default configuration:
 
 {{< code-toggle config=markup.asciiDocExt />}}
 
@@ -207,13 +305,13 @@ This is the default configuration for the AsciiDoc renderer:
 : (`string`) The backend output file format. Default is `html5`.
 
 `extensions`
-: (`[]string`) An array of enabled extensions, such as `asciidoctor-html5s`, `asciidoctor-bibtex`, or `asciidoctor-diagram`.
+: (`[]string`) A slice of enabled extensions, such as `asciidoctor-html5s`, `asciidoctor-bibtex`, or `asciidoctor-diagram`.
 
   > [!NOTE]
-  > To mitigate security risks, entries in the extension array may not contain forward slashes (`/`), backslashes (`\`), or periods. Due to this restriction, extensions must be in Ruby's `$LOAD_PATH`.
+  > To mitigate security risks, entries in the `extensions` slice may not contain forward slashes (`/`), backslashes (`\`), or periods. Due to this restriction, extensions must be in Ruby's `$LOAD_PATH`.
 
 `failureLevel`
-: (`string`) The minimum logging level that triggers a non-zero exit code (failure). Default is `fatal`.
+: (`string`) The minimum logging level that triggers a non-zero exit code (failure). One of `warn` or `fatal`. Default is `fatal`.
 
 `noHeaderOrFooter`
 : (`bool`) Whether to output an embeddable document, which excludes the header, the footer, and everything outside the body of the document. Default is `true`.
@@ -222,7 +320,7 @@ This is the default configuration for the AsciiDoc renderer:
 : (`bool`) Whether to preserve the table of contents (TOC) rendered by Asciidoctor. By default, to make the TOC compatible with existing themes, Hugo removes the TOC rendered by Asciidoctor. To render the TOC, use the [`TableOfContents`][] method on a `Page` object in your templates. Default is `false`.
 
 `safeMode`
-: (`string`) The safe mode level, one of `unsafe`, `safe`, `server`, or `secure`. Default is `unsafe`.
+: (`string`) The safe mode level. One of `unsafe`, `safe`, `server`, or `secure`. Default is `unsafe`.
 
 `sectionNumbers`
 : (`bool`) Whether to number each section title. Default is `false`.
@@ -236,7 +334,7 @@ This is the default configuration for the AsciiDoc renderer:
 `workingFolderCurrent`
 : (`bool`) Whether to set the working directory to be the same as that of the AsciiDoc file being processed, allowing [includes][] to work with relative paths. Set to `true` to render diagrams with the [asciidoctor-diagram][] extension. Default is `false`.
 
-### Configuration example
+This configuration uses the `asciidoctor-html5s` backend with the `asciidoctor-diagram` extension:
 
 {{< code-toggle file=hugo >}}
 [markup.asciidocExt]
@@ -294,24 +392,20 @@ Step 4
   ----
   ```
 
-### Troubleshooting
-
-Run `hugo build --logLevel debug` to examine Hugo's call to the `asciidoctor` executable:
-
-```txt
-INFO 2019/12/22 09:08:48 Rendering book-as-pdf.adoc with C:\Ruby26-x64\bin\asciidoctor.bat using asciidoc args [--no-header-footer -r asciidoctor-html5s -b html5s -r asciidoctor-diagram --base-dir D:\prototypes\hugo_asciidoc_ddd\docs -a outdir=D:\prototypes\hugo_asciidoc_ddd\build -] ...
-```
-
 ## reStructuredText
 
-This is the default configuration for the reStructuredText renderer:
+Use the `rst` key to configure the reStructuredText renderer. This is the default configuration:
 
 {{< code-toggle config=markup.rst />}}
 
 ### Settings {#settings-restructuredtext}
 
 `syntaxHighlight`
-: (`string`) Token name set for parsing code with Pygments, one of `long`, `short`, or `none`. Default is `long`.
+: (`string`) The CSS class names that Docutils assigns to highlighted code. One of `long`, `short`, or `none`. Default is `long`.
+
+  - `long`: Uses full Pygments token names, such as `keyword`.
+  - `short`: Uses abbreviated Pygments token names, such as `k`. The CSS that the `pygmentize` command generates uses these names.
+  - `none`: Disables syntax highlighting.
 
 ### Syntax highlighting {#syntax-highlighting-restructuredtext}
 
@@ -360,7 +454,7 @@ Step 4
 
 ## Highlight
 
-These settings apply to fenced code blocks in Markdown, the embedded [`highlight`][] shortcode, the [`transform.Highlight`][] function, and the [`transform.HighlightCodeBlock`][] function. The default configuration is shown below.
+Use the `highlight` key to configure syntax highlighting. These settings apply to fenced code blocks in Markdown, the embedded [`highlight`][] shortcode, the [`transform.Highlight`][] function, and the [`transform.HighlightCodeBlock`][] function. This is the default configuration:
 
 {{< code-toggle config=markup.highlight />}}
 
@@ -368,57 +462,58 @@ These settings apply to fenced code blocks in Markdown, the embedded [`highlight
 
 ## Table of contents
 
-This is the default configuration for the table of contents, applicable to Goldmark and Asciidoctor:
+Use the `tableOfContents` key to configure the table of contents, applicable to Goldmark and Asciidoctor. This is the default configuration:
 
 {{< code-toggle config=markup.tableOfContents />}}
 
-`startLevel`
-: (`int`) Heading levels less than this value will be excluded from the table of contents. For example, to exclude `h1` elements from the table of contents, set this value to `2`. Default is `2`.
-
 `endLevel`
-: (`int`) Heading levels greater than this value will be excluded from the table of contents. For example, to exclude `h4`, `h5`, and `h6` elements from the table of contents, set this value to `3`. Default is `3`.
+: (`int`) Hugo excludes heading levels greater than this value from the table of contents. For example, to exclude `h4`, `h5`, and `h6` elements from the table of contents, set this value to `3`. Default is `3`.
 
 `ordered`
-: (`bool`) Whether to generates an ordered list instead of an unordered list. Default is `false`.
+: (`bool`) Whether to generate an ordered list instead of an unordered list. Default is `false`.
 
-[^1]: See [details](https://github.com/gohugoio/hugo-goldmark-extensions/commit/4d4fcd022fe45a9b51483df001c9e5f4e632d5a9).
+`startLevel`
+: (`int`) Hugo excludes heading levels less than this value from the table of contents. For example, to exclude `h1` elements from the table of contents, set this value to `2`. Default is `2`.
 
 [AsciiDoc]: https://asciidoc.org/
+[CJK]: https://github.com/yuin/goldmark?tab=readme-ov-file#cjk-extension
+[CSS text module]: https://www.w3.org/TR/css-text-3/#line-break-transform
 [CommonMark]: https://spec.commonmark.org/current/
 [Emacs Org Mode]: https://orgmode.org/
-[GitHub Flavored Markdown: Autolinks]: https://github.github.com/gfm/#autolinks-extension-
-[GitHub Flavored Markdown: Strikethrough]: https://github.github.com/gfm/#strikethrough-extension-
-[GitHub Flavored Markdown: Tables]: https://github.github.com/gfm/#tables-extension-
-[GitHub Flavored Markdown: Task list items]: https://github.github.com/gfm/#task-list-items-extension-
+[Extras]: https://github.com/gohugoio/hugo-goldmark-extensions?tab=readme-ov-file#extras-extension
 [GitHub Flavored Markdown]: https://github.github.com/gfm/
-[Goldmark Extensions: CJK]: https://github.com/yuin/goldmark?tab=readme-ov-file#cjk-extension
-[Goldmark Extensions: Typographer]: https://github.com/yuin/goldmark?tab=readme-ov-file#typographer-extension
 [Goldmark]: https://github.com/yuin/goldmark/
-[Hugo Goldmark Extensions: Extras]: https://github.com/gohugoio/hugo-goldmark-extensions?tab=readme-ov-file#extras-extension
-[Hugo Goldmark Extensions: Passthrough]: https://github.com/gohugoio/hugo-goldmark-extensions?tab=readme-ov-file#passthrough-extension
 [Markdown attributes]: /content-management/markdown-attributes/
-[PHP Markdown Extra: Definition lists]: https://michelf.ca/projects/php-markdown/extra/#def-list
-[PHP Markdown Extra: Footnotes]: https://michelf.ca/projects/php-markdown/extra/#footnotes
 [Pandoc]: https://pandoc.org/
+[Passthrough]: https://github.com/gohugoio/hugo-goldmark-extensions?tab=readme-ov-file#passthrough-extension
+[Typographer]: https://github.com/yuin/goldmark?tab=readme-ov-file#typographer-extension
 [`Fragments.Identifiers`]: /methods/page/fragments/#identifiers
 [`TableOfContents`]: /methods/page/tableofcontents/
 [`highlight`]: /shortcodes/highlight/
 [`transform.HighlightCodeBlock`]: /functions/transform/highlightcodeblock/
 [`transform.Highlight`]: /functions/transform/highlight/
 [`urls.Anchorize`]: /functions/urls/anchorize/
-[asciidoctor-diagram]: https://asciidoctor.org/docs/asciidoctor-diagram/
-[attributes]: https://asciidoctor.org/docs/asciidoc-syntax-quick-reference/#attributes-and-substitutions
-[deleted text]: https://developer.mozilla.org/en-US/docs/Web/HTML/Element/del
-[duplication of shared page resources]: /configuration/markup/#duplicateresourcefiles
-[embedded image render hook]: /render-hooks/images/#embedded
-[embedded link render hook]: /render-hooks/links/#embedded
+[asciidoctor-diagram]: https://docs.asciidoctor.org/diagram-extension/latest/
+[attributes]: https://docs.asciidoctor.org/asciidoc/latest/syntax-quick-reference/#attributes-and-substitutions
+[autolink]: https://github.github.com/gfm/#autolinks-extension-
+[conflict]: https://github.com/gohugoio/hugo-goldmark-extensions/commit/4d4fcd022fe45a9b51483df001c9e5f4e632d5a9
+[definition list]: https://michelf.ca/projects/php-markdown/extra/#def-list
+[deleted text]: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/del
+[embedded image render hook]: /render-hooks/images/#embedded-render-hook
+[embedded link render hook]: /render-hooks/links/#embedded-render-hook
+[footnote]: https://michelf.ca/projects/php-markdown/extra/#footnotes
 [image render hook]: /render-hooks/images/
 [includes]: https://docs.asciidoctor.org/asciidoc/latest/syntax-quick-reference/#includes
-[inserted text]: https://developer.mozilla.org/en-US/docs/Web/HTML/Element/ins
-[mark text]: https://developer.mozilla.org/en-US/docs/Web/HTML/Element/mark
+[inserted text]: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/ins
+[localized settings]: /configuration/languages/#localized-settings
+[mark text]: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/mark
 [mathematics in Markdown]: /content-management/mathematics/
-[multilingual page resources]: /content-management/page-resources/#multilingual
+[passthrough render hook]: /render-hooks/passthrough/
 [reStructuredText]: https://docutils.sourceforge.io/rst.html
 [security policy]: /configuration/security/
-[subscript]: https://developer.mozilla.org/en-US/docs/Web/HTML/Element/sub
-[superscript]: https://developer.mozilla.org/en-US/docs/Web/HTML/Element/sup
+[shared page resources]: /content-management/page-resources/#shared-page-resources
+[strikethrough]: https://github.github.com/gfm/#strikethrough-extension-
+[subscript]: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/sub
+[superscript]: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/sup
+[table]: https://github.github.com/gfm/#tables-extension-
+[task list item]: https://github.github.com/gfm/#task-list-items-extension-

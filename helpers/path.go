@@ -263,7 +263,7 @@ func GetCacheDir(fs afero.Fs, cacheDir string) (string, error) {
 		userCacheDir, err := os.UserCacheDir()
 		if err == nil {
 			cacheDir := filepath.Join(userCacheDir, hugoCacheBase)
-			if err := fs.Mkdir(cacheDir, 0o777); err == nil || os.IsExist(err) {
+			if err := fs.MkdirAll(cacheDir, 0o777); err == nil {
 				return cacheDir, nil
 			}
 		}

@@ -16,7 +16,10 @@ package hugolib
 import (
 	"context"
 	"fmt"
+	"iter"
+	"maps"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -396,6 +399,38 @@ func (a *allPagesAssembler) doCreatePages(prefix string, depth int) error {
 	}
 
 	var unpackPageMetaSources func(n contentNode) contentNode
+
+	// The nodes may be nested, e.g. a contentNodes with a contentNodesMap, see issue 15764.
+	unpackPageMetaSourcesSeq := func(nodes iter.Seq[contentNode]) contentNodeSeq {
+		return func(yield func(contentNode) bool) {
+			seen := map[*pageMetaSource]struct{}{}
+			var walk func(n contentNode) bool
+			walk = func(n contentNode) bool {
+				switch v := n.(type) {
+				case *pageMetaSource:
+					if _, found := seen[v]; found {
+						return true
+					}
+					seen[v] = struct{}{}
+					return yield(v)
+				case contentNodeSeq:
+					for vv := range v {
+						if !walk(vv) {
+							return false
+						}
+					}
+				default:
+					panic(fmt.Sprintf("unexpected type %T", n))
+				}
+				return true
+			}
+			for n := range nodes {
+				if !walk(unpackPageMetaSources(n)) {
+					return
+				}
+			}
+		}
+	}
 	unpackPageMetaSources = func(n contentNode) contentNode {
 		switch nn := n.(type) {
 		case *pageState:
@@ -404,38 +439,12 @@ func (a *allPagesAssembler) doCreatePages(prefix string, depth int) error {
 			if len(nn) == 0 {
 				return nil
 			}
-			var iter contentNodeSeq = func(yield func(contentNode) bool) {
-				seen := map[*pageMetaSource]struct{}{}
-				for _, v := range nn {
-					vv := unpackPageMetaSources(v)
-					pms := vv.(*pageMetaSource)
-					if _, found := seen[pms]; !found {
-						if !yield(pms) {
-							return
-						}
-						seen[pms] = struct{}{}
-					}
-				}
-			}
-			return iter
+			return unpackPageMetaSourcesSeq(maps.Values(nn))
 		case contentNodes:
 			if len(nn) == 0 {
 				return nil
 			}
-			var iter contentNodeSeq = func(yield func(contentNode) bool) {
-				seen := map[*pageMetaSource]struct{}{}
-				for _, v := range nn {
-					vv := unpackPageMetaSources(v)
-					pms := vv.(*pageMetaSource)
-					if _, found := seen[pms]; !found {
-						if !yield(pms) {
-							return
-						}
-						seen[pms] = struct{}{}
-					}
-				}
-			}
-			return iter
+			return unpackPageMetaSourcesSeq(slices.Values(nn))
 		case *pageMetaSource:
 			return nn
 		default:
@@ -774,8 +783,8 @@ func (a *allPagesAssembler) doCreatePages(prefix string, depth int) error {
 
 		forEeachResourceOwnerPage(
 			func(p *pageState) bool {
-				duplicateResourceFiles := a.h.Cfg.IsMultihost()
-				if !duplicateResourceFiles && p.m.pageConfigSource.ContentMediaType.IsMarkdown() {
+				duplicateResourceFiles := true
+				if !a.h.Cfg.IsMultihost() && p.m.pageConfigSource.ContentMediaType.IsMarkdown() {
 					duplicateResourceFiles = p.s.ContentSpec.Converters.GetMarkupConfig().Goldmark.DuplicateResourceFiles
 				}
 
@@ -933,6 +942,19 @@ func (a *allPagesAssembler) doCreatePages(prefix string, depth int) error {
 	return nil
 }
 
+// trackDatesChange adds p to the change set if its dates differ from the previous build.
+// We need to wait until after the walk to determine that.
+func (sa *sitePagesAssembler) trackDatesChange(wctx *doctree.WalkContext[contentNode], p *pageState) {
+	wctx.HooksPost().Push(
+		func() error {
+			if !p.m.pageConfig.Dates.Equal(p.m.datesPrevious) {
+				sa.assembleChanges.Add(p)
+			}
+			return nil
+		},
+	)
+}
+
 // Calculate and apply aggregate values to the page tree (e.g. dates).
 func (sa *sitePagesAssembler) applyAggregates() error {
 	sectionPageCount := map[string]int{}
@@ -962,17 +984,7 @@ func (sa *sitePagesAssembler) applyAggregates() error {
 
 		if rebuild {
 			if pageBundle.IsHome() || pageBundle.IsSection() {
-				oldDates := pageBundle.m.pageConfig.Dates
-
-				// We need to wait until after the walk to determine if any of the dates have changed.
-				pw.WalkContext.HooksPost().Push(
-					func() error {
-						if oldDates != pageBundle.m.pageConfig.Dates {
-							sa.assembleChanges.Add(pageBundle)
-						}
-						return nil
-					},
-				)
+				sa.trackDatesChange(pw.WalkContext, pageBundle)
 			}
 		}
 
@@ -1071,6 +1083,7 @@ func (sa *sitePagesAssembler) applyAggregates() error {
 
 func (sa *sitePagesAssembler) applyAggregatesToTaxonomiesAndTerms() error {
 	walkContext := &doctree.WalkContext[contentNode]{}
+	rebuild := sa.s.h.isRebuild()
 
 	handlePlural := func(key string) error {
 		var pw *doctree.NodeShiftTreeWalker[contentNode]
@@ -1085,6 +1098,10 @@ func (sa *sitePagesAssembler) applyAggregatesToTaxonomiesAndTerms() error {
 				if p.Kind() != kinds.KindTerm && p.Kind() != kinds.KindTaxonomy {
 					// Already handled.
 					return radix.WalkContinue, nil
+				}
+
+				if rebuild {
+					sa.trackDatesChange(walkContext, p)
 				}
 
 				const eventName = "dates"

@@ -73,6 +73,10 @@ func (e *execHelper) RedirectField(ctx context.Context, tmpl Preparer, receiver 
 	return "", false
 }
 
+func (e *execHelper) CheckReceiver(receiver reflect.Value) error {
+	return nil
+}
+
 func (e *execHelper) OnCalled(ctx context.Context, tmpl Preparer, name string, args []reflect.Value, returnValue reflect.Value) {
 }
 

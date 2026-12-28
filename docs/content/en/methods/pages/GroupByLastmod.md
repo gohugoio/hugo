@@ -1,8 +1,6 @@
 ---
 title: GroupByLastmod
 description: Returns the given page collection grouped by last modification date in descending order.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     returnType: page.PagesGroup
@@ -11,13 +9,17 @@ params:
 
 ## Usage
 
-When grouping by last modification date, the value is determined by your [project configuration][], defaulting to the `lastmod` field in front matter.
+The `GroupByLastmod` method on a `Pages` object returns the given page collection grouped by the last modification date of each page, as returned by the [`Lastmod`][] method, with the groups in descending order by default. The [front matter date settings][] in your project configuration determine the value that the method returns. A page without a last modification date has the zero time value. With a `LAYOUT` of `January 2006`, the [`Key`](#key) method on its group returns `January 0001`.
 
-The [layout string](#layout-string) has the same format as the layout string for the [`time.Format`][] function. The resulting group key is [localized](g) for language and region.
+{{% include "/_common/pages-group-methods.md" %}}
 
-{{% include "/_common/methods/pages/group-sort-order.md" %}}
+## Arguments
 
-To group content by year and month:
+{{% include "/_common/pages-group-date-arguments.md" %}}
+
+## Examples
+
+Grouping by year and month:
 
 ```go-html-template
 {{ range .Pages.GroupByLastmod "January 2006" }}
@@ -30,7 +32,7 @@ To group content by year and month:
 {{ end }}
 ```
 
-To sort the groups in ascending order:
+Grouping by year and month in ascending order:
 
 ```go-html-template
 {{ range .Pages.GroupByLastmod "January 2006" "asc" }}
@@ -43,7 +45,7 @@ To sort the groups in ascending order:
 {{ end }}
 ```
 
-The pages within each group will also be sorted by last modification date, either ascending or descending depending on your grouping option. To sort the pages within each group, use one of the sorting methods. For example, to sort the pages within each group by title:
+Grouping by year and month, and sorting the pages within each group by title:
 
 ```go-html-template
 {{ range .Pages.GroupByLastmod "January 2006" }}
@@ -56,9 +58,5 @@ The pages within each group will also be sorted by last modification date, eithe
 {{ end }}
 ```
 
-## Layout string
-
-{{% include "/_common/time-layout-string.md" %}}
-
-[`time.Format`]: /functions/time/format/
-[project configuration]: /configuration/front-matter/#dates
+[`Lastmod`]: /methods/page/lastmod/
+[front matter date settings]: /configuration/front-matter/#dates

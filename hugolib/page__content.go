@@ -561,7 +561,8 @@ func (c *cachedContentScope) contentRendered(ctx context.Context) (contentSummar
 				panic(fmt.Errorf("unknown shortcode token %q (number of tokens: %d)", token, len(ct.contentPlaceholders)))
 			}
 
-			b, err = expandShortcodeTokens(ctx, b, tokenHandler)
+			escapeInTag := !po.p.m.pageConfigSource.ContentMediaType.IsHTML() && !po.p.s.ContentSpec.Converters.GetMarkupConfig().Goldmark.Renderer.Unsafe
+			b, err = expandShortcodeTokens(ctx, b, escapeInTag, tokenHandler)
 			if err != nil {
 				return nil, err
 			}
@@ -1002,7 +1003,8 @@ func (c *cachedContentScope) RenderString(ctx context.Context, args ...any) (tem
 				return nil, fmt.Errorf("RenderString: unknown shortcode token %q", token)
 			}
 
-			rendered, err = expandShortcodeTokens(ctx, rendered, tokenHandler)
+			escapeInTag := !pco.po.p.s.ContentSpec.Converters.GetMarkupConfig().Goldmark.Renderer.Unsafe
+			rendered, err = expandShortcodeTokens(ctx, rendered, escapeInTag, tokenHandler)
 			if err != nil {
 				return "", err
 			}

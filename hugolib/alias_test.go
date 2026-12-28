@@ -730,6 +730,47 @@ Home.
 	)
 }
 
+// See issue 15775.
+func TestAliasesBaseURLWithPath(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.org/sub/"
+defaultContentLanguageInSubdir = true
+defaultContentRoleInSubdir = true
+defaultContentVersionInSubdir = true
+disableKinds = ['rss', 'sitemap', 'taxonomy', 'term']
+[languages.en]
+weight = 1
+# baseURL = "https://en.example.org/sub/"
+[languages.de]
+weight = 2
+# baseURL = "https://de.example.org/sub/"
+-- content/s1/p1.md --
+---
+aliases: ["/p1-abs/", "p1-rel"]
+---
+-- layouts/home.html --
+{{ range $p := site.RegularPages }}{{ range .Aliases }}{{ . }}=>{{ $p.RelPermalink -}}|{{ end -}}{{ end }}
+-- layouts/page.html --
+{{ .Title }}
+`
+	b := Test(t, files)
+
+	b.AssertFileContent("public/guest/v1.0.0/en/index.html",
+		"/sub/guest/v1.0.0/en/p1-abs=>/sub/guest/v1.0.0/en/s1/p1/|/sub/guest/v1.0.0/en/s1/p1-rel=>/sub/guest/v1.0.0/en/s1/p1/|")
+	b.AssertFileExists("public/guest/v1.0.0/en/p1-abs/index.html", true)
+	b.AssertFileExists("public/guest/v1.0.0/en/s1/p1-rel/index.html", true)
+
+	b = Test(t, strings.ReplaceAll(files, "# baseURL", "baseURL"))
+
+	b.AssertFileContent("public/en/guest/v1.0.0/index.html",
+		"/sub/guest/v1.0.0/p1-abs=>/sub/guest/v1.0.0/s1/p1/|/sub/guest/v1.0.0/s1/p1-rel=>/sub/guest/v1.0.0/s1/p1/|")
+	b.AssertFileExists("public/en/guest/v1.0.0/p1-abs/index.html", true)
+	b.AssertFileExists("public/en/guest/v1.0.0/s1/p1-rel/index.html", true)
+}
+
 // Issue 14482
 func TestOutputFormatIsHTMLWithMultilangAliases(t *testing.T) {
 	t.Parallel()
@@ -911,4 +952,31 @@ aliases: [a, b.foo, c.html, d.htm, e.foo.html, f.foo.htm]
 	b.AssertFileContent("public/s1/d.htm", "url=/s1/p1.htm")
 	b.AssertFileContent("public/s1/e.foo.html", "url=/s1/p1.htm")
 	b.AssertFileContent("public/s1/f.foo.htm", "url=/s1/p1.htm")
+}
+
+// See issue 15645.
+func TestPrintPathWarningsAliasOverwritesPage(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = 'https://example.org/'
+disableKinds = ['home', 'rss', 'section', 'sitemap', 'taxonomy', 'term']
+printPathWarnings = true
+-- layouts/single.html --
+Single: {{ .Title }}|
+-- content/a.md --
+---
+title: A
+---
+-- content/b.md --
+---
+title: B
+aliases: [/a/]
+---
+`
+
+	b := Test(t, files, TestOptWarn())
+
+	b.AssertLogContains("Duplicate target paths: a/index.html (2)")
 }

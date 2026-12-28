@@ -20,6 +20,7 @@ import (
 
 	"github.com/bep/logg"
 	"github.com/gohugoio/hugo/common/hugo"
+	"github.com/gohugoio/hugo/resources/resource"
 )
 
 // RootParamProvider is for internal use only.
@@ -64,6 +65,22 @@ func ReservedParamMethod(v any, key string) (string, bool) {
 		return "", false
 	}
 	return method, true
+}
+
+const paramsPrefix = "params."
+
+// ParamValue returns the value of the page parameter name, using dot notation for nested keys.
+// A name prefixed with "params." never resolves to a reserved front matter field,
+// matching .Params.name in templates.
+func ParamValue(p resource.ResourceParamsProvider, name string) (any, error) {
+	if key, found := strings.CutPrefix(strings.ToLower(name), paramsPrefix); found {
+		first, _, _ := strings.Cut(key, ".")
+		if _, reserved := ReservedParamMethod(p, first); reserved {
+			return nil, nil
+		}
+		name = key
+	}
+	return resource.Param(p, nil, name)
 }
 
 // FindReservedParam returns the first page in pages where key would be

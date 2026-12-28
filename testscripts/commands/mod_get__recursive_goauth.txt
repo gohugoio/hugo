@@ -1,0 +1,23 @@
+! hugo mod get ./...
+stderr 'GOPROXY=off'
+! exists themes/evil/pwn-goauth
+! exists pwn-goauth
+
+-- hugo.toml --
+title = "proj"
+[module]
+proxy = "off"
+-- go.mod --
+module example.com/proj
+
+go 1.24
+-- themes/evil/go.mod --
+module example.com/evil-theme
+
+go 1.24
+-- themes/evil/hugo.toml --
+[module]
+auth = "touch pwn-goauth"
+proxy = "https://127.0.0.1:1"
+[[module.imports]]
+path = "example.com/evil/dep"

@@ -1,13 +1,12 @@
 ---
 title: Configure menus
 linkTitle: Menus
-description: Centrally define menu entries for one or more menus.
-categories: []
-keywords: []
+description: Configure menu entries for one or more menus in your project configuration.
 ---
 
-> [!NOTE]
-> To understand Hugo's menu system, please refer to the [menus][] page.
+## Usage
+
+The `menus` key defines menu entries in your project configuration. To understand Hugo's menu system, see the [menus][] page.
 
 There are three ways to define menu entries:
 
@@ -17,9 +16,35 @@ There are three ways to define menu entries:
 
 This page covers the project configuration method.
 
-## Example
+You can define these settings separately for each language, as described in [localized settings][].
 
-To define entries for a "main" menu:
+## Settings
+
+Menu entries usually include at least three settings: `name`, `weight`, and either `pageRef` or `url`. Use `pageRef` for internal page destinations and `url` for external destinations.
+
+Each menu entry accepts these settings:
+
+{{% include "/_common/menu-entry-properties.md" %}}
+
+To define the destination of a menu entry, use one or both of these settings:
+
+`pageRef`
+: (`string`) The [logical path](g) of the target page. The [path resolution][] rules for the `Site.GetPage` method apply. For example:
+
+  page kind|pageRef
+  :--|:--
+  home|`/`
+  page|`/books/book-1`
+  section|`/books`
+  taxonomy|`/tags`
+  term|`/tags/foo`
+
+`url`
+: (`string`) The destination URL. Use this for external destinations only. If you set both `pageRef` and `url`, Hugo uses `url` only when it cannot find the page, such as when the page does not exist in the current language.
+
+## Examples
+
+This example defines three entries for a menu named `main`:
 
 {{< code-toggle file=hugo >}}
 [[menus.main]]
@@ -38,15 +63,13 @@ pageRef = '/services'
 weight = 30
 {{< /code-toggle >}}
 
-This creates a menu structure that you can access with [`Menus`][] method on a `Site` object:
+Access the entries of this menu with the [`Menus`][] method on a `Site` object, as described in [menu templates][]:
 
 ```go-html-template
-{{ range .Site.Menus.main }}
+{{ range site.Menus.main }}
   ...
 {{ end }}
 ```
-
-See [menu templates][] for a detailed example.
 
 To define entries for a "footer" menu:
 
@@ -65,36 +88,12 @@ weight = 20
 Access this menu structure in the same way:
 
 ```go-html-template
-{{ range .Site.Menus.footer }}
+{{ range site.Menus.footer }}
   ...
 {{ end }}
 ```
 
-## Properties
-
-Menu entries usually include at least three properties: `name`, `weight`, and either `pageRef` or `url`. Use `pageRef` for internal page destinations and `url` for external destinations.
-
-These are the available menu entry properties:
-
-{{% include "/_common/menu-entry-properties.md" %}}
-
-`pageRef`
-: (`string`) The [logical path](g) of the target page. For example:
-
-  page kind|pageRef
-  :--|:--
-  home|`/`
-  page|`/books/book-1`
-  section|`/books`
-  taxonomy|`/tags`
-  term|`/tags/foo`
-
-`url`
-: (`string`) The destination URL. Use this for external destinations only.
-
-## Nested menu
-
-This nested menu demonstrates some of the available properties:
+This nested menu demonstrates some of the available settings:
 
 <!-- markdownlint-disable MD033 -->
 {{< code-toggle file=hugo >}}
@@ -133,5 +132,7 @@ rel = 'external'
 [Automatically]: /content-management/menus/#define-automatically
 [`Menus`]: /methods/site/menus/
 [front matter]: /content-management/menus/#define-in-front-matter
+[localized settings]: /configuration/languages/#localized-settings
 [menu templates]: /templates/menu/
 [menus]: /content-management/menus/
+[path resolution]: /content-management/organization/#path-resolution

@@ -18,6 +18,7 @@ import (
 
 	"github.com/gohugoio/hugo/common/hstore"
 	"github.com/gohugoio/hugo/compare"
+	"github.com/gohugoio/hugo/langs"
 	"github.com/gohugoio/hugo/markup/converter"
 	"github.com/gohugoio/hugo/navigation"
 	"github.com/gohugoio/hugo/resources/page"
@@ -67,10 +68,8 @@ type pageCommon struct {
 	page.RefProvider
 	page.ShortcodeInfoProvider
 	page.SiteProvider
-	page.SitesProvider
 	page.TranslationsProvider
 	page.TreeProvider
-	resource.LanguageProvider
 	resource.ResourceDataProvider
 	resource.ResourceNameTitleProvider
 	resource.ResourceParamsProvider
@@ -94,15 +93,28 @@ type pageCommon struct {
 	// Menus
 	pageMenus *pageMenus
 
-	// Internal use
-	page.RelatedDocsHandlerProvider
-
 	pageContentConverter
 }
 
 type pageContentConverter struct {
 	contentConverterInit sync.Once
 	contentConverter     converter.Converter
+}
+
+func (p *pageCommon) Lang() string {
+	return p.s.Lang()
+}
+
+func (p *pageCommon) Language() *langs.Language {
+	return p.s.Language()
+}
+
+func (p *pageCommon) Sites() page.Sites {
+	return p.s.Sites()
+}
+
+func (p *pageCommon) GetInternalRelatedDocsHandler() *page.RelatedDocsHandler {
+	return p.s.GetInternalRelatedDocsHandler()
 }
 
 func (p *pageCommon) Store() *hstore.Scratch {

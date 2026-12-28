@@ -119,7 +119,7 @@ func (m *OrderedIntSet) KeysSorted() []int {
 	}
 	keys := slices.Clone(m.keys)
 	slices.Sort(keys)
-	return m.keys
+	return keys
 }
 
 func (m *OrderedIntSet) String() string {

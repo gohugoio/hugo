@@ -214,6 +214,44 @@ func TestDictionary(t *testing.T) {
 	}
 }
 
+func BenchmarkDictionary(b *testing.B) {
+	ns := newNs()
+
+	makePairs := func(n int) []any {
+		vals := make([]any, 0, n*2)
+		for i := range n {
+			vals = append(vals, fmt.Sprintf("key%d", i), i)
+		}
+		return vals
+	}
+
+	for _, n := range []int{0, 1, 2, 4, 8, 10, 16, 32} {
+		vals := makePairs(n)
+		b.Run(fmt.Sprintf("pairs=%d", n), func(b *testing.B) {
+			for b.Loop() {
+				_, err := ns.Dictionary(vals...)
+				if err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+
+	b.Run("nested", func(b *testing.B) {
+		vals := []any{
+			[]string{"a", "b"}, "c",
+			[]string{"a", "b2"}, "c2",
+			"b", "c",
+		}
+		for b.Loop() {
+			_, err := ns.Dictionary(vals...)
+			if err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+}
+
 func TestReverse(t *testing.T) {
 	t.Parallel()
 	c := qt.New(t)

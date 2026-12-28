@@ -260,11 +260,8 @@ var commonTestScriptsParam = testscript.Params{
 				ts.Fatalf("failed to write file: %v", err)
 			}
 		},
-		// ln creates a symlink, but throws an error on Windows.
+		// ln creates a symlink.
 		"ln": func(ts *testscript.TestScript, neg bool, args []string) {
-			if runtime.GOOS == "windows" {
-				ts.Fatalf("ln is not supported on Windows")
-			}
 			if len(args) != 2 {
 				ts.Fatalf("usage: ln TARGET LINKNAME")
 			}
@@ -273,6 +270,20 @@ var commonTestScriptsParam = testscript.Params{
 			err := os.Symlink(target, linkname)
 			if err != nil {
 				ts.Fatalf("failed to create symlink: %v", err)
+			}
+		},
+		// mkjunction creates a Windows directory junction.
+		"mkjunction": func(ts *testscript.TestScript, neg bool, args []string) {
+			if runtime.GOOS != "windows" {
+				ts.Fatalf("mkjunction is only supported on Windows")
+			}
+			if len(args) != 2 {
+				ts.Fatalf("usage: mkjunction TARGET LINKNAME")
+			}
+			target := ts.MkAbs(args[0])
+			linkname := ts.MkAbs(args[1])
+			if err := htesting.CreateJunction(target, linkname); err != nil {
+				ts.Fatalf("failed to create junction: %v", err)
 			}
 		},
 		// base64decode decodes a base64-encoded file into a binary file.

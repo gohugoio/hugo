@@ -1,8 +1,6 @@
 ---
 title: Embedded partial templates
 description: Hugo provides embedded partial templates for common use cases.
-categories: []
-keywords: []
 weight: 180
 ---
 
@@ -48,17 +46,11 @@ disqus_title = 'Post title'
 disqus_url = 'https://example.org/blog/my-post/'
 {{</ code-toggle >}}
 
-> [!NOTE]
-> When previewing your site locally, Hugo replaces the Disqus widget with the message "Disqus comments not available by default when the website is previewed locally."
+When previewing your site locally, Hugo replaces the Disqus widget with the message "Disqus comments not available by default when the website is previewed locally."
 
 ### Privacy {#privacy-disqus}
 
-Adjust the relevant privacy settings in your project configuration.
-
-{{< code-toggle config=privacy.disqus />}}
-
-`disable`
-: (`bool`) Whether to disable the template. Default is `false`.
+To disable the template, use the [`privacy.disqus.disable`][] setting in your project configuration.
 
 ## Google Analytics
 
@@ -84,20 +76,9 @@ Provide your tracking ID in your configuration file:
 id = 'G-MEASUREMENT_ID'
 {{</ code-toggle >}}
 
-> [!NOTE]
-> If the configured ID begins with `ua-` (case-insensitive), Hugo logs a warning and renders nothing. Google Universal Analytics (UA) was replaced by Google Analytics 4 (GA4) effective 1 July 2023. Create a GA4 property and data stream, then update your project configuration with the new measurement ID.
-
 ### Privacy {#privacy-google-analytics}
 
-Adjust the relevant privacy settings in your project configuration.
-
-{{< code-toggle config=privacy.googleAnalytics />}}
-
-`disable`
-: (`bool`) Whether to disable the template. Default is `false`.
-
-`respectDoNotTrack`
-: (`bool`) Whether to respect the browser's "do not track" setting. Default is `true`.
+To disable the template, or to control whether it respects the visitor's "do not track" browser setting, use the [`privacy.googleAnalytics`][] settings in your project configuration.
 
 ## Open Graph
 
@@ -133,12 +114,13 @@ title = 'My cool site'
 title = 'Post title'
 description = 'Text about this post'
 date = 2024-03-08T08:18:11-08:00
-images = ["post-cover.png"]
+[params]
 audio = []
-videos = []
+images = ['post-cover.png']
+locale = 'en-US'
 series = []
 tags = []
-locale = 'en-US'
+videos = []
 {{</ code-toggle >}}
 
 ### Metadata {#metadata-open-graph}
@@ -158,7 +140,7 @@ Hugo emits the following metadata:
 : The page description, falling back to the page summary, then the site configuration's `params.description` value.
 
 `og:locale`
-: The `locale` front matter value, falling back to the site language's `locale`; hyphens are replaced with underscores (e.g. `en-US` → `en_US`).
+: The `locale` page parameter, falling back to the site language's `locale`. Hugo replaces hyphens with underscores. For example, `en-US` becomes `en_US`.
 
 `og:type`
 : The value is `article` for pages and `website` for list and home pages.
@@ -181,7 +163,7 @@ For image metadata, Hugo emits up to 6 `og:image` tags.
 
 {{% include "/_common/embedded-get-page-images.md" %}}
 
-`audio` and `videos` are `[]string` front matter parameters. Hugo emits up to 6 `og:audio` and `og:video` tags, passing each value through `absURL`, which converts relative paths to absolute URLs. Unlike `images`, Hugo does not search page resources or global resources for these values.
+`audio` and `videos` are `[]string` page parameters. Hugo emits up to 6 `og:audio` and `og:video` tags, passing each value through `absURL`, which converts relative paths to absolute URLs. Unlike `images`, Hugo does not search page resources or global resources for these values.
 
 The `series` taxonomy is used to populate `og:see_also` metadata. Hugo emits up to 7 `og:see_also` tags using the first 7 pages in the same series as the current page, excluding the current page itself.
 
@@ -232,8 +214,9 @@ title = 'Post title'
 description = 'Text about this post'
 date = 2024-03-08T08:18:11-08:00
 lastmod = 2024-03-09T12:00:00-08:00
-images = ['post-cover.png']
 keywords = ['ssg', 'hugo']
+[params]
+images = ['post-cover.png']
 {{</ code-toggle >}}
 
 ### Metadata {#metadata-schema}
@@ -296,7 +279,8 @@ Hugo's X (Twitter) Card template is configured using a mix of configuration sett
 {{< code-toggle file=content/blog/my-post.md fm=true >}}
 title = 'Post title'
 description = 'Text about this post'
-images = ["post-cover.png"]
+[params]
+images = ['post-cover.png']
 {{</ code-toggle >}}
 
 ### Metadata {#metadata-x-cards}
@@ -323,8 +307,10 @@ Hugo also emits the following metadata:
 [Disqus]: https://disqus.com
 [Google Analytics 4]: https://support.google.com/analytics/answer/10089681
 [Open Graph protocol]: https://ogp.me/
-[X (Twitter) Cards]: https://developer.x.com/en/docs/twitter-for-websites/cards/overview/abouts-cards
+[X (Twitter) Cards]: https://docs.x.com/overview
 [`partial`]: /functions/partials/include/
+[`privacy.disqus.disable`]: /configuration/privacy/#disqusdisable
+[`privacy.googleAnalytics`]: /configuration/privacy/#googleanalyticsdisable
 [front matter]: /content-management/front-matter/
 [microdata]: https://html.spec.whatwg.org/multipage/microdata.html#microdata
 [pagination]: /templates/pagination/

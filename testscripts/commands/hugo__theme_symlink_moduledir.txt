@@ -1,5 +1,5 @@
 # Theme imports a theme path inside itself that is a symlink.
-[windows] skip
+[!symlink] skip
 ln $WORK/secret site/themes/evil/link
 cd site
 ! hugo

@@ -15,6 +15,7 @@
 package fmt
 
 import (
+	"errors"
 	_fmt "fmt"
 	"sort"
 
@@ -58,19 +59,25 @@ func (ns *Namespace) Println(args ...any) string {
 	return _fmt.Sprintln(args...)
 }
 
-// Errorf formats args according to a format specifier and logs an ERROR.
-// It returns an empty string.
-func (ns *Namespace) Errorf(format string, args ...any) string {
+// errLogged is returned from errorf and erroridf to stop template execution.
+var errLogged = errors.New("see the ERROR log above")
+
+// Errorf formats args according to a format specifier, logs an ERROR
+// and returns an error to stop template execution.
+func (ns *Namespace) Errorf(format string, args ...any) (string, error) {
 	ns.logger.Errorf(format, args...)
-	return ""
+	return "", errLogged
 }
 
 // Erroridf formats args according to a format specifier and logs an ERROR and
 // an information text that the error with the given id can be suppressed in config.
-// It returns an empty string.
-func (ns *Namespace) Erroridf(id, format string, args ...any) string {
+// Unless suppressed, it returns an error to stop template execution.
+func (ns *Namespace) Erroridf(id, format string, args ...any) (string, error) {
+	if ns.logger.IsSuppressed(id) {
+		return "", nil
+	}
 	ns.logger.Erroridf(id, format, args...)
-	return ""
+	return "", errLogged
 }
 
 // Warnf formats args according to a format specifier and logs a WARNING.

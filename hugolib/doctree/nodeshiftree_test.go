@@ -23,10 +23,10 @@ import (
 
 	qt "github.com/frankban/quicktest"
 	radix "github.com/gohugoio/go-radix"
-	"github.com/gohugoio/hugo/common/para"
 	"github.com/gohugoio/hugo/hugolib/doctree"
 	"github.com/gohugoio/hugo/hugolib/sitesmatrix"
 	"github.com/google/go-cmp/cmp"
+	"golang.org/x/sync/errgroup"
 )
 
 var eq = qt.CmpEquals(
@@ -186,8 +186,8 @@ func TestTreeInsert(t *testing.T) {
 func TestTreePara(t *testing.T) {
 	c := qt.New(t)
 
-	p := para.New(4)
-	r, _ := p.Start(context.Background())
+	var r errgroup.Group
+	r.SetLimit(4)
 
 	tree := doctree.New(
 		doctree.Config[*testValue]{
@@ -196,7 +196,7 @@ func TestTreePara(t *testing.T) {
 	)
 
 	for i := range 8 {
-		r.Run(func() error {
+		r.Go(func() error {
 			a := &testValue{ID: "/a"}
 			tree.Lock(true)
 			defer tree.Unlock(true)

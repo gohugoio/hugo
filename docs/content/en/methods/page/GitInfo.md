@@ -1,194 +1,115 @@
 ---
 title: GitInfo
-description: Returns commit metadata for the given page.
-categories: []
-keywords: []
+description: Returns metadata for the last commit that modified the file backing the given page.
 params:
   functions_and_methods:
-    returnType: '*gitmap.GitInfo'
+    returnType: gitmap.GitInfo
     signatures: [PAGE.GitInfo]
 ---
 
-The `GitInfo` method on a `Page` object provides access to commit metadata from your Git history, such as the author's name, the commit hash, and the commit message.
+## Usage
 
-> [!NOTE]
-> Hugo's Git integration is performant, but may increase build times for large projects.
+The `GitInfo` method on a `Page` object returns metadata for the last commit that modified the file backing the given page.
 
-## Prerequisites
-
-Install Git, create a repository, and commit your project files.
-
-You must also allow Hugo to access your repository by adding this to your project configuration:
+To use this method, install Git, commit your project files to a Git repository, and enable access to the commit metadata in your project configuration:
 
 {{< code-toggle file=hugo >}}
 enableGitInfo = true
 {{< /code-toggle >}}
 
-> [!NOTE]
-> When you set [`enableGitInfo`][] to `true`, the last modification date for each content page will automatically be the Author Date of the last commit for that file.
->
-> This is configurable. See [details][].
+Retrieving commit metadata may increase build times for large projects.
 
-## Scope
+When you set [`enableGitInfo`][] to `true`, the [`Lastmod`][] method on a `Page` object returns the author date of the last commit for the file, unless you change the [date configuration][].
 
-Commit metadata is available for content stored in your local repository and for content provided by [modules](g).
-
-### Local content
-
-Hugo retrieves commit metadata for files tracked within your project's local repository. This includes all content files managed by Git in your main project directory.
-
-### Module content
+Hugo retrieves commit metadata for files tracked in your project's local repository.
 
 {{< new-in 0.157.0 />}}
 
-Hugo also retrieves commit metadata for content provided by modules. This allows you to display commit data for remote repositories that are mounted as content directories, such as when aggregating documentation from multiple sources.
+Hugo also retrieves commit metadata for files provided by [modules](g). For example, you can display commit metadata for documentation that you aggregate from several remote repositories, each mounted as a content directory.
 
-> [!NOTE]
-> The `GitInfo` method returns `nil` for module content in these cases:
->
-> - The module is vendored via `hugo mod vendor`
-> - A [module replacement][] is configured via a `replace` directive in `go.mod` or the [`replacements`][] configuration parameter
+The `GitInfo` method returns `nil` if the page is not backed by a file, or if Git does not track the file. For a file provided by a module, the method also returns `nil` if you vendor the module with the `hugo mod vendor` command, or if you replace the module with a `replace` directive in `go.mod` or with the [`replacements`][] setting, as described in [module replacement][].
 
-## Methods
-
-Use these methods on the `GitInfo` object.
+Use these methods on the `GitInfo` object:
 
 `AbbreviatedHash`
-: (`string`) Returns the seven-character shortened version of the commit hash.
+: (`string`) Returns the abbreviated commit hash.
 
-  ```go-html-template
-  {{ with .GitInfo }}
-    {{ .AbbreviatedHash }} → aab9ec0
-  {{ end }}
-  ```
+`Ancestors`
+: (`gitmap.GitInfos`) Returns a slice of the earlier commits that modified the file, ordered from most recent to oldest. Use the `Reverse` method on the slice to reverse the order.
 
 `AuthorDate`
 : (`time.Time`) Returns the date the author originally created the commit.
 
-  ```go-html-template
-  {{ with .GitInfo }}
-    {{ .AuthorDate.Format "2006-01-02" }} → 2023-10-09
-  {{ end }}
-  ```
-
 `AuthorEmail`
 : (`string`) Returns the author's email address, respecting [gitmailmap][].
 
-  ```go-html-template
-  {{ with .GitInfo }}
-    {{ .AuthorEmail }} → jsmith@example.org
-  {{ end }}
-  ```
-
 `AuthorName`
-: (`string`) Returns the author's name, respecting [gitmailmap][].
+: (`string`) Returns the author's name, respecting gitmailmap.
 
-  ```go-html-template
-  {{ with .GitInfo }}
-    {{ .AuthorName }} → John Smith
-  {{ end }}
-  ```
+`Body`
+: (`string`) Returns the commit message, excluding the subject line.
 
 `CommitDate`
 : (`time.Time`) Returns the date the commit was applied to the branch.
 
-  ```go-html-template
-  {{ with .GitInfo }}
-    {{ .CommitDate.Format "2006-01-02" }} → 2023-10-09
-  {{ end }}
-  ```
-
 `Hash`
 : (`string`) Returns the full SHA-1 commit hash.
 
-  ```go-html-template
-  {{ with .GitInfo }}
-    {{ .Hash }} → aab9ec0b31ebac916a1468c4c9c305f2bebf78d4
-  {{ end }}
-  ```
+`Parent`
+: (`gitmap.GitInfo`) Returns the most recent earlier commit that modified the file, if any.
 
 `Subject`
-: (`string`) Returns the first line of the commit message (the summary).
+: (`string`) Returns the first line of the commit message.
 
-  ```go-html-template
-  {{ with .GitInfo }}
-    {{ .Subject }} → Add tutorials
+On a [CI/CD](g) platform, the step that clones your project repository must perform a deep clone. If the clone is shallow, the commit metadata for a given file may be inaccurate. It might reflect the most recent commit to the repository, rather than the last commit that modified the file.
+
+The build configuration in each of the [hosting guides][] results in a deep clone. For other hosting services, include this code in the build script after the repository has been cloned:
+
+```sh
+if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+  git fetch --unshallow
+fi
+```
+
+## Examples
+
+```go-html-template
+{{ with .GitInfo }}
+  {{ .AbbreviatedHash }} → aab9ec0
+  {{ .AuthorDate.Format "2006-01-02" }} → 2023-10-09
+  {{ .AuthorEmail }} → jsmith@example.org
+  {{ .AuthorName }} → John Smith
+  {{ .Body }} → Two new pages added.
+  {{ .CommitDate.Format "2006-01-02" }} → 2023-10-09
+  {{ .Hash }} → aab9ec0b31ebac916a1468c4c9c305f2bebf78d4
+  {{ .Subject }} → Add tutorials
+{{ end }}
+```
+
+Rendering the five most recent earlier commits, from most recent to oldest:
+
+```go-html-template
+{{ with .GitInfo }}
+  {{ range .Ancestors | first 5 }}
+    {{ .CommitDate.Format "2006-01-02" }}: {{ .Subject }}
   {{ end }}
-  ```
+{{ end }}
+```
 
-`Body`
-: (`string`) Returns the full content of the commit message, excluding the subject line.
+Rendering the five oldest commits, from oldest to most recent:
 
-  ```go-html-template
-  {{ with .GitInfo }}
-    {{ .Body }} → Two new pages added.
+```go-html-template
+{{ with .GitInfo }}
+  {{ range .Ancestors.Reverse | first 5 }}
+    {{ .CommitDate.Format "2006-01-02" }}: {{ .Subject }}
   {{ end }}
-  ```
+{{ end }}
+```
 
-`Ancestors`
-: (`gitmap.GitInfos`) Returns a list of previous commits for this specific file, ordered from most recent to oldest.
-
-  For example, to list the last 5 commits:
-
-  ```go-html-template
-  {{ with .GitInfo }}
-    {{ range .Ancestors | first 5 }}
-      {{ .CommitDate.Format "2006-01-02" }}: {{ .Subject }}
-    {{ end }}
-  {{ end }}
-  ```
-
-  To reverse the order:
-
-  ```go-html-template
-  {{ with .GitInfo }}
-    {{ range .Ancestors.Reverse | first 5 }}
-      {{ .CommitDate.Format "2006-01-02" }}: {{ .Subject }}
-    {{ end }}
-  {{ end }}
-  ```
-
-`Parent`
-: (`*gitmap.GitInfo`) Returns the most recent ancestor commit for the file, if any.
-
-## Last modified date
-
-By default, when `enableGitInfo` is `true`, the `Lastmod` method on a `Page` object returns the Git AuthorDate of the last commit that included the file.
-
-You can change this behavior in your [project configuration][].
-
-## Hosting considerations
-
-On a [CI/CD](g) platform, the step that clones your project repository must perform a deep clone. If the clone is shallow, the Git information for a given file may be inaccurate. It might incorrectly reflect the most recent repository commit, rather than the commit that actually modified the file.
-
-While some providers perform a deep clone by default, others require you to configure the depth yourself.
-
-Hosting service|Default clone depth|Configurable
-:--|:--|:--
-AWS Amplify|Deep|N/A
-Cloudflare|Shallow|Yes [^1]
-DigitalOcean App Platform|Deep|N/A
-GitHub Pages|Shallow|Yes [^2]
-GitLab Pages|Shallow|Yes [^3]
-Netlify|Deep|N/A
-Render|Shallow|Yes [^1]
-Vercel|Shallow|Yes [^1]
-
-[^1]: To perform a deep clone when hosting on Cloudflare, Render, or Vercel, include this code in the build script after the repository has been cloned:
-
-    ```sh
-    if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
-      git fetch --unshallow
-    fi
-    ```
-
-[^2]: To perform a deep clone when hosting on GitHub Pages, set `fetch-depth: 0` in the `checkout` step of the GitHub Action.
-
-[^3]: To perform a deep clone when hosting on GitLab Pages, set the `GIT_DEPTH` environment variable to `0` in the workflow file.
-
+[`Lastmod`]: /methods/page/lastmod/
 [`enableGitInfo`]: /configuration/all/#enablegitinfo
 [`replacements`]: /configuration/module/#replacements
-[details]: /configuration/front-matter/#dates
+[date configuration]: /configuration/front-matter/#dates
 [gitmailmap]: https://git-scm.com/docs/gitmailmap
+[hosting guides]: /host-and-deploy/
 [module replacement]: /hugo-modules/use-modules/#replace
-[project configuration]: /configuration/front-matter/

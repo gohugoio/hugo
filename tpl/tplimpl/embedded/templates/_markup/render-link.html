@@ -1,8 +1,8 @@
 {{- $u := urls.Parse .Destination -}}
 {{- $href := $u.String -}}
-{{- if strings.HasPrefix $u.String "#" -}}
-	{{- $href = printf "%s#%s" .PageInner.RelPermalink $u.Fragment -}}
-{{- else if and $href (not $u.IsAbs) -}}
+{{- if strings.HasPrefix .Destination "#" -}}
+	{{- $href = printf "%s#%s" .PageInner.RelPermalink $u.EscapedFragment -}}
+{{- else if and $href (not $u.IsAbs) (not (strings.HasPrefix .Destination "//")) -}}
 	{{- $path := strings.TrimPrefix "./" $u.Path -}}
 	{{- with or
 		($.PageInner.GetPage $path)
@@ -13,9 +13,13 @@
 		{{- with $u.RawQuery -}}
 			{{- $href = printf "%s?%s" $href . -}}
 		{{- end -}}
-		{{- with $u.Fragment -}}
+		{{- with $u.EscapedFragment -}}
 			{{- $href = printf "%s#%s" $href . -}}
 		{{- end -}}
+	{{- end -}}
+{{- else if $u.IsAbs -}}
+	{{- if not (eq $u.Scheme "javascript" "vbscript" "file" "data") -}}
+		{{- $href = $href | safeURL -}}
 	{{- end -}}
 {{- end -}}
 <a href="{{ $href }}" {{- with .Title }} title="{{ . }}" {{- end }}>{{ .Text }}</a>

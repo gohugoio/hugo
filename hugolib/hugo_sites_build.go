@@ -45,7 +45,6 @@ import (
 
 	"github.com/gohugoio/hugo/common/herrors"
 	"github.com/gohugoio/hugo/common/loggers"
-	"github.com/gohugoio/hugo/common/para"
 	"github.com/gohugoio/hugo/common/paths"
 	"github.com/gohugoio/hugo/common/rungroup"
 	"github.com/gohugoio/hugo/common/terminal"
@@ -55,6 +54,7 @@ import (
 	"github.com/gohugoio/hugo/resources/postpub"
 
 	"github.com/spf13/afero"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/fsnotify/fsnotify"
 )
@@ -87,6 +87,12 @@ func (h *HugoSites) Build(config BuildCfg, events ...fsnotify.Event) (err error)
 
 	if h.Deps == nil {
 		panic("must have deps")
+	}
+
+	if config.PartialReRender && !h.isRebuild() {
+		// Nothing to re-render yet, e.g. a request in server mode hitting a
+		// fresh HugoSites after a config change. See issue 15756.
+		config.PartialReRender = false
 	}
 
 	if !config.NoBuildLock {
@@ -261,11 +267,6 @@ func (h *HugoSites) initRebuild(config *BuildCfg) error {
 		return errors.New("rebuild called when not in watch mode")
 	}
 
-	h.pageTrees.treePagesResources.WalkPrefixRaw("", func(key string, n contentNode) (radix.WalkFlag, contentNode, error) {
-		cnh.resetBuildState(n)
-		return radix.WalkContinue, nil, nil
-	})
-
 	for _, s := range h.Sites {
 		s.resetBuildState(config.WhatChanged.needsPagesAssembly)
 	}
@@ -344,9 +345,19 @@ func (h *HugoSites) assemble(ctx context.Context, l logg.LevelLogger, bcfg *Buil
 		return err
 	}
 
-	g, _ := h.workersSite.Start(ctx)
+	if h.isRebuild() {
+		// Do this as late as possible to preserve the aggregated values
+		// when the page assembly is skipped or fails early.
+		h.pageTrees.treePagesResources.WalkPrefixRaw("", func(key string, n contentNode) (radix.WalkFlag, contentNode, error) {
+			cnh.resetBuildState(n)
+			return radix.WalkContinue, nil, nil
+		})
+	}
+
+	var g errgroup.Group
+	g.SetLimit(h.numWorkersSite)
 	for _, s := range assemblers {
-		g.Run(func() error {
+		g.Go(func() error {
 			return s.assemblePagesStep1()
 		})
 	}
@@ -422,26 +433,33 @@ func (h *HugoSites) render(l logg.LevelLogger, config *BuildCfg) error {
 	i := 0
 
 	for s := range h.allSites(nil) {
+		dimensionNames := s.resolveDimensionNames()
 		if s.conf.Segments.Config.SegmentFilter.ShouldExcludeCoarse(segments.SegmentQuery{Site: s.siteVector}) {
-			l.Logf("skip site %s not matching segments set in --renderSegments", s.resolveDimensionNames())
+			l.Logf("skip site %s not matching segments set in --renderSegments", dimensionNames)
 			continue
 		}
 		siteRenderContext.languageIdx = s.siteVector.Language()
 		h.currentSite = s
 		for siteOutIdx, renderFormat := range s.renderFormats {
+			sitesOutIdx := i
+			i++
 			if s.conf.Segments.Config.SegmentFilter.ShouldExcludeCoarse(segments.SegmentQuery{Output: renderFormat.Name, Site: s.siteVector}) {
-				l.Logf("skip output format %q for site %s not matching segments set in --renderSegments", renderFormat.Name, s.resolveDimensionNames())
+				l.Logf("skip output format %q for site %s not matching segments set in --renderSegments", renderFormat.Name, dimensionNames)
 				continue
 			}
 
 			if err := func() error {
+				siteRenderContext.outIdx = siteOutIdx
+				siteRenderContext.sitesOutIdx = sitesOutIdx
+
+				isSearchFormat := s.conf.Search.Enable && strings.EqualFold(renderFormat.Name, s.conf.Search.OutputFormat)
+				if config.IndexSearch && (!isSearchFormat || !s.searchState.dirty.Load()) {
+					return nil
+				}
+
 				rc := tpl.RenderingContext{Site: s, SiteOutIdx: siteOutIdx}
 				h.BuildState.StartStageRender(rc)
 				defer h.BuildState.StopStageRender(rc)
-
-				siteRenderContext.outIdx = siteOutIdx
-				siteRenderContext.sitesOutIdx = i
-				i++
 
 				select {
 				case <-h.Done():
@@ -453,22 +471,41 @@ func (h *HugoSites) render(l logg.LevelLogger, config *BuildCfg) error {
 						}
 					}
 					if !config.SkipRender {
-						ll := l.WithField("substep", "pages").
-							WithField("site", s.language.Lang).
-							WithField("outputFormat", renderFormat.Name)
+						if !config.IndexSearch {
+							ll := l.WithField("substep", "pages").
+								WithField("site", dimensionNames).
+								WithField("outputFormat", renderFormat.Name)
 
-						start := time.Now()
+							start := time.Now()
 
-						if config.PartialReRender {
-							if err := s.renderPages(siteRenderContext); err != nil {
-								return err
+							if config.PartialReRender {
+								if err := s.renderPages(siteRenderContext); err != nil {
+									return err
+								}
+							} else {
+								if err := s.render(siteRenderContext); err != nil {
+									return renderErr(err)
+								}
 							}
-						} else {
-							if err := s.render(siteRenderContext); err != nil {
-								return renderErr(err)
+							loggers.TimeTrackf(ll, start, nil, "")
+						}
+						if isSearchFormat {
+							if !config.IndexSearch && h.BuildState.IsRebuild() && s.Conf.FastRenderMode() {
+								if !config.PartialReRender {
+									s.searchState.dirty.Store(true)
+								}
+							} else {
+								ll := l.WithField("substep", "indexSearch").
+									WithField("site", dimensionNames).
+									WithField("outputFormat", renderFormat.Name)
+								if err := s.indexSearch(ll); err != nil {
+									return err
+								}
+								s.searchState.dirty.Store(false)
+								s.searchState.invalidated.Store(false)
 							}
 						}
-						loggers.TimeTrackf(ll, start, nil, "")
+
 					}
 				}
 				return nil
@@ -700,8 +737,8 @@ func (h *HugoSites) postProcess(l logg.LevelLogger) error {
 		return nil
 	}
 
-	workers := para.New(config.GetNumWorkerMultiplier())
-	g, _ := workers.Start(context.Background())
+	var g errgroup.Group
+	g.SetLimit(config.GetNumWorkerMultiplier())
 
 	handleFile := func(filename string) error {
 		content, err := afero.ReadFile(h.BaseFs.PublishFs, filename)
@@ -750,7 +787,7 @@ func (h *HugoSites) postProcess(l logg.LevelLogger) error {
 
 	filenames := h.Deps.BuildState.GetFilenamesWithPostPrefix()
 	for _, filename := range filenames {
-		g.Run(func() error {
+		g.Go(func() error {
 			return handleFile(filename)
 		})
 	}
@@ -1035,7 +1072,7 @@ func (h *HugoSites) processPartialFileEvents(ctx context.Context, l logg.LevelLo
 				logger.Println("Template added", pathInfo.Path())
 				// A new template may require a more coarse grained build.
 				base := pathInfo.Base()
-				if strings.Contains(base, "_markup") {
+				if strings.Contains(base, "_markup") || strings.Contains(base, "_build") {
 					// It's hard to determine the exact change set of this,
 					// so be very coarse grained.
 					changes = append(changes, identity.GenghisKhan)

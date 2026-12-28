@@ -18,6 +18,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html"
 	"html/template"
 	"path"
 	"reflect"
@@ -36,6 +37,7 @@ import (
 
 	"github.com/gohugoio/hugo/parser/pageparser"
 	"github.com/gohugoio/hugo/resources/page"
+	goldmarkhtml "github.com/yuin/goldmark/renderer/html"
 
 	"github.com/gohugoio/hugo/common/text"
 	"github.com/gohugoio/hugo/common/urls"
@@ -722,9 +724,12 @@ Loop:
 
 // Replace prefixed shortcode tokens with the real content.
 // Note: This function will rewrite the input slice.
+// If escapeInTag is set, output that lands inside an HTML tag (e.g. an attribute value) is HTML-escaped,
+// and dangerous URLs are replaced with #ZgotmplZ.
 func expandShortcodeTokens(
 	ctx context.Context,
 	source []byte,
+	escapeInTag bool,
 	tokenHandler func(ctx context.Context, token string) ([]byte, error),
 ) ([]byte, error) {
 	start := 0
@@ -751,6 +756,26 @@ func expandShortcodeTokens(
 			return nil, err
 		}
 
+		if escapeInTag {
+			if tagStart := htmlTagStart(source, j); tagStart != -1 {
+				v := html.UnescapeString(string(newVal))
+				escaped := html.EscapeString(v)
+				if name, valStart, valEnd, ok := htmlAttrValue(source, tagStart, j, end); ok {
+					if !isPlainTextAttr(name) {
+						fullVal := html.UnescapeString(string(source[valStart:j]) + escaped + string(source[end:valEnd]))
+						if isDangerousURL(fullVal) {
+							j = valStart
+							end = valEnd
+							escaped = "#ZgotmplZ"
+						}
+					}
+				} else if isDangerousURL(v) {
+					escaped = "#ZgotmplZ"
+				}
+				newVal = []byte(escaped)
+			}
+		}
+
 		// Issue #1148: Check for wrapping p-tags <p>
 		if j >= 3 && bytes.Equal(source[j-3:j], pStart) {
 			if (k+4) < len(source) && bytes.Equal(source[end:end+4], pEnd) {
@@ -769,6 +794,90 @@ func expandShortcodeTokens(
 	return source, nil
 }
 
+// htmlTagStart returns the index of the opening '<' if position i in rendered
+// HTML b is inside a tag, or -1 otherwise.
+// This relies on < and > being escaped in text and attribute values.
+func htmlTagStart(b []byte, i int) int {
+	j := bytes.LastIndexAny(b[:i], "<>")
+	if j != -1 && b[j] == '<' {
+		return j
+	}
+	return -1
+}
+
+// htmlAttrValue reports whether [tokStart, tokEnd) lies inside an attribute
+// value in the HTML tag starting at tagStart, returning the attribute name and
+// the value bounds excluding surrounding quotes.
+func htmlAttrValue(b []byte, tagStart, tokStart, tokEnd int) (name []byte, valStart, valEnd int, ok bool) {
+	tagEnd := len(b)
+	if gt := bytes.IndexByte(b[tokEnd:], '>'); gt != -1 {
+		tagEnd = tokEnd + gt
+	}
+
+	i := tagStart + 1
+	for i < tagEnd && !isHTMLSpace(b[i]) && b[i] != '/' {
+		i++
+	}
+
+	for i < tagEnd {
+		for i < tagEnd && (isHTMLSpace(b[i]) || b[i] == '/') {
+			i++
+		}
+		if i >= tagEnd {
+			break
+		}
+		nameStart := i
+		for i < tagEnd && !isHTMLSpace(b[i]) && b[i] != '=' && b[i] != '/' {
+			i++
+		}
+		nameEnd := i
+		for i < tagEnd && isHTMLSpace(b[i]) {
+			i++
+		}
+		if i >= tagEnd || b[i] != '=' {
+			continue
+		}
+		i++
+		for i < tagEnd && isHTMLSpace(b[i]) {
+			i++
+		}
+		if i >= tagEnd {
+			break
+		}
+		var vs, ve int
+		if b[i] == '"' || b[i] == '\'' {
+			quote := b[i]
+			vs = i + 1
+			if q := bytes.IndexByte(b[vs:tagEnd], quote); q != -1 {
+				ve = vs + q
+				i = ve + 1
+			} else {
+				ve = tagEnd
+				i = tagEnd
+			}
+		} else {
+			vs = i
+			for i < tagEnd && !isHTMLSpace(b[i]) {
+				i++
+			}
+			ve = i
+		}
+		if tokStart >= vs && tokEnd <= ve {
+			return b[nameStart:nameEnd], vs, ve, true
+		}
+	}
+
+	return nil, 0, 0, false
+}
+
+func isHTMLSpace(c byte) bool {
+	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f'
+}
+
+func isPlainTextAttr(name []byte) bool {
+	return bytes.EqualFold(name, []byte("alt")) || bytes.EqualFold(name, []byte("title"))
+}
+
 func renderShortcodeWithPage(ctx context.Context, h *tplimpl.TemplateStore, tmpl *tplimpl.TemplInfo, data *ShortcodeWithPage) (string, error) {
 	buffer := bp.GetBuffer()
 	defer bp.PutBuffer(buffer)
@@ -778,4 +887,16 @@ func renderShortcodeWithPage(ctx context.Context, h *tplimpl.TemplateStore, tmpl
 		return "", fmt.Errorf("failed to process shortcode: %w", err)
 	}
 	return buffer.String(), nil
+}
+
+// isDangerousURL reports whether s is a dangerous URL after removing
+// ASCII control characters and spaces, which browsers strip or ignore.
+func isDangerousURL(s string) bool {
+	s = strings.Map(func(r rune) rune {
+		if r <= ' ' {
+			return -1
+		}
+		return r
+	}, s)
+	return goldmarkhtml.IsDangerousURL([]byte(s))
 }

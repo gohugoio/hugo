@@ -117,7 +117,7 @@ i = 42
 	b := hugolib.Test(t, files)
 
 	b.AssertFileContent("public/p1/index.html",
-		`<div class="highlight my-class"><pre tabindex="0" class="chroma"><code class="language-go" data-lang="go"><span class="line"><span class="cl"><span class="nx">i</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">42</span></span></span></code></pre></div>`,
+		`<div class="highlight my-class"><pre tabindex="0" class="chroma"><code class="language-go" data-lang="go"><span class="line"><span class="cl"><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">42</span></span></span></code></pre></div>`,
 	)
 	b.AssertFileContent("public/p2/index.html",
 		`<div class="highlight my-class"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">i = 42</span></span></code></pre></div>`,
@@ -273,5 +273,58 @@ package main
 	b.AssertFileContent("public/index.html",
 		`<div class="x&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"><pre`,
 		"! <script>",
+	)
+}
+
+func TestHighlightCacheAcrossSites(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ["taxonomy", "term", "rss", "sitemap"]
+defaultContentLanguage = "en"
+defaultContentLanguageInSubdir = true
+[markup.highlight]
+noClasses = false
+[languages.en]
+weight = 1
+[languages.de]
+weight = 2
+[languages.de.markup.highlight]
+noClasses = false
+lineNos = true
+-- content/p1.md --
+---
+title: "p1"
+sites:
+  matrix:
+    languages: ["**"]
+---
+§§§go
+fmt.Println("a")
+§§§
+
+§§§go {hl_lines=1}
+fmt.Println("a")
+§§§
+
+Shortcode:{{< highlight go "hl_inline=true" >}}fmt.Println("a"){{< /highlight >}}:End.
+-- layouts/page.html --
+{{ .Content }}
+Func:{{ transform.Highlight "fmt.Println(\"a\")" "go" "hl_inline=true" }}:End.
+`
+
+	b := hugolib.Test(t, files)
+
+	b.AssertFileContent("public/en/p1/index.html",
+		`<span class="line"><span class="cl"><span class="nx">fmt</span>`,
+		`<span class="line hl"><span class="cl"><span class="nx">fmt</span>`,
+		`Shortcode:<code class="code-inline language-go"><span class="nx">fmt</span>`,
+		`Func:<code class="code-inline language-go"><span class="nx">fmt</span>`,
+		"! lnt",
+	)
+	b.AssertFileContent("public/de/p1/index.html",
+		`<span class="lnt">1`,
+		`<span class="line hl"><span class="cl"><span class="nx">fmt</span>`,
 	)
 }

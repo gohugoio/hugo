@@ -188,3 +188,167 @@ title: "Blog Page 1"
 		"docs-class",
 	)
 }
+
+// See issue 15730.
+func TestSegmentsExcludesOnly(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ["rss", "sitemap", "taxonomy", "term"]
+renderSegments = ["s1"]
+[segments.s1]
+[[segments.s1.excludes]]
+path = "{/b,/b/**}"
+-- layouts/all.html --
+{{ .Title }}|
+-- content/a/p1.md --
+---
+title: p1
+---
+-- content/b/p2.md --
+---
+title: p2
+---
+`
+
+	b := hugolib.Test(t, files)
+
+	b.AssertPublishDir(`
+index.html
+a/index.html
+a/p1/index.html
+! b/index.html
+! b/p2/index.html
+`)
+}
+
+// See issue 15731.
+func TestSegmentsExcludeFirstOutputFormat(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ["rss", "sitemap", "taxonomy", "term"]
+renderSegments = ["s1"]
+[outputs]
+home = ["html", "json"]
+[segments.s1]
+[[segments.s1.includes]]
+kind = "**"
+[[segments.s1.excludes]]
+output = "html"
+-- layouts/all.html --
+{{ .Title }}|
+-- layouts/all.json --
+{{ .Title }}|
+-- content/_index.md --
+---
+title: home
+---
+`
+
+	b := hugolib.Test(t, files)
+
+	b.AssertPublishDir(`
+index.json
+! index.html
+`)
+}
+
+// See issue 15832.
+func TestSegmentsFiltersAreORed(t *testing.T) {
+	t.Parallel()
+
+	filesTemplate := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+disableKinds = ["home", "section", "rss", "sitemap", "taxonomy", "term"]
+renderSegments = ["myseg"]
+[segments.myseg]
+FILTERS
+-- layouts/page.html --
+PAGE: {{ .Title }}
+-- content/docs/d1.md --
+---
+title: "Doc 1"
+---
+-- content/blog/b1.md --
+---
+title: "Blog 1"
+---
+-- content/news/n1.md --
+---
+title: "News 1"
+---
+`
+
+	for _, test := range []struct {
+		name    string
+		filters string
+		expect  string
+	}{
+		{
+			"includes, multiple conditions",
+			`
+[[segments.myseg.includes]]
+kind = ["page"]
+path = ["/docs/**"]
+[[segments.myseg.includes]]
+path = ["/blog/**"]
+`,
+			`
+docs/d1/index.html
+blog/b1/index.html
+! news/n1/index.html
+`,
+		},
+		{
+			"includes, negated pattern",
+			`
+[[segments.myseg.includes]]
+path = ["! /{blog,news}/**"]
+[[segments.myseg.includes]]
+path = ["/blog/**"]
+`,
+			`
+docs/d1/index.html
+blog/b1/index.html
+! news/n1/index.html
+`,
+		},
+		{
+			"includes, empty filter",
+			`
+[[segments.myseg.includes]]
+path = ["/docs/**"]
+[[segments.myseg.includes]]
+`,
+			`
+docs/d1/index.html
+! blog/b1/index.html
+! news/n1/index.html
+`,
+		},
+		{
+			"excludes, multiple conditions",
+			`
+[[segments.myseg.excludes]]
+kind = ["page"]
+path = ["/docs/**"]
+[[segments.myseg.excludes]]
+path = ["/blog/**"]
+`,
+			`
+! docs/d1/index.html
+! blog/b1/index.html
+news/n1/index.html
+`,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			b := hugolib.Test(t, strings.ReplaceAll(filesTemplate, "FILTERS", test.filters))
+			b.AssertPublishDir(test.expect)
+		})
+	}
+}

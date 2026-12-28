@@ -206,6 +206,8 @@ func (c *Client) Vendor() error {
 		return coll.err
 	}
 
+	symlinks := hugofs.NewSymlinkChecker(c.fs)
+
 	for _, t := range tc.AllModules {
 		if t.Owner() == nil {
 			// This is the project.
@@ -232,16 +234,25 @@ func (c *Client) Vendor() error {
 
 		dir := t.Dir()
 
+		// Don't follow symlinks out of the module.
+		shouldCopy := func(filename string) bool {
+			symlink, err := symlinks.IsSymlinkOrHasSymlinkParent(dir, filename)
+			return err == nil && !symlink
+		}
+
 		for _, mount := range t.Mounts() {
 			sourceFilename := filepath.Join(dir, mount.Source)
 			targetFilename := filepath.Join(vendorDir, t.PathVersionQuery(true), mount.Source)
+			if !shouldCopy(sourceFilename) {
+				continue
+			}
 			fi, err := c.fs.Stat(sourceFilename)
 			if err != nil {
 				return fmt.Errorf("failed to vendor module: %w", err)
 			}
 
 			if fi.IsDir() {
-				if err := hugio.CopyDir(c.fs, sourceFilename, targetFilename, nil); err != nil {
+				if err := hugio.CopyDir(c.fs, sourceFilename, targetFilename, shouldCopy); err != nil {
 					return fmt.Errorf("failed to copy module to vendor dir: %w", err)
 				}
 			} else {
@@ -260,8 +271,8 @@ func (c *Client) Vendor() error {
 		// Include the resource cache if present.
 		resourcesDir := filepath.Join(dir, files.FolderResources)
 		_, err := c.fs.Stat(resourcesDir)
-		if err == nil {
-			if err := hugio.CopyDir(c.fs, resourcesDir, filepath.Join(vendorDir, t.PathVersionQuery(true), files.FolderResources), nil); err != nil {
+		if err == nil && shouldCopy(resourcesDir) {
+			if err := hugio.CopyDir(c.fs, resourcesDir, filepath.Join(vendorDir, t.PathVersionQuery(true), files.FolderResources), shouldCopy); err != nil {
 				return fmt.Errorf("failed to copy resources to vendor dir: %w", err)
 			}
 		}
@@ -269,8 +280,8 @@ func (c *Client) Vendor() error {
 		// Include the config directory if present.
 		configDir := filepath.Join(dir, "config")
 		_, err = c.fs.Stat(configDir)
-		if err == nil {
-			if err := hugio.CopyDir(c.fs, configDir, filepath.Join(vendorDir, t.PathVersionQuery(true), "config"), nil); err != nil {
+		if err == nil && shouldCopy(configDir) {
+			if err := hugio.CopyDir(c.fs, configDir, filepath.Join(vendorDir, t.PathVersionQuery(true), "config"), shouldCopy); err != nil {
 				return fmt.Errorf("failed to copy config dir to vendor dir: %w", err)
 			}
 		}
@@ -281,6 +292,9 @@ func (c *Client) Vendor() error {
 		configFiles = append(configFiles, configFiles2...)
 		configFiles = append(configFiles, filepath.Join(dir, "theme.toml"))
 		for _, configFile := range configFiles {
+			if !shouldCopy(configFile) {
+				continue
+			}
 			if err := hugio.CopyFile(c.fs, configFile, filepath.Join(vendorDir, t.PathVersionQuery(true), filepath.Base(configFile))); err != nil {
 				if !herrors.IsNotExist(err) {
 					return err
@@ -565,11 +579,9 @@ func (c *Client) listGoMods() (goModules, error) {
 		}
 
 		// See https://github.com/golang/go/issues/67363
-		// Origin isn't always set.
-		if m.Origin == nil && m.GoMod != "" {
-			// There's sometimes an Info field with a JSON filename with this info, but that is also not always set.
-			// But we seem to always get the go.mod filename, so we can determine the info filename from that,
-			// just replace the .mod suffix with .info.
+		// Origin isn't always set. Only read the companion .info file from the
+		// Go module cache, never from main, replaced, or workspace modules.
+		if m.Origin == nil && !m.Main && m.Replace == nil && m.Version != "" && isCachedGoModFile(m.GoMod) {
 			infoFilename := strings.TrimSuffix(m.GoMod, ".mod") + ".info"
 			// JSON on the form {"Version":"v0.0.0-20260225095909-668663b54d09","Time":"2026-02-25T09:59:09Z","Origin":{"VCS":"git","URL":"https://github.com/bep/hugo-mod-testing-content","Hash":"668663b54d0937df05185d144765d13c3ffda489"}}
 			if b, err := afero.ReadFile(c.fs, infoFilename); err == nil {
@@ -601,6 +613,12 @@ func (c *Client) listGoMods() (goModules, error) {
 	}
 
 	return modules, err
+}
+
+func isCachedGoModFile(goMod string) bool {
+	return strings.HasSuffix(goMod, ".mod") &&
+		filepath.Base(goMod) != "go.mod" &&
+		filepath.Base(filepath.Dir(goMod)) == "@v"
 }
 
 func (c *Client) writeHugoDirectSum(mods Modules) error {

@@ -1,8 +1,6 @@
 ---
 title: Deploy to AWS Amplify
 description: Deploy your project to AWS Amplify.
-categories: []
-keywords: []
 ---
 
 Use these instructions to enable continuous deployment from a GitHub repository. The same general steps apply for other Git providers such as GitLab or Bitbucket.
@@ -11,7 +9,7 @@ Use these instructions to enable continuous deployment from a GitHub repository.
 
 ## Prerequisites
 
-Please complete the following tasks before continuing:
+Complete the following tasks before continuing:
 
 1. [Create](https://aws.amazon.com/resources/create-account/) an AWS account.
 1. [Log in](https://console.aws.amazon.com/) to your AWS account.
@@ -25,17 +23,17 @@ Please complete the following tasks before continuing:
 ## Procedure
 
 Step 1
-: Create an `amplify.yml` file in the root of your project, adjusting the tool versions and time zone as needed.
+: Create an `amplify.yml` file in the root of your project, adjusting the tool versions and [build time zone](#build-time-zone) as needed.
 
   ```yaml {file="amplify.yml" copy=true}
   version: 1
   env:
     variables:
       # Define tool versions
-      DART_SASS_VERSION: 1.105.0
-      GO_VERSION: 1.27.1
-      HUGO_VERSION: 0.167.0
-      NODE_VERSION: 24.21.0
+      DART_SASS_VERSION: 2.3.0
+      GO_VERSION: 1.27.5
+      HUGO_VERSION: 0.173.1
+      NODE_VERSION: 26.15.1
 
       # Set the build time zone
       TZ: Europe/Oslo
@@ -83,6 +81,10 @@ Step 1
               curl -sfL --output-dir "${build_temp_dir}" -O "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.gz"
               tar -C "${HOME}/.local" -xf "${build_temp_dir}/node-v${NODE_VERSION}-linux-x64.tar.gz"
               export PATH="${HOME}/.local/node-v${NODE_VERSION}-linux-x64/bin:${PATH}"
+              # Install libatomic if missing (required by Node 26 dynamic linker)
+              if ! ldconfig -p | grep -q libatomic; then
+                sudo dnf install -y libatomic
+              fi
             fi
 
           # Log tool versions
@@ -191,14 +193,20 @@ Step 12
 
   ![screen capture](amplify-06.png)
 
+## Build time zone
+
+{{% include "/_common/build-time-zone.md" %}}
+
 ## Related resources
 
 For more information on hosting and managing your site with AWS Amplify, consult the official documentation:
 
 - [General documentation][]
 - [Custom domain setup][]
+- [Custom 404 page][]
 
 [Amplify Console]: https://console.aws.amazon.com/amplify/apps
+[Custom 404 page]: https://docs.aws.amazon.com/amplify/hosting/userguide/redirect-rewrite-examples.html
 [Custom domain setup]: https://docs.aws.amazon.com/amplify/latest/userguide/custom-domains.html
 [General documentation]: https://docs.aws.amazon.com/amplify/latest/userguide/welcome.html
 [`cacheDir`]: /configuration/all/#cachedir

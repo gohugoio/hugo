@@ -207,8 +207,7 @@ Home.
 {{ $exif := $img.Exif }}
 `
 	b, err := hugolib.TestE(t, files, hugolib.TestOptInfo())
-	b.Assert(err, qt.IsNotNil)
-	b.AssertLogContains("ERROR deprecated: Image.Exif")
+	b.AssertDeprecated(err, "v0.155.0")
 }
 
 func TestMetaInvalidSource(t *testing.T) {

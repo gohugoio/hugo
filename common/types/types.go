@@ -102,6 +102,12 @@ type DevMarker interface {
 	DevOnly()
 }
 
+// InternalMarker is a marker interface for internal types that must not be
+// accessed from templates.
+type InternalMarker interface {
+	IsInternal()
+}
+
 // Unwrapper is implemented by types that can unwrap themselves.
 type Unwrapper interface {
 	// Unwrapv is for internal use only.

@@ -67,6 +67,21 @@ func (d Dates) String() string {
 		fmtDate(d.Date), fmtDate(d.Lastmod), fmtDate(d.PublishDate), fmtDate(d.ExpiryDate))
 }
 
+// Equal reports whether d and other represent the same instants in the same time zones.
+// Note that == on time.Time also compares the location pointers,
+// which differ between parses of the same date string.
+func (d Dates) Equal(other Dates) bool {
+	eq := func(a, b time.Time) bool {
+		aname, aoffset := a.Zone()
+		bname, boffset := b.Zone()
+		return a.Equal(b) && aoffset == boffset && aname == bname
+	}
+	return eq(d.Date, other.Date) &&
+		eq(d.Lastmod, other.Lastmod) &&
+		eq(d.PublishDate, other.PublishDate) &&
+		eq(d.ExpiryDate, other.ExpiryDate)
+}
+
 func (d Dates) IsDateOrLastModAfter(in Dates) bool {
 	return d.Date.After(in.Date) || d.Lastmod.After(in.Lastmod)
 }
@@ -384,6 +399,10 @@ func (p *PageConfigEarly) CompileEarly(pi *paths.Path, cascades *page.PageMatche
 }
 
 func (p *PageConfigEarly) CompileForPagesFromDataPre(basePath string, logger loggers.Logger, mediaTypes media.Types) error {
+	if err := checkNoParentDirSegment("path", p.Path); err != nil {
+		return err
+	}
+
 	// In content adapters, we always get relative paths.
 	if basePath != "" {
 		p.Path = path.Join(basePath, p.Path)
@@ -443,6 +462,9 @@ func (p *PageConfigLate) Compile(e *PageConfigEarly, logger loggers.Logger, outp
 			err = fmt.Errorf("failed to decode page map: %w", err)
 			return err
 		}
+		if err := checkNoParentDirSegment("slug", p.Slug); err != nil {
+			return err
+		}
 	}
 
 	if p.Params == nil {
@@ -460,6 +482,15 @@ func (p *PageConfigLate) Compile(e *PageConfigEarly, logger loggers.Logger, outp
 		}
 	}
 
+	return nil
+}
+
+func checkNoParentDirSegment(field, s string) error {
+	for _, seg := range strings.FieldsFunc(s, func(r rune) bool { return r == '/' || r == '\\' }) {
+		if seg == ".." {
+			return fmt.Errorf("content adapter: %s %q must not contain %q", field, s, "..")
+		}
+	}
 	return nil
 }
 
@@ -501,6 +532,9 @@ func (rc *ResourceConfig) Compile(basePath string, fim hugofs.FileMetaInfo, conf
 	// We do that when we create resources from the file system; mostly for backward compatibility,
 	// but also because people tend to use the filename to name their resources (with spaces and all),
 	// and this isn't relevant when creating resources from an API where it's easy to add textual meta data.
+	if err := checkNoParentDirSegment("path", rc.Path); err != nil {
+		return err
+	}
 	rc.Path = paths.NormalizePathStringBasic(path.Join(basePath, rc.Path))
 	rc.PathInfo = conf.PathParser().Parse(files.ComponentFolderContent, rc.Path)
 	if rc.Content.MediaType != "" {

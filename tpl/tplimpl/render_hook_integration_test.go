@@ -67,6 +67,10 @@ title: s1/p3
 [110](#foo)
 [120](p1#foo)
 [130](p1/#foo)
+[140](#)
+[150](#:~:text=a%2Cb)
+[160](p1#:~:text=a%2Cb)
+[170](/s1/p1/#x%23y)
 
 // section page
 [200](s1)
@@ -104,6 +108,10 @@ title: s1/p3
 		`<a href="/s1/p3/#foo">110</a>`,
 		`<a href="/s1/p1/#foo">120</a>`,
 		`<a href="/s1/p1/#foo">130</a>`,
+		`<a href="/s1/p3/#">140</a>`,              // Issue 15689
+		`<a href="/s1/p3/#:~:text=a%2Cb">150</a>`, // Issue 15689
+		`<a href="/s1/p1/#:~:text=a%2Cb">160</a>`, // Issue 15689
+		`<a href="/s1/p1/#x%23y">170</a>`,         // Issue 15689
 
 		`<a href="/s1/">200</a>`,
 		`<a href="/s1/">210</a>`,
@@ -166,6 +174,8 @@ useEmbedded = 'always'
 
 ![alt4](pixel.png)
 {id="\"><script>alert()</script>"}
+
+![alt5](pixel.png#x%23y)
 -- content/p1/pixel.png --
 iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==
 -- layouts/single.html --
@@ -179,6 +189,7 @@ iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAA
 		`<img src="/dir/p1/pixel.png" alt="alt2-&amp;&lt;&gt;&#39;" title="&amp;&lt;&gt;&#39;">`,
 		`<img src="/dir/p1/pixel.png?a=b&amp;c=d#fragment" alt="alt3">`,
 		`<img src="/dir/p1/pixel.png" alt="alt4">`,
+		`<img src="/dir/p1/pixel.png#x%23y" alt="alt5">`, // Issue 15689
 	)
 
 	files = strings.Replace(files, "block = false", "block = true", -1)
@@ -190,6 +201,7 @@ iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAA
 		`<img src="/dir/p1/pixel.png" alt="alt2-&amp;&lt;&gt;&#39;" title="&amp;&lt;&gt;&#39;">`,
 		`<img src="/dir/p1/pixel.png?a=b&amp;c=d#fragment" alt="alt3" class="foo" id="bar">`,
 		`<img src="/dir/p1/pixel.png" alt="alt4" id="&#34;&gt;&lt;script&gt;alert()&lt;/script&gt;">`,
+		`<img src="/dir/p1/pixel.png#x%23y" alt="alt5">`, // Issue 15689
 	)
 }
 
@@ -449,7 +461,7 @@ This is an \(inline\) passthrough element with opening and closing inline delimi
 		"goldmark.headingContext|p1.md|13:1|0|",
 		"goldmark.headingContext|p1.md|15:1|1|",
 		"goldmark.headingContext|p1.md|17:1|2|",
-		"tables.tableContext|p1.md|20:1|0|",
+		"tables.tableContext|p1.md|21:1|0|",
 		"blockquotes.blockquoteContext|p1.md|27:1|0|",
 		"blockquotes.blockquoteContext|p1.md|31:1|1|",
 		"codeblocks.codeBlockContext|p1.md|36:1|0|",
@@ -497,5 +509,108 @@ b: {{ .RenderString (resources.Get "b.txt").Content }}
 	b.AssertFileContent("public/p1/index.html",
 		"/content/p1.md (rendered from string)|4:1|0|",
 		"/content/p1.md (rendered from string)|6:3|0|",
+	)
+}
+
+// See issue 15728.
+func TestEmbeddedRenderHookURLSchemes(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = 'https://example.org/'
+disableKinds = ['home', 'section', 'taxonomy', 'term', 'rss', 'sitemap']
+-- layouts/page.html --
+{{ .Content }}
+<div id="md">{{ "[Call](tel:+15551234567)" | markdownify }}</div>
+-- content/p1.md --
+---
+title: p1
+---
+[Call](tel:+15551234567)
+[CallUpper](TEL:+15551234567)
+[Text](sms:+15551234567?body=hi&foo=bar)
+[FTP](ftp://example.org/file.txt)
+[Mail](mailto:a@example.org)
+[Web](https://example.org)
+
+[JS](javascript:alert(1))
+[JSUpper](JAVASCRIPT:alert(2))
+[JSEntity](&#106;avascript:alert(3))
+[VBS](vbscript:msgbox(1))
+[File](file:///etc/passwd)
+[DataHTML](data:text/html,<script>alert(1)</script>)
+
+![png](data:image/png;base64,iVBORw0KGgo=)
+![gif](DATA:IMAGE/GIF;base64,R0lGODlh)
+![jpeg](data:image/jpeg;base64,/9j/4AAQ)
+![webp](data:image/webp;base64,UklGRh4A)
+![svg](data:image/svg+xml;base64,PHN2Zz4=)
+![imgjs](javascript:alert(4))
+![imgfile](file:///etc/passwd)
+`
+
+	b := hugolib.Test(t, files)
+
+	b.AssertFileContent("public/p1/index.html",
+		`<a href="tel:&#43;15551234567">Call</a>`,
+		`<a href="tel:&#43;15551234567">CallUpper</a>`,
+		`<a href="sms:&#43;15551234567?body=hi&amp;foo=bar">Text</a>`,
+		`<a href="ftp://example.org/file.txt">FTP</a>`,
+		`<a href="mailto:a@example.org">Mail</a>`,
+		`<a href="https://example.org">Web</a>`,
+		`<div id="md"><a href="tel:&#43;15551234567">Call</a></div>`,
+
+		`<a href="#ZgotmplZ">JS</a>`,
+		`<a href="#ZgotmplZ">JSUpper</a>`,
+		`<a href="#ZgotmplZ">JSEntity</a>`,
+		`<a href="#ZgotmplZ">VBS</a>`,
+		`<a href="#ZgotmplZ">File</a>`,
+		`<a href="#ZgotmplZ">DataHTML</a>`,
+
+		`<img src="data:image/png;base64,iVBORw0KGgo=" alt="png">`,
+		`<img src="data:IMAGE/GIF;base64,R0lGODlh" alt="gif">`,
+		`<img src="data:image/jpeg;base64,/9j/4AAQ" alt="jpeg">`,
+		`<img src="data:image/webp;base64,UklGRh4A" alt="webp">`,
+		`<img src="#ZgotmplZ" alt="svg">`,
+		`<img src="#ZgotmplZ" alt="imgjs">`,
+		`<img src="#ZgotmplZ" alt="imgfile">`,
+	)
+}
+
+// See issue 15735.
+func TestEmbeddedRenderHookProtocolRelativeURLs(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = 'https://example.org/'
+disableKinds = ['home', 'section', 'taxonomy', 'term', 'rss', 'sitemap']
+-- layouts/page.html --
+{{ .Content }}
+-- assets/x/a.png --
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==
+-- content/x.md --
+---
+title: x
+---
+-- content/p1.md --
+---
+title: p1
+---
+[Remote](//example.com/x)
+[RemoteTriple](///example.com/x)
+
+![Remote](//example.com/x/a.png)
+![RemoteTriple](///example.com/x/a.png)
+`
+
+	b := hugolib.Test(t, files)
+
+	b.AssertFileContent("public/p1/index.html",
+		`<a href="//example.com/x">Remote</a>`,
+		`<a href="///example.com/x">RemoteTriple</a>`,
+		`<img src="//example.com/x/a.png" alt="Remote">`,
+		`<img src="///example.com/x/a.png" alt="RemoteTriple">`,
 	)
 }

@@ -1,4 +1,4 @@
-[windows] skip
+[!symlink] skip
 
 ln ./rootfile.txt ./themes/mytheme/assets/modassetsymlink.txt
 ln ./rootfile.txt ./themes/mytheme/static/modstaticsymlink.txt

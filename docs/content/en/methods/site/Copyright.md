@@ -1,8 +1,6 @@
 ---
 title: Copyright
 description: Returns the copyright notice as defined in your project configuration.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     returnType: string
@@ -18,5 +16,5 @@ copyright = '© 2023 ABC Widgets, Inc.'
 Template:
 
 ```go-html-template
-{{ .Site.Copyright }} → © 2023 ABC Widgets, Inc.
+{{ site.Copyright }} → © 2023 ABC Widgets, Inc.
 ```

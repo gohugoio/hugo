@@ -1,5 +1,5 @@
 # Module dir itself is a symlink.
-[windows] skip
+[!symlink] skip
 ln $WORK/secret site/themes/evil/_vendor/github.com/foo/bar
 cd site
 ! hugo

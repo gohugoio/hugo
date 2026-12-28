@@ -39,6 +39,7 @@ import (
 
 	"github.com/gohugoio/hugo/common/herrors"
 	"github.com/gohugoio/hugo/common/hreflect"
+	"github.com/gohugoio/hugo/common/hugo"
 	"github.com/gohugoio/hugo/common/types"
 
 	"github.com/gohugoio/hugo/source"
@@ -184,6 +185,11 @@ func (ps *pageState) Param(key any) (any, error) {
 	return resource.Param(ps, ps.s.Params(), key)
 }
 
+// Key returns a unique key for this page and its current output format, used to e.g. hashing.
+func (ps *pageState) Key() string {
+	return ps.Path() + ps.pageOutput.f.Name
+}
+
 // RelatedKeywords implements the related.Document interface needed for fast page searches.
 func (ps *pageState) RelatedKeywords(cfg related.IndexConfig) ([]string, error) {
 	v, found, err := page.NamedPageMetaValue(ps, cfg.Name)
@@ -214,6 +220,15 @@ func (ps *pageState) skipRender() bool {
 func (ps *pageState) isRenderedAny() bool {
 	for _, o := range ps.pageOutputs {
 		if o.isRendered() {
+			return true
+		}
+	}
+	return false
+}
+
+func (ps *pageState) isSearchIndexedAny() bool {
+	for _, o := range ps.pageOutputs {
+		if o.searchIndexed {
 			return true
 		}
 	}
@@ -469,8 +484,13 @@ func (ps *pageState) IsTranslated() bool {
 	return len(ps.AllTranslations()) > 1
 }
 
-// TranslationKey returns the key used to identify a translation of this content.
 func (ps *pageState) TranslationKey() string {
+	hugo.DeprecateWithLogger(".Page.TranslationKey", "Use .Page.Path instead.", "v0.173.0", ps.s.Log.Logger())
+	return ps.TranslationKeyInternal()
+}
+
+// TranslationKeyInternal returns the key used to identify a translation of this content.
+func (ps *pageState) TranslationKeyInternal() string {
 	if ps.m.pageConfig.TranslationKey != "" {
 		return ps.m.pageConfig.TranslationKey
 	}
@@ -597,7 +617,6 @@ func (ps *pageState) initCommonProviders(pp pagePaths) error {
 	ps.OutputFormatsProvider = pp
 	ps.targetPathDescriptor = pp.targetPathDescriptor
 	ps.RefProvider = newPageRef(ps)
-	ps.SitesProvider = ps.s
 	ps.SiteProvider = ps
 
 	return nil

@@ -932,7 +932,7 @@ func TestRebuildEditPageTitle(t *testing.T) {
 	b.AssertFileContent("public/index.html", "all. Home|Param: |Lastmod: 2024-02-01|")
 	b.AssertFileContent("public/mysection/p1/index.html", "P1|Param: myvalue|", "Lastmod: 2020-01-01|")
 	b.EditFileReplaceAll("content/mysection/p1.md", "P1", "P1edit").Build()
-	b.AssertRenderCountPage(2)
+	b.AssertRenderCountPage(1)
 	b.AssertFileContent("public/mysection/p1/index.html", "all. P1edit|Param: myvalue|")
 }
 
@@ -992,7 +992,7 @@ func TestRebuildEditAtomicSection(t *testing.T) {
 	b := TestRunning(t, rebuildBasicFiles)
 	b.AssertFileContent("public/mysection/index.html", "My Section")
 	b.EditFileAtomicReplaceAll("content/mysection/_index.md", "My Section", "My Changed Section").Build()
-	b.AssertRenderCountPage(5)
+	b.AssertRenderCountPage(4)
 	b.AssertFileContent("public/mysection/index.html", "My Changed Section")
 }
 
@@ -2499,4 +2499,252 @@ p1 v1
 
 	b.EditFileReplaceAll("content/p1.md", "p1 v1", "p1 v2").Build()
 	b.AssertFileContent("public/p1/index.html", "p1 v2")
+}
+
+// See issue 15674.
+func TestRebuildEditSectionIndexDebugLogging(t *testing.T) {
+	t.Parallel()
+	files := `
+-- hugo.toml --
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "robotsTXT", "404"]
+-- content/docs/_index.md --
+---
+title: "Docs"
+---
+-- content/docs/b.md --
+---
+title: "B"
+date: 2024-02-01
+---
+-- layouts/list.html --
+List: {{ .Title }}|{{ .Content }}|
+-- layouts/page.html --
+Page: {{ .Title }}|
+`
+	b := Test(t, files, TestOptRunning(), TestOptDebug())
+	b.EditFileReplaceAll("content/docs/_index.md", `title: "Docs"`, `title: "Docs Edited"`).Build()
+	b.AssertFileContent("public/docs/index.html", "List: Docs Edited|")
+}
+
+// See issue 15713.
+func TestRebuildAfterFailedBuildOfAddedPage(t *testing.T) {
+	files := `
+-- hugo.toml --
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "robotsTXT", "404"]
+disableLiveReload = true
+-- content/p1.md --
+---
+title: "P1"
+---
+-- layouts/all.html --
+{{ .Title }}|
+`
+	b := TestRunning(t, files)
+
+	_, err := b.AddFiles("content/p3.md", "---\ntitle: \"P3\n---\n").BuildE()
+	b.Assert(err, qt.IsNotNil)
+
+	_, err = b.EditFileReplaceAll("content/p1.md", `"P1"`, `"P1 Edited"`).BuildE()
+	b.Assert(err, qt.ErrorMatches, `(?s).*p3.md.*`)
+
+	b.EditFileReplaceAll("content/p3.md", `"P3`, `"P3"`).Build()
+	b.AssertFileContent("public/p1/index.html", "P1 Edited|")
+	b.AssertFileContent("public/p3/index.html", "P3|")
+}
+
+// See issue 15724.
+func TestRebuildAfterFailedBuildOfEditedSectionMultilingual(t *testing.T) {
+	files := `
+-- hugo.toml --
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "robotsTXT", "404"]
+disableLiveReload = true
+[languages.en]
+weight = 1
+[languages.de]
+weight = 2
+-- content/posts/_index.md --
+---
+title: "Posts"
+---
+-- content/posts/tea-pots/_index.md --
+---
+title: "Tea pots"
+---
+-- content/posts/tea-pots/one.md --
+---
+title: "One"
+---
+-- layouts/all.html --
+{{ .Title }}|
+`
+	b := TestRunning(t, files)
+
+	_, err := b.EditFileReplaceAll("content/posts/tea-pots/_index.md", `title: "Tea pots"`, "title: \"Tea pots\"\nparams:\n  null\n  soot: true").BuildE()
+	b.Assert(err, qt.IsNotNil)
+
+	_, err = b.EditFileReplaceAll("content/posts/tea-pots/one.md", `"One"`, `"One Edited"`).BuildE()
+	b.Assert(err, qt.ErrorMatches, `(?s).*tea-pots[/\\]_index.md.*`)
+
+	b.EditFileReplaceAll("content/posts/tea-pots/_index.md", "\nparams:\n  null\n  soot: true", "").Build()
+	b.AssertFileContent("public/posts/tea-pots/one/index.html", "One Edited|")
+	b.AssertFileContent("public/posts/tea-pots/index.html", "Tea pots|")
+}
+
+// A partial re-render on a fresh HugoSites (e.g. after a config change in server mode)
+// must not break the following full build.
+// See issue 15756.
+func TestPartialReRenderBeforeFirstFullBuild(t *testing.T) {
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com"
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "robotsTXT", "404"]
+[params]
+round = 1
+-- content/p1.md --
+---
+title: P1
+---
+-- layouts/all.html --
+{{ .Title }}|{{ site.Params.round }}|
+`
+	b := NewIntegrationTestBuilder(IntegrationTestConfig{T: t, TxtarString: files, Running: true})
+	b.Assert(b.initBuilder(), qt.IsNil)
+	b.Assert(b.H.Build(BuildCfg{PartialReRender: true}), qt.IsNil)
+	b.AssertFileContent("public/p1/index.html", "P1|1|")
+	b.Assert(b.H.Build(BuildCfg{}), qt.IsNil)
+	b.AssertFileContent("public/p1/index.html", "P1|1|")
+}
+
+// See issue 15764.
+func TestRebuildEditCascadeWithPartialTermPage(t *testing.T) {
+	t.Parallel()
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com"
+disableKinds = ["rss", "sitemap", "robotsTXT", "404"]
+defaultContentLanguage = "en"
+defaultContentLanguageInSubdir = true
+[languages.en]
+weight = 1
+[languages.de]
+weight = 2
+[languages.nn]
+weight = 3
+-- content/_index.en.md --
+---
+title: "Home"
+cascade:
+  params:
+    myparam: "v1"
+---
+-- content/p1.en.md --
+---
+title: "P1"
+tags: ["a"]
+---
+-- content/p1.nn.md --
+---
+title: "P1"
+tags: ["b"]
+---
+-- content/tags/a/_index.en.md --
+---
+title: "Tag A"
+---
+-- content/tags/a/_index.de.md --
+---
+title: "Tag A"
+---
+-- layouts/all.html --
+{{ .Title }}|{{ .Params.myparam }}|
+`
+	b := TestRunning(t, files)
+	b.AssertFileContent("public/en/tags/a/index.html", "Tag A|v1|")
+	b.EditFileReplaceAll("content/_index.en.md", "v1", "v2").EditFileReplaceAll("content/p1.nn.md", `"b"`, `"a"`).Build()
+	b.AssertFileContent("public/en/tags/a/index.html", "Tag A|v2|")
+	b.AssertFileExists("public/nn/tags/a/index.html", true)
+}
+
+const rebuildAggregatedDatesFiles = `
+-- hugo.toml --
+baseURL = "https://example.org/"
+disableKinds = ["sitemap", "robotsTXT", "404", "rss"]
+-- content/_index.md --
+---
+title: Home
+---
+-- content/a/_index.md --
+---
+title: A
+---
+-- content/a/p.md --
+---
+title: P
+date: 2024-04-03T10:00:00+05:30
+tags: [t1]
+---
+Body
+-- content/b/p2.md --
+---
+title: P2
+tags: [t2]
+---
+-- layouts/all.html --
+{{ .Title }}|{{ .Lastmod.Format "2006-01-02" }}|{{ .RawContent }}
+`
+
+// See issue 15816.
+func TestRebuildAggregatedDatesRemoveDate(t *testing.T) {
+	t.Parallel()
+
+	b := TestRunning(t, rebuildAggregatedDatesFiles)
+	filenames := []string{
+		"public/index.html",
+		"public/a/index.html",
+		"public/a/p/index.html",
+		"public/tags/index.html",
+		"public/tags/t1/index.html",
+	}
+	assertDate := func(date string) {
+		t.Helper()
+		for _, filename := range filenames {
+			b.AssertFileContent(filename, "|"+date+"|")
+		}
+	}
+
+	const dateLine = "date: 2024-04-03T10:00:00+05:30\n"
+	assertDate("2024-04-03")
+	b.EditFileReplaceAll("content/a/p.md", dateLine, "").Build()
+	assertDate("0001-01-01")
+	b.EditFileReplaceAll("content/a/p.md", "title: P\n", "title: P\n"+dateLine).Build()
+	assertDate("2024-04-03")
+	b.EditFileReplaceAll("content/a/p.md", "2024-04-03", "2023-02-01").Build()
+	assertDate("2023-02-01")
+}
+
+// See issue 15816.
+func TestRebuildAggregatedDatesEditTemplate(t *testing.T) {
+	t.Parallel()
+
+	b := TestRunning(t, rebuildAggregatedDatesFiles)
+	b.EditFileReplaceAll("layouts/all.html", "{{ .Title }}", "new.{{ .Title }}").Build()
+	b.AssertFileContent("public/index.html", "new.Home|2024-04-03|")
+	b.AssertFileContent("public/a/index.html", "new.A|2024-04-03|")
+	b.AssertFileContent("public/tags/index.html", "new.Tags|2024-04-03|")
+	b.AssertFileContent("public/tags/t1/index.html", "new.T1|2024-04-03|")
+
+	// The dates are still tracked after a rebuild without page assembly.
+	b.EditFileReplaceAll("content/a/p.md", "2024-04-03", "2023-02-01").Build()
+	b.AssertFileContent("public/index.html", "new.Home|2023-02-01|")
+	b.AssertFileContent("public/tags/t1/index.html", "new.T1|2023-02-01|")
+}
+
+// See issue 15816.
+func TestRebuildAggregatedDatesEditBody(t *testing.T) {
+	t.Parallel()
+
+	b := TestRunning(t, rebuildAggregatedDatesFiles)
+	b.EditFileReplaceAll("content/a/p.md", "Body", "Edited").Build()
+	b.AssertFileContent("public/a/p/index.html", "P|2024-04-03|Edited")
+	b.AssertRenderCountPage(1)
 }

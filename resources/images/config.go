@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/bep/imagemeta"
 	"github.com/gohugoio/hugo/common/hashing"
 	"github.com/gohugoio/hugo/common/hmaps"
 	"github.com/gohugoio/hugo/config"
@@ -410,6 +411,9 @@ type ImageConfig struct {
 	// If set, only the first frame of animated images is decoded and processed.
 	FirstFrameOnly bool
 
+	// Metadata to write to the encoded image.
+	Meta imagemeta.Meta
+
 	Width  int
 	Height int
 }
@@ -534,7 +538,10 @@ type ImagingConfig struct {
 	// If set, only the first frame of animated images is decoded and processed.
 	FirstFrameOnly bool
 
-	Exif ExifConfig
+	// Deprecated in v0.173.0: use Meta instead.
+	// Still used to configure the deprecated Image.Exif method.
+	Exif ExifConfig `json:"-"`
+
 	Meta MetaConfig
 	Jpeg JpegConfig
 	Webp WebpConfig

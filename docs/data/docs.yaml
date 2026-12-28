@@ -1,6 +1,11 @@
 chroma:
   lexers:
   - Aliases:
+    - 1c
+    - bsl
+    - onec
+    Name: 1C Enterprise
+  - Aliases:
     - abap
     Name: ABAP
   - Aliases:
@@ -62,6 +67,9 @@ chroma:
     - art
     Name: Arturo
   - Aliases:
+    - astro
+    Name: Astro
+  - Aliases:
     - atl
     Name: ATL
   - Aliases:
@@ -109,6 +117,10 @@ chroma:
     - bicep
     Name: Bicep
   - Aliases:
+    - blade
+    - html+blade
+    Name: Blade
+  - Aliases:
     - blitzbasic
     - b3d
     - bplus
@@ -153,6 +165,9 @@ chroma:
     - cassandra
     - cql
     Name: Cassandra CQL
+  - Aliases:
+    - cedar
+    Name: Cedar
   - Aliases:
     - ceylon
     Name: Ceylon
@@ -230,6 +245,9 @@ chroma:
     - dax
     Name: Dax
   - Aliases:
+    - dbml
+    Name: DBML
+  - Aliases:
     - desktop
     - desktop_entry
     Name: Desktop file
@@ -254,6 +272,9 @@ chroma:
     - dockerfile
     - containerfile
     Name: Docker
+  - Aliases:
+    - docopt
+    Name: docopt
   - Aliases:
     - dtd
     Name: DTD
@@ -310,6 +331,14 @@ chroma:
     - fsharp
     Name: FSharp
   - Aliases:
+    - gcode
+    - g-code
+    - nc
+    Name: G-code
+  - Aliases:
+    - garden
+    Name: Garden
+  - Aliases:
     - gas
     - asm
     Name: GAS
@@ -355,6 +384,10 @@ chroma:
     - Gherkin
     Name: Gherkin
   - Aliases:
+    - gitconfig
+    - git-config
+    Name: Git Config
+  - Aliases:
     - gleam
     Name: Gleam
   - Aliases:
@@ -372,10 +405,11 @@ chroma:
     Name: Go HTML Template
   - Aliases:
     - go-template
+    - go-text-template
     Name: Go Template
   - Aliases:
-    - go-text-template
-    Name: Go Text Template
+    - gooo
+    Name: Gooo
   - Aliases:
     - graphql
     - graphqls
@@ -406,8 +440,9 @@ chroma:
     - hxsl
     Name: Haxe
   - Aliases:
-    - hcl
-    Name: HCL
+    - hemlock
+    - hml
+    Name: Hemlock
   - Aliases:
     - hexdump
     Name: Hexdump
@@ -427,8 +462,15 @@ chroma:
     - http
     Name: HTTP
   - Aliases:
+    - hurl
+    Name: Hurl
+  - Aliases:
     - hylang
     Name: Hy
+  - Aliases:
+    - hyprlang
+    - hypr
+    Name: Hyprlang
   - Aliases:
     - idris
     - idr
@@ -438,6 +480,10 @@ chroma:
     - igorpro
     Name: Igor
   - Aliases:
+    - lp
+    - line-protocol
+    Name: InfluxDB Line Protocol
+  - Aliases:
     - ini
     - cfg
     - dosini
@@ -445,6 +491,9 @@ chroma:
   - Aliases:
     - io
     Name: Io
+  - Aliases:
+    - isabelle
+    Name: Isabelle
   - Aliases:
     - iscdhcpd
     Name: ISCdhcpd
@@ -462,8 +511,12 @@ chroma:
     - javascript
     Name: JavaScript
   - Aliases:
+    - jq
+    Name: JQ
+  - Aliases:
     - json
     - jsonl
+    - ndjson
     Name: JSON
   - Aliases:
     - jsonata
@@ -505,6 +558,10 @@ chroma:
   - Aliases:
     - lilypond
     Name: LilyPond
+  - Aliases:
+    - lispex
+    - lspx
+    Name: Lispex
   - Aliases:
     - llvm
     Name: LLVM
@@ -551,6 +608,10 @@ chroma:
     - mcfunction
     - mcf
     Name: MCFunction
+  - Aliases:
+    - mdx
+    - mdxjs
+    Name: MDX
   - Aliases:
     - meson
     - meson.build
@@ -693,6 +754,9 @@ chroma:
     - pkgconfig
     Name: PkgConfig
   - Aliases:
+    - pkl
+    Name: Pkl
+  - Aliases:
     - plpgsql
     Name: PL/pgSQL
   - Aliases:
@@ -700,6 +764,10 @@ chroma:
     - plain
     - no-highlight
     Name: plaintext
+  - Aliases:
+    - plan9rc
+    - rc
+    Name: Plan 9 rc
   - Aliases:
     - plutus-core
     - plc
@@ -778,6 +846,9 @@ chroma:
     - qml
     - qbs
     Name: QML
+  - Aliases:
+    - quint
+    Name: Quint
   - Aliases:
     - splus
     - s
@@ -871,6 +942,9 @@ chroma:
     - sieve
     Name: Sieve
   - Aliases:
+    - slim
+    Name: Slim
+  - Aliases:
     - smali
     Name: Smali
   - Aliases:
@@ -908,6 +982,11 @@ chroma:
     - squid.conf
     - squid
     Name: SquidConf
+  - Aliases:
+    - sshconfig
+    - ssh-config
+    - ssh_config
+    Name: SSH config
   - Aliases:
     - sml
     Name: Standard ML
@@ -968,8 +1047,16 @@ chroma:
     - thrift
     Name: Thrift
   - Aliases:
+    - tlaplus
+    - tla
+    Name: TLA+
+  - Aliases:
     - toml
     Name: TOML
+  - Aliases:
+    - topaz
+    - tpz
+    Name: Topaz
   - Aliases:
     - tradingview
     - tv
@@ -978,6 +1065,9 @@ chroma:
     - tsql
     - t-sql
     Name: Transact-SQL
+  - Aliases:
+    - tsrx
+    Name: TSRX
   - Aliases:
     - turing
     Name: Turing
@@ -992,6 +1082,10 @@ chroma:
     - tsx
     - typescript
     Name: TypeScript
+  - Aliases:
+    - typespec
+    - tsp
+    Name: TypeSpec
   - Aliases:
     - typoscript
     Name: TypoScript
@@ -1026,6 +1120,9 @@ chroma:
     - verilog
     - v
     Name: verilog
+  - Aliases:
+    - verse
+    Name: Verse
   - Aliases:
     - vhdl
     Name: VHDL
@@ -1285,6 +1382,21 @@ chroma:
   - counterpart: ''
     mode: dark
     name: tokyonight-storm
+  - counterpart: tomorrow-night
+    mode: light
+    name: tomorrow
+  - counterpart: tomorrow
+    mode: dark
+    name: tomorrow-night
+  - counterpart: tomorrow
+    mode: dark
+    name: tomorrow-night-blue
+  - counterpart: tomorrow
+    mode: dark
+    name: tomorrow-night-bright
+  - counterpart: tomorrow
+    mode: dark
+    name: tomorrow-night-eighties
   - counterpart: ''
     mode: light
     name: trac
@@ -1306,6 +1418,9 @@ chroma:
   - counterpart: xcode
     mode: dark
     name: xcode-dark
+  - counterpart: ''
+    mode: dark
+    name: zenblue
 config:
   HTTPCache:
     cache:
@@ -1402,7 +1517,6 @@ config:
     targets: null
     workers: 10
   disableAliases: false
-  disableDefaultLanguageRedirect: false
   disableDefaultSiteRedirect: false
   disableHugoGeneratorInject: false
   disableKinds: null
@@ -1452,11 +1566,6 @@ config:
       hint: photo
       quality: 60
     bgColor: ffffff
-    exif:
-      disableDate: false
-      disableLatLong: false
-      excludeFields: GPS|Exif|Exposure[M|P|B]|Contrast|Resolution|Sharp|JPEG|Metering|Sensing|Saturation|ColorSpace|Flash|WhiteBalance
-      includeFields: ''
     firstFrameOnly: false
     jpeg:
       quality: 75
@@ -1554,11 +1663,9 @@ config:
         wrapStandAloneImageWithinParagraph: true
       renderHooks:
         image:
-          enableDefault: false
-          useEmbedded: auto
+          useEmbedded: fallback
         link:
-          enableDefault: false
-          useEmbedded: auto
+          useEmbedded: fallback
       renderer:
         hardWraps: false
         unsafe: false
@@ -1795,15 +1902,14 @@ config:
     disableJSON: false
     disableSVG: false
     disableXML: false
+    minifier: tdewolff
     minifyOutput: false
     tdewolff:
       css:
-        inline: false
         precision: 0
         version: 0
       html:
         keepComments: false
-        keepConditionalComments: false
         keepDefaultAttrVals: true
         keepDocumentTags: true
         keepEndTags: true
@@ -2243,6 +2349,23 @@ config:
   roles:
     guest:
       weight: 0
+  search:
+    chunkSize: 81920
+    enable: false
+    excludes: null
+    facets: null
+    fields:
+      content: 1
+      description: 2
+      headings: 3
+      keywords: 3
+      summary: 2
+      title: 5
+    fragments: false
+    includes: null
+    outputFormat: html
+    path: _search
+    positions: true
   sectionPagesMenu: ''
   security:
     allowContent:
@@ -2393,6 +2516,8 @@ config_helpers:
       _merge: none
     roles:
       _merge: none
+    search:
+      _merge: shallow
     security:
       _merge: none
     segments:
@@ -3069,8 +3194,8 @@ tpl:
         - format
         - args
         Description: |-
-          Errorf formats args according to a format specifier and logs an ERROR.
-          It returns an empty string.
+          Errorf formats args according to a format specifier, logs an ERROR
+          and returns an error to stop template execution.
         Examples:
         - - '{{ errorf "%s." "failed" }}'
           - ''
@@ -3084,7 +3209,7 @@ tpl:
         Description: |-
           Erroridf formats args according to a format specifier and logs an ERROR and
           an information text that the error with the given id can be suppressed in config.
-          It returns an empty string.
+          Unless suppressed, it returns an error to stop template execution.
         Examples:
         - - '{{ erroridf "my-err-id" "%s." "failed" }}'
           - ''
@@ -3329,6 +3454,11 @@ tpl:
         Args: null
         Description: ''
         Examples: null
+      Meta:
+        Aliases: null
+        Args: null
+        Description: ''
+        Examples: null
       Opacity:
         Aliases: null
         Args: null
@@ -3462,8 +3592,10 @@ tpl:
           
           The return value is formatted with at least two decimal places.
         Examples:
-        - - '{{ 512.5032 | lang.FormatAccounting 2 "NOK" }}'
-          - NOK512.50
+        - - '{{ 512.5032 | lang.FormatAccounting 2 "USD" }}'
+          - $512.50
+        - - '{{ -512.5032 | lang.FormatAccounting 2 "USD" }}'
+          - ($512.50)
       FormatCurrency:
         Aliases: null
         Args:
@@ -3478,6 +3610,8 @@ tpl:
         Examples:
         - - '{{ 512.5032 | lang.FormatCurrency 2 "USD" }}'
           - $512.50
+        - - '{{ -512.5032 | lang.FormatCurrency 2 "USD" }}'
+          - -$512.50
       FormatNumber:
         Aliases: null
         Args:
@@ -4308,6 +4442,11 @@ tpl:
         Args: null
         Description: ''
         Examples: null
+      SearchClient:
+        Aliases: null
+        Args: null
+        Description: ''
+        Examples: null
       Sections:
         Aliases: null
         Args: null
@@ -4696,7 +4835,9 @@ tpl:
         Args:
         - s
         - options
-        Description: Truncate truncates the string in s to the specified length.
+        Description: |-
+          Truncate truncates the string in s to the specified length.
+          If the text or the ellipsis is of type template.HTML, the result is template.HTML, else a string.
         Examples:
         - - '{{ "this is a very long text" | truncate 10 " ..." }}'
           - this is a ...
@@ -4837,6 +4978,8 @@ tpl:
         Description: |-
           Emojify returns a copy of s with all emoji codes replaced with actual emojis.
           
+          If s is of type template.HTML, the result is template.HTML, else a string.
+          
           See http://www.emoji-cheat-sheet.com/
         Examples:
         - - '{{ "I :heart: Hugo" | emojify }}'
@@ -4918,7 +5061,9 @@ tpl:
         - plainify
         Args:
         - s
-        Description: Plainify returns a copy of s with all HTML tags removed.
+        Description: |-
+          Plainify returns a copy of s with all HTML tags removed.
+          If s is of type template.HTML, the result is template.HTML, else a string.
         Examples:
         - - '{{ plainify  "Hello <strong>world</strong>, gophers!" }}'
           - Hello world, gophers!

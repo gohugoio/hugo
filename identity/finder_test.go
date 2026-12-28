@@ -15,10 +15,144 @@
 package identity_test
 
 import (
+	"sync"
 	"testing"
 
+	qt "github.com/frankban/quicktest"
 	"github.com/gohugoio/hugo/identity"
 )
+
+func TestFinderMaxDepthCache(t *testing.T) {
+	c := qt.New(t)
+
+	// Chain: m0 -> m1 -> m2 -> m3 -> m4 -> target.
+	// Distance (levels): m4=0, m3=1, m2=2, m1=3, m0=4.
+	target := identity.StringIdentity("target")
+	m4 := identity.NewManager()
+	m4.AddIdentity(target)
+	m3 := identity.NewManager()
+	m3.AddIdentity(m4)
+	m2 := identity.NewManager()
+	m2.AddIdentity(m3)
+	m1 := identity.NewManager()
+	m1.AddIdentity(m2)
+	m0 := identity.NewManager()
+	m0.AddIdentity(m1)
+
+	t.Run("Deep then shallow", func(t *testing.T) {
+		f := identity.NewFinder(identity.FinderConfig{})
+		c.Assert(f.Contains(target, m0, 50), qt.Equals, identity.FinderFound)
+		c.Assert(f.Contains(target, m0, 2), qt.Equals, identity.FinderNotFound)
+		c.Assert(f.Contains(target, m1, 2), qt.Equals, identity.FinderNotFound)
+		c.Assert(f.Contains(target, m2, 2), qt.Equals, identity.FinderFound)
+		// Ensure m2's level-0 hit does not snowball to m1 at maxDepth=2.
+		c.Assert(f.Contains(target, m1, 2), qt.Equals, identity.FinderNotFound)
+	})
+
+	t.Run("Shallow then deep", func(t *testing.T) {
+		f := identity.NewFinder(identity.FinderConfig{})
+		c.Assert(f.Contains(target, m0, 1), qt.Equals, identity.FinderNotFound)
+		c.Assert(f.Contains(target, m0, 3), qt.Equals, identity.FinderNotFound)
+		c.Assert(f.Contains(target, m0, 4), qt.Equals, identity.FinderFound)
+		c.Assert(f.Contains(target, m0, -1), qt.Equals, identity.FinderFound)
+		c.Assert(f.Contains(target, m0, 2), qt.Equals, identity.FinderNotFound)
+	})
+
+	t.Run("Bottom up does not snowball", func(t *testing.T) {
+		f := identity.NewFinder(identity.FinderConfig{})
+		c.Assert(f.Contains(target, m4, 2), qt.Equals, identity.FinderFound)
+		c.Assert(f.Contains(target, m3, 2), qt.Equals, identity.FinderFound)
+		c.Assert(f.Contains(target, m2, 2), qt.Equals, identity.FinderFound)
+		c.Assert(f.Contains(target, m1, 2), qt.Equals, identity.FinderNotFound)
+		c.Assert(f.Contains(target, m0, 2), qt.Equals, identity.FinderNotFound)
+	})
+
+	t.Run("Concurrent mixed depths", func(t *testing.T) {
+		f := identity.NewFinder(identity.FinderConfig{})
+		var wg sync.WaitGroup
+		for range 16 {
+			wg.Go(func() {
+				for range 50 {
+					c.Check(f.Contains(target, m0, 50), qt.Equals, identity.FinderFound)
+					c.Check(f.Contains(target, m0, 2), qt.Equals, identity.FinderNotFound)
+					c.Check(f.Contains(target, m1, 2), qt.Equals, identity.FinderNotFound)
+					c.Check(f.Contains(target, m2, 2), qt.Equals, identity.FinderFound)
+					c.Check(f.Contains(target, m1, 3), qt.Equals, identity.FinderFound)
+				}
+			})
+		}
+		wg.Wait()
+	})
+}
+
+func TestFinderDiamondAndCycles(t *testing.T) {
+	c := qt.New(t)
+
+	t.Run("Diamond shorter path", func(t *testing.T) {
+		// m0 -> m1 -> m2 -> m3 -> target (level 3)
+		// m0 -> m2 -> m3 -> target (level 2)
+		target := identity.StringIdentity("target")
+		m3 := identity.NewManager()
+		m3.AddIdentity(target)
+		m2 := identity.NewManager()
+		m2.AddIdentity(m3)
+		m1 := identity.NewManager()
+		m1.AddIdentity(m2)
+		m0 := identity.NewManager()
+		m0.AddIdentity(m1, m2)
+
+		for range 50 {
+			f := identity.NewFinder(identity.FinderConfig{})
+			c.Assert(f.Contains(target, m0, 2), qt.Equals, identity.FinderFound)
+			c.Assert(f.Contains(target, m0, 1), qt.Equals, identity.FinderNotFound)
+		}
+	})
+
+	t.Run("Cycle does not poison cache", func(t *testing.T) {
+		// a <-> b, a -> target, c -> b, d -> b.
+		target := identity.StringIdentity("target")
+		missing := identity.StringIdentity("missing")
+		a := identity.NewManager()
+		b := identity.NewManager()
+		c1 := identity.NewManager()
+		d := identity.NewManager()
+		a.AddIdentity(b, target)
+		b.AddIdentity(a)
+		c1.AddIdentity(b)
+		d.AddIdentity(b)
+
+		for range 50 {
+			f := identity.NewFinder(identity.FinderConfig{})
+			c.Assert(f.Contains(target, a, 2), qt.Equals, identity.FinderFound)
+			c.Assert(f.Contains(target, c1, 2), qt.Equals, identity.FinderFound)
+			c.Assert(f.Contains(target, c1, 1), qt.Equals, identity.FinderNotFound)
+			c.Assert(f.Contains(target, d, 2), qt.Equals, identity.FinderFound)
+			c.Assert(f.Contains(missing, a, 2), qt.Equals, identity.FinderNotFound)
+			c.Assert(f.Contains(missing, b, 50), qt.Equals, identity.FinderNotFound)
+			c.Assert(f.Contains(missing, c1, -1), qt.Equals, identity.FinderNotFound)
+		}
+	})
+
+	t.Run("Cycle shared subgraph does not poison cache", func(t *testing.T) {
+		// a -> b -> n -> a, a -> d -> n, a -> target.
+		target := identity.StringIdentity("target")
+		a := identity.NewManager()
+		b := identity.NewManager()
+		n := identity.NewManager()
+		d := identity.NewManager()
+		a.AddIdentity(b, d, target)
+		b.AddIdentity(n)
+		d.AddIdentity(n)
+		n.AddIdentity(a)
+
+		for range 50 {
+			f := identity.NewFinder(identity.FinderConfig{})
+			c.Assert(f.Contains(target, a, 4), qt.Equals, identity.FinderFound)
+			c.Assert(f.Contains(target, d, 2), qt.Equals, identity.FinderFound)
+			c.Assert(f.Contains(target, d, 1), qt.Equals, identity.FinderNotFound)
+		}
+	})
+}
 
 func BenchmarkFinder(b *testing.B) {
 	m1 := identity.NewManager()

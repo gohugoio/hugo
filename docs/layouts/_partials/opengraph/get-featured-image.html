@@ -5,18 +5,28 @@
 {{ end }}
 {{ if not $featured }}
 	{{ $featured = resources.Get "/opengraph/gohugoio-card-base-1.png" }}
-	{{ $size := 80 }}
+	{{/* Bottom-anchored just above the logo, so longer titles grow upwards. */}}
 	{{ $title := $.LinkTitle }}
-	{{ if gt (len $title) 20 }}
-		{{ $size = 70 }}
+	{{ $n := len $title }}
+	{{ $size := 120 }}
+	{{ if gt $n 60 }}
+		{{ $size = 60 }}
+	{{ else if gt $n 40 }}
+		{{ $size = 72 }}
+	{{ else if gt $n 24 }}
+		{{ $size = 84 }}
+	{{ else if gt $n 14 }}
+		{{ $size = 100 }}
 	{{ end }}
 
 	{{ $text := $title }}
 	{{ $textOptions := dict
 		"color" "#FFF"
 		"size" $size
-		"lineSpacing" 10
-		"x" 65 "y" 80
+		"linespacing" (mul $size 0.15 | int)
+		"x" 117
+		"y" 300
+		"aligny" "bottom"
 		"font" (resources.Get "/opengraph/mulish-black.ttf")
 	}}
 

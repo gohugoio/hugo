@@ -67,7 +67,6 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/fsync"
 	"golang.org/x/sync/errgroup"
-	"golang.org/x/sync/semaphore"
 )
 
 var (
@@ -97,11 +96,11 @@ func newHugoBuilder(r *rootCommand, s *serverCommand, onConfigLoaded ...func(rel
 		visitedURLs = types.NewEvictingQueue[string](20)
 	}
 	return &hugoBuilder{
-		r:              r,
-		s:              s,
-		visitedURLs:    visitedURLs,
-		fullRebuildSem: semaphore.NewWeighted(1),
-		debounce:       debounce.New(4 * time.Second),
+		r:            r,
+		s:            s,
+		visitedURLs:  visitedURLs,
+		fullRebuilds: newFullRebuildScheduler(),
+		debounce:     debounce.New(4 * time.Second),
 		onConfigLoaded: func(reloaded bool) error {
 			for _, wc := range onConfigLoaded {
 				if err := wc(reloaded); err != nil {
@@ -370,6 +369,11 @@ func (f *fileServer) createEndpoint(i int) (*http.ServeMux, net.Listener, string
 			}
 
 			if f.c.fastRenderMode && f.c.errState.buildErr() == nil {
+				if strings.HasSuffix(requestURI, ".json") {
+					if err := f.c.indexSearchIfDirty(requestURI); err != nil {
+						f.c.handleBuildErr(err, fmt.Sprintf("Failed to index search for %q", requestURI))
+					}
+				}
 				if isNavigation(requestURI, r) {
 					// See issue 14240.
 					// Hugo escapes the URL paths when generating them,
@@ -863,6 +867,25 @@ func (c *serverCommand) partialReRender(urls ...string) (err error) {
 	// Note: We do not set NoBuildLock as the file lock is not acquired at this stage.
 	err = h.Build(hugolib.BuildCfg{NoBuildLock: false, RecentlyTouched: visited, PartialReRender: true, ErrRecovery: c.errState.wasErr()})
 
+	return
+}
+
+func (c *serverCommand) indexSearchIfDirty(requestURI string) (err error) {
+	h := c.hugoTry()
+	if h == nil || !h.HasDirtySearchIndex(requestURI) {
+		return nil
+	}
+	defer func() {
+		c.errState.setWasErr(false)
+		c.recoverIfBroken(err)
+	}()
+
+	err = h.Build(hugolib.BuildCfg{
+		NoBuildLock:     false,
+		PartialReRender: true,
+		IndexSearch:     true,
+		ErrRecovery:     c.errState.wasErr(),
+	})
 	return
 }
 

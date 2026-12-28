@@ -1,8 +1,6 @@
 ---
 title: Deploy to Render
 description: Deploy your project to Render.
-categories: []
-keywords: []
 ---
 
 Use these instructions to enable continuous deployment from a GitHub repository. The same general steps apply for other Git providers such as GitLab or Bitbucket.
@@ -11,7 +9,7 @@ Use these instructions to enable continuous deployment from a GitHub repository.
 
 ## Prerequisites
 
-Please complete the following tasks before continuing:
+Complete the following tasks before continuing:
 
 1. [Create](https://dashboard.render.com/register) a Render account.
 1. [Log in](https://dashboard.render.com/login) to your Render account.
@@ -25,7 +23,7 @@ Please complete the following tasks before continuing:
 ## Procedure
 
 Step 1
-: Create a `render.yaml` file in the root of your project, adjusting the tool versions and time zone as needed.
+: Create a `render.yaml` file in the root of your project, adjusting the tool versions and [build time zone](#build-time-zone) as needed.
 
   ```yaml {file="render.yaml" copy=true}
   services:
@@ -37,13 +35,13 @@ Step 1
       staticPublishPath: public
       envVars:
         - key: DART_SASS_VERSION
-          value: 1.105.0
+          value: 2.3.0
         - key: GO_VERSION
-          value: 1.27.1
+          value: 1.27.5
         - key: HUGO_VERSION
-          value: 0.167.0
+          value: 0.173.1
         - key: NODE_VERSION
-          value: 24.21.0
+          value: 26.15.1
         - key: TZ
           value: Europe/Oslo
   ```
@@ -203,6 +201,10 @@ Step 14
   ![screen capture](render-10.png)
 
 In the future, whenever you push a change from your local Git repository, Render will rebuild and deploy your site.
+
+## Build time zone
+
+{{% include "/_common/build-time-zone.md" %}}
 
 ## Related resources
 

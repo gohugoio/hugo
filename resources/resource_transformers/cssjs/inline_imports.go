@@ -41,6 +41,7 @@ const importIdentifier = "@import"
 var (
 	cssSyntaxErrorRe = regexp.MustCompile(`> (\d+) \|`)
 	shouldImportRe   = regexp.MustCompile(`^@import ["'](.*?)["'];?\s*(/\*.*\*/)?$`)
+	urlImportRe      = regexp.MustCompile(`^([a-zA-Z][a-zA-Z0-9+.-]*:|//)`)
 )
 
 type fileOffset struct {
@@ -99,8 +100,8 @@ func (imp *importResolver) importRecursive(
 ) (int, string, error) {
 	basePath := path.Dir(inPath)
 
-	var replacements []string
 	lines := strings.Split(content, "\n")
+	replaced := false
 
 	trackLine := func(i, offset int, line string) {
 		// TODO(bep) this is not very efficient.
@@ -167,8 +168,8 @@ func (imp *importResolver) importRecursive(
 
 			if imp.contentSeen[hash] {
 				i++
-				// Just replace the line with an empty string.
-				replacements = append(replacements, []string{line, ""}...)
+				lines[offset] = ""
+				replaced = true
 				trackLine(i, offset, "IMPORT")
 				continue
 			}
@@ -185,15 +186,13 @@ func (imp *importResolver) importRecursive(
 
 			i += l
 
-			importContent = []byte(nested)
-
-			replacements = append(replacements, []string{line, string(importContent)}...)
+			lines[offset] = nested
+			replaced = true
 		}
 	}
 
-	if len(replacements) > 0 {
-		repl := strings.NewReplacer(replacements...)
-		content = repl.Replace(content)
+	if replaced {
+		content = strings.Join(lines, "\n")
 	}
 
 	return i, content, nil
@@ -224,6 +223,7 @@ func (imp *importResolver) resolve() (io.Reader, error) {
 // This is not:
 //
 //	@import url("navigation.css");
+//	@import "https://example.org/navigation.css";
 //	@import "mobstyle.css" screen and (max-width: 768px);
 func (imp *importResolver) shouldImport(s string) bool {
 	if !strings.HasPrefix(s, importIdentifier) {
@@ -239,6 +239,10 @@ func (imp *importResolver) shouldImport(s string) bool {
 	}
 
 	if len(m) != 3 {
+		return false
+	}
+
+	if urlImportRe.MatchString(m[1]) {
 		return false
 	}
 

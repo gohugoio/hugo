@@ -16,6 +16,7 @@ package hmaps
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cast"
@@ -267,6 +268,18 @@ func GetNestedParam(keyStr, separator string, candidates ...Params) (any, error)
 	}
 
 	return nil, nil
+}
+
+// ValidateKeyPath returns an error if keyStr is empty or has an empty segment
+// when split by ".", e.g. "params." or "a..b".
+func ValidateKeyPath(keyStr string) error {
+	if keyStr == "" {
+		return errors.New("must not be empty")
+	}
+	if slices.Contains(strings.Split(keyStr, "."), "") {
+		return fmt.Errorf("%q has an empty segment", keyStr)
+	}
+	return nil
 }
 
 func GetNestedParamFn(keyStr, separator string, lookupFn func(key string) any) (any, string, map[string]any, error) {

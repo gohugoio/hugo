@@ -85,7 +85,7 @@ func NewDestinationPublisher(rs *resources.Spec, outputFormats output.Formats, m
 		classCollector = newHTMLElementsCollector(rs.BuildConfig().BuildStats)
 	}
 	pub = DestinationPublisher{fs: fs, htmlElementsCollector: classCollector}
-	pub.min, err = minifiers.New(mediaTypes, outputFormats, cfg)
+	pub.min, err = minifiers.New(mediaTypes, outputFormats, cfg, rs.MemCache)
 	return
 }
 

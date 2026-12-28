@@ -314,25 +314,25 @@ func IsDartSassGeV2() bool {
 // 1. No warnings or errors in the console when building a Hugo site.
 // 2. Their theme to work for at least the last few Hugo versions.
 func Deprecate(item, alternative string, version string) {
-	level := deprecationLogLevelFromVersion(version)
+	level := DeprecationLogLevel(version)
 	deprecateLevel(item, alternative, version, level)
 }
 
 // See Deprecate for details.
 func DeprecateWithLogger(item, alternative string, version string, log logg.Logger) {
-	level := deprecationLogLevelFromVersion(version)
+	level := DeprecationLogLevel(version)
 	deprecateLevelWithLogger(item, alternative, version, level, log)
 }
 
 // DeprecateLevelMin informs about a deprecation starting at the given version, but with a minimum log level.
 func DeprecateLevelMin(item, alternative string, version string, minLevel logg.Level) {
-	level := max(deprecationLogLevelFromVersion(version), minLevel)
+	level := max(DeprecationLogLevel(version), minLevel)
 	deprecateLevel(item, alternative, version, level)
 }
 
 // DeprecateLevelMax informs about a deprecation starting at the given version, but with a maximum log level.
 func DeprecateLevelMax(item, alternative string, version string, maxLevel logg.Level) {
-	level := min(deprecationLogLevelFromVersion(version), maxLevel)
+	level := min(DeprecationLogLevel(version), maxLevel)
 	deprecateLevel(item, alternative, version, level)
 }
 
@@ -355,10 +355,14 @@ func deprecateLevelWithLogger(item, alternative, version string, level logg.Leve
 	log.WithLevel(level).WithField(loggers.FieldNameCmd, "deprecated").Logf("%s", msg)
 }
 
+// DeprecationLogLevel returns the log level for a deprecation introduced in ver.
+// Tests should use this rather than hardcoding a level, as the result depends on CurrentVersion,
+// which differs between master (e.g. 0.173.0-DEV) and patch releases cut from it (e.g. 0.172.1).
+//
 // We usually do about one minor version a month.
 // We want people to run at least the current and previous version without any warnings.
 // We want people who don't update Hugo that often to see the warnings and errors before we remove the feature.
-func deprecationLogLevelFromVersion(ver string) logg.Level {
+func DeprecationLogLevel(ver string) logg.Level {
 	from := version.MustParseVersion(ver)
 	to := CurrentVersion
 	minorDiff := to.Minor - from.Minor

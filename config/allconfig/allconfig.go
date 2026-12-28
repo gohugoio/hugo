@@ -58,6 +58,7 @@ import (
 	"github.com/gohugoio/hugo/resources/kinds"
 	"github.com/gohugoio/hugo/resources/page"
 	"github.com/gohugoio/hugo/resources/page/pagemeta"
+	"github.com/gohugoio/hugo/search"
 	"github.com/spf13/afero"
 )
 
@@ -201,6 +202,9 @@ type Config struct {
 	// Related content configuration.
 	Related related.Config `mapstructure:"-"`
 
+	// Search configuration.
+	Search search.Config `mapstructure:"-"`
+
 	// Server configuration.
 	Server config.Server `mapstructure:"-"`
 
@@ -257,6 +261,7 @@ func (c Config) cloneForLang() *Config {
 	x.IgnoreLogs = copyStringSlice(x.IgnoreLogs)
 	x.IgnoreFiles = copyStringSlice(x.IgnoreFiles)
 	x.Theme = copyStringSlice(x.Theme)
+	x.Search = x.Search.Clone()
 
 	// Collapse all static dirs to one.
 	x.StaticDir = x.staticDirs()
@@ -647,11 +652,6 @@ type RootConfig struct {
 	// If not set, we will use the first output format.
 	DefaultOutputFormat string
 
-	// Disable generation of redirect to the default language when DefaultContentLanguageInSubdir is enabled.
-	// Note that this currently is an alias for DisableDefaultSiteRedirect introduced in v0.154.5.
-	// It's not obvious how a more fine grained setup would work.
-	DisableDefaultLanguageRedirect bool
-
 	// Disable generation of redirects to the default site when DefaultContentRoleInSubdir or DefaultContentVersionInSubdir or DefaultContentLanguageInSubdir is enabled.
 	// The default site is the site is the combination of defaultContentLanguage, defaultContentVersion and defaultContentRole.
 	DisableDefaultSiteRedirect bool
@@ -911,6 +911,7 @@ func (c *Configs) Init(sourceFs afero.Fs, logger loggers.Logger) error {
 	languages = languages[:n]
 
 	c.Languages = languages
+	c.IsMultihost = c.IsMultihost && len(languages) > 1
 	c.ConfiguredDimensions = &sitesmatrix.ConfiguredDimensions{
 		ConfiguredLanguages: c.Base.Languages.Config,
 		ConfiguredVersions:  c.Base.Versions.Config,
@@ -1024,6 +1025,7 @@ func newDefaultConfig() *Config {
 	return &Config{
 		Taxonomies:           map[string]string{"tag": "tags", "category": "categories"},
 		Sitemap:              config.SitemapConfig{Priority: -1, Filename: "sitemap.xml"},
+		Search:               search.DefaultConfig(),
 		Environment:          hugo.EnvironmentProduction,
 		TitleCaseStyle:       "AP",
 		PluralizeListTitles:  true,
@@ -1095,8 +1097,11 @@ func fromLoadConfigResult(fs afero.Fs, logger loggers.Logger, res config.LoadCon
 				if kk == "_merge" {
 					continue
 				}
-				if kk == "baseurl" {
-					// baseURL configure don the language level is a multihost setup.
+				if isProjectOnlyKey(kk) {
+					return nil, fmt.Errorf("languages.%s.%s: %s cannot be set per language, set it in the root of the project config instead", k, kk, kk)
+				}
+				if kk == "baseurl" && !all.Languages.Config.LanguageConfigs[k].Disabled {
+					// baseURL configured on an enabled language is a multihost setup.
 					isMultihost = true
 				}
 

@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	qt "github.com/frankban/quicktest"
+	"github.com/gohugoio/hugo/htesting"
 )
 
 func TestPaginator(t *testing.T) {
@@ -115,6 +116,87 @@ URL: {{ $pag.URL }}
 		"0: 1/1  true")
 }
 
+func TestPaginatorPathEmptyOrSlashed(t *testing.T) {
+	t.Parallel()
+
+	filesTemplate := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+disableKinds = ["taxonomy", "term", "rss", "sitemap"]
+[pagination]
+pagerSize = 2
+path = "PATH"
+-- content/posts/p1.md --
+-- content/posts/p2.md --
+-- content/posts/p3.md --
+-- content/posts/p4.md --
+-- content/posts/p5.md --
+-- layouts/home.html --
+{{ $pag := .Paginate site.RegularPages }}
+Page Number: {{ $pag.PageNumber }}
+URL: {{ $pag.URL }}|
+{{ with $pag.Next }}Next: {{ .URL }}|{{ end }}
+{{ with $pag.Prev }}Prev: {{ .URL }}|{{ end }}
+Pagers: {{ range $pag.Pagers }}{{ .URL }}|{{ end }}
+-- layouts/section.html --
+{{ $pag := .Paginate .Pages }}
+Page Number: {{ $pag.PageNumber }}
+URL: {{ $pag.URL }}|
+{{ with $pag.Next }}Next: {{ .URL }}|{{ end }}
+{{ with $pag.Prev }}Prev: {{ .URL }}|{{ end }}
+Pagers: {{ range $pag.Pagers }}{{ .URL }}|{{ end }}
+-- layouts/page.html --
+{{ .Title }}
+`
+
+	for _, tc := range []struct {
+		path   string
+		prefix string
+	}{
+		{"", "/"},
+		{"/page/", "/page/"},
+	} {
+		t.Run(fmt.Sprintf("path=%q", tc.path), func(t *testing.T) {
+			t.Parallel()
+
+			b := Test(t, strings.ReplaceAll(filesTemplate, "PATH", tc.path))
+
+			p := tc.prefix
+			b.AssertFileContent("public/index.html",
+				"Page Number: 1",
+				"! //",
+				"URL: /|",
+				"Next: "+p+"2/|",
+				"Pagers: /|"+p+"2/|"+p+"3/|",
+			)
+			b.AssertFileContent("public"+p+"2/index.html",
+				"Page Number: 2",
+				"! //",
+				"URL: "+p+"2/|",
+				"Next: "+p+"3/|",
+				"Prev: /|",
+			)
+			b.AssertFileContent("public"+p+"3/index.html", "Page Number: 3")
+			b.AssertFileContent("public"+p+"1/index.html", `<meta http-equiv="refresh" content="0; url=https://example.com/">`)
+
+			b.AssertFileContent("public/posts/index.html",
+				"Page Number: 1",
+				"! //",
+				"URL: /posts/|",
+				"Next: /posts"+p+"2/|",
+				"Pagers: /posts/|/posts"+p+"2/|/posts"+p+"3/|",
+			)
+			b.AssertFileContent("public/posts"+p+"2/index.html",
+				"Page Number: 2",
+				"! //",
+				"URL: /posts"+p+"2/|",
+				"Prev: /posts/|",
+			)
+			b.AssertFileContent("public/posts"+p+"1/index.html", `url=https://example.com/posts/`)
+		})
+	}
+}
+
 // Issue 6023
 func TestPaginateWithSort(t *testing.T) {
 	files := `
@@ -209,6 +291,12 @@ Paginator: {{ .Paginator }}
 }
 
 func TestNilPointerErrorMessage(t *testing.T) {
+	if htesting.IsWindows() {
+		// Recovering from a nil dereference may crash the process on CPUs with AMX.
+		// TODO(bep) remove this when we have a Go version with the fix, expected in Go 1.27.6.
+		t.Skip("skip on Windows, see https://github.com/golang/go/issues/81238")
+	}
+
 	files := `
 -- hugo.toml --	
 -- content/p1.md --

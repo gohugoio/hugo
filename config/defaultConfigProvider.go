@@ -303,16 +303,16 @@ func (c *defaultConfigProvider) determineMergeStrategy(params ...hmaps.KeyParams
 		if prevIsRoot {
 			strategy = hmaps.ParamsMergeStrategyShallow
 		}
-	case "menus":
-		isMenuKey := prevIsRoot
-		if !isMenuKey {
+	case "menus", "search":
+		isShallowKey := prevIsRoot
+		if !isShallowKey {
 			// Can also be set below languages.
-			// root > languages > en > menus
+			// root > languages > en > menus/search
 			if len(params) == 4 && params[1].Key == "languages" {
-				isMenuKey = true
+				isShallowKey = true
 			}
 		}
-		if isMenuKey {
+		if isShallowKey {
 			strategy = hmaps.ParamsMergeStrategyShallow
 		}
 	default:

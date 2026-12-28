@@ -1,8 +1,7 @@
 ---
 title: compare.Default
+linkTitle: Default
 description: Returns the second argument if set, else the first argument.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     aliases: [default]
@@ -25,7 +24,7 @@ The `compare.Default` function returns the second argument if set, else the firs
 
 ## Examples
 
-When the second argument is set:
+The function returns the second argument when it is set:
 
 ```go-html-template
 {{ 1             | compare.Default 42 }} → 1
@@ -45,7 +44,6 @@ When the second argument is not set:
 {{ ""    | compare.Default 42 }} → 42
 {{ dict  | compare.Default 42 }} → 42
 {{ slice | compare.Default 42 }} → 42
-
 ```
 
 [`or`]: /functions/go-template/or/

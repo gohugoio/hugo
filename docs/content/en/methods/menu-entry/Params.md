@@ -1,15 +1,19 @@
 ---
 title: Params
 description: Returns the params property of the given menu entry.
-categories: []
-keywords: []
 params:
   functions_and_methods:
-    returnType: maps.Params
+    returnType: hmaps.Params
     signatures: [MENUENTRY.Params]
 ---
 
-When you define menu entries in your [project configuration][] or in [front matter][], you can include a `params` key to attach additional information to the entry. For example:
+## Usage
+
+The `Params` method on a `MenuEntry` object returns the `params` property of the given menu entry, a map of user-defined values that you attach to the entry in your [project configuration][] or in [front matter][]. The map keys are case-insensitive. If the property is not defined, the method returns an empty map.
+
+## Examples
+
+This example uses the following menu definition, where the last entry has a `params` property:
 
 {{< code-toggle file=hugo >}}
 [[menus.main]]
@@ -30,21 +34,17 @@ weight = 30
   rel = 'external'
 {{< /code-toggle >}}
 
-With this template:
+This template adds a `rel` attribute to each anchor element whose entry defines a `rel` parameter:
 
 ```go-html-template
 <ul>
-  {{ range .Site.Menus.main }}
-    <li>
-      <a href="{{ .URL }}" {{ with .Params.rel }}rel="{{ . }}"{{ end }}>
-        {{ .Name }}
-      </a>
-    </li>
+  {{ range site.Menus.main }}
+    <li><a href="{{ .URL }}"{{ with .Params.rel }} rel="{{ . }}"{{ end }}>{{ .Name }}</a></li>
   {{ end }}
 </ul>
 ```
 
-Hugo renders:
+Hugo renders this to:
 
 ```html
 <ul>
@@ -54,8 +54,5 @@ Hugo renders:
 </ul>
 ```
 
-See the [menu templates][] section for more information.
-
 [front matter]: /content-management/menus/#define-in-front-matter
-[menu templates]: /templates/menu/#menu-entry-parameters
-[project configuration]: /content-management/menus/
+[project configuration]: /configuration/menus/

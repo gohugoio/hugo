@@ -94,3 +94,26 @@ Resource3: :END
 Resources: [/js/include.js]
 `)
 }
+
+func TestMountFilterIncludeOnlyDirectLookup(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "page", "section"]
+[[module.mounts]]
+source = "assets"
+target = "assets"
+files = ["/images/*/*.txt"]
+-- assets/images/secret.txt --
+secret
+-- assets/images/a/b.txt --
+b
+-- layouts/home.html --
+Included: {{ with resources.Get "images/a/b.txt" }}{{ .Content }}{{ end }}:END
+Excluded: {{ with resources.Get "images/secret.txt" }}{{ .Content }}{{ end }}:END
+`
+	b := Test(t, files)
+
+	b.AssertFileContent("public/index.html", "Included: b:END", "Excluded: :END")
+}

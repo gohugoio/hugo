@@ -32,6 +32,7 @@ import (
 
 	"github.com/gohugoio/hugo/langs"
 	"github.com/gohugoio/hugo/navigation"
+	"github.com/gohugoio/hugo/resources/resource"
 )
 
 // Site represents a site. There can be multiple sites in a multilingual setup.
@@ -125,6 +126,10 @@ type Site interface {
 	// LanguagePrefix returns the language prefix for this site.
 	LanguagePrefix() string
 
+	// SearchClient returns the embedded JavaScript search client Resource for this site,
+	// or nil if search is not enabled.
+	SearchClient() (resource.Resource, error)
+
 	hstore.StoreProvider
 
 	// String returns a string representation of the site.
@@ -166,6 +171,9 @@ type siteWrapper struct {
 func WrapSite(s Site) Site {
 	if s == nil {
 		panic("Site is nil")
+	}
+	if sw, ok := s.(*siteWrapper); ok {
+		return sw
 	}
 	return &siteWrapper{s: s}
 }
@@ -243,7 +251,10 @@ func (s *siteWrapper) Sites() Sites {
 }
 
 func (s *siteWrapper) Current() Site {
-	return s.s.Current()
+	if cur := s.s.Current(); cur != nil {
+		return WrapSite(cur)
+	}
+	return nil
 }
 
 func (s *siteWrapper) IsDefault() bool {
@@ -296,6 +307,10 @@ func (s *siteWrapper) BuildDrafts() bool {
 
 func (s *siteWrapper) LanguagePrefix() string {
 	return s.s.LanguagePrefix()
+}
+
+func (s *siteWrapper) SearchClient() (resource.Resource, error) {
+	return s.s.SearchClient()
 }
 
 func (s *siteWrapper) Store() *hstore.Scratch {
@@ -369,6 +384,10 @@ func (t testSite) IsDefault() bool {
 
 func (s testSite) LanguagePrefix() string {
 	return ""
+}
+
+func (t testSite) SearchClient() (resource.Resource, error) {
+	return nil, nil
 }
 
 func (t testSite) Languages() langs.Languages {

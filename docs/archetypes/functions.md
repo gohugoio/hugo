@@ -1,11 +1,14 @@
 ---
 title: {{ replace .File.ContentBaseName "-" " " | title }}
+linkTitle:
 description:
-categories: []
-keywords: []
 params:
   functions_and_methods:
     aliases: []
     returnType:
     signatures: []
 ---
+
+## Usage
+
+## Examples

@@ -1,97 +1,96 @@
 ---
 title: Configure segments
 linkTitle: Segments
-description: Configure your site for segmented rendering.
-categories: []
-keywords: []
+description: Configure named subsets of pages that Hugo can render separately from the rest of your project.
 ---
 
-> [!NOTE]
-> The `segments` configuration applies only to segmented rendering. While it controls when content is rendered, it doesn't restrict access to Hugo's complete object graph (sites and pages), which remains fully available.
+## Usage
+
+The `segments` key defines segments, each a subset of the pages in your project that Hugo can render separately from the rest.
 
 Segmented rendering offers several advantages:
 
-- Faster builds: Process large sites more efficiently.
-- Rapid development: Render only a subset of your site for quicker iteration.
-- Scheduled rebuilds: Rebuild specific sections at different frequencies (e.g., home page and news hourly, full site weekly).
-- Targeted output: Generate specific output formats (like JSON for search indexes).
+- Faster builds: Render large projects more efficiently.
+- Rapid development: Render only the pages you are working on.
+- Scheduled rebuilds: Render parts of your project at different frequencies. For example, render the home page and the news section every hour, and render the entire project once a week.
+- Targeted output: Render specific output formats, such as JSON for search indexes.
 
-## Segment definition
-
-Each segment is defined by an `includes` key and an `excludes` key, both of which accept an array of filters.
-
-A _filter_ is a collection of one or more conditions, represented as an item in the configuration array. A _condition_ compares a specific page [field](#fields) to a given [glob pattern](g).
-
-### Evaluation rules
-
-The evaluation logic adheres to three rules:
-
-- All conditions within a single filter item must match for that filter to evaluate as true, creating an AND relationship.
-- If the `includes` or `excludes` array contains multiple filters, only one filter needs to evaluate as true for the entire array to match, creating an OR relationship.
-- The `excludes` array takes absolute precedence. If a page matches any filter in the `excludes` array, Hugo omits it from the segment regardless of whether it matches the `includes` array.
-
-### Performance optimization
-
-Using the `excludes` array to target sites or output formats allows Hugo to skip entire groups of pages during evaluation instead of checking every page. This optimization helps with performance in larger setups.
-
-For example, excluding unwanted output formats is faster:
+To render one or more segments, list their names in the [`renderSegments`][] setting:
 
 {{< code-toggle file=hugo >}}
-[segments]
-  [segments.segment1]
-    [[segments.segment1.excludes]]
-      output = '! json'
+renderSegments = ['segment1', 'segment2']
 {{< /code-toggle >}}
 
-Including only the desired output format is slower:
+You can also pass a comma-separated list of segment names to the `--renderSegments` flag when you build your project:
 
-{{< code-toggle file=hugo >}}
-[segments]
-  [segments.segment1]
-    [[segments.segment1.includes]]
-      output = 'json'
-{{< /code-toggle >}}
+```sh
+hugo build --renderSegments segment1,segment2
+```
 
-## Fields
+If you do not specify any segments, Hugo renders every page.
+
+> [!NOTE]
+> Segments control which pages Hugo renders, not which pages your templates can access. For example, when you render a segment, the `site.RegularPages` method still returns every regular page in the site, including pages outside the segment.
+
+## Settings
+
+Each segment accepts these settings:
+
+`excludes`
+: (`slice`) A slice of filters that select the pages to omit from the segment.
+
+`includes`
+: (`slice`) A slice of filters that select the pages to include in the segment. If you omit `includes`, the segment includes every page that it does not exclude.
+
+Each filter contains one or more conditions, and each condition compares a page field to a [glob pattern](g). To negate a pattern, prefix it with an exclamation mark and a space, such as `! json`. Each filter accepts these settings:
 
 `kind`
-: (`string`) A [glob pattern](g) matching the [page kind](g). For example: `{taxonomy,term}`.
+: (`string` or `[]string`) A glob pattern, or a slice of glob patterns, matching the [page kind](g), such as `{taxonomy,term}`.
 
 `lang`
 : {{< deprecated-in 0.153.0 />}}
 : Use [`sites`](#sites) instead.
 
 `output`
-: (`string`) A [glob pattern](g) matching the [output format](g) of the page. For example: `{html,json}`.
+: (`string` or `[]string`) A glob pattern, or a slice of glob patterns, matching the [output format](g) of the page, such as `{html,json}`.
 
 `path`
-: (`string`) A [glob pattern](g) matching the page's [logical path](g). For example: `{/books,/books/**}`.
+: (`string` or `[]string`) A glob pattern, or a slice of glob patterns, matching the page's [logical path](g), such as `{/books,/books/**}`.
 
 `sites`
 : {{< new-in 0.153.0 />}}
-: (`map`) A map to define [sites matrix](g).
+: (`map`) A map with a `matrix` key that defines the [sites matrix](g) to match.
 
-## Targeting segments
+## Evaluation rules
 
-To specify which segments Hugo builds, add the [`renderSegments`][] setting to your project configuration:
+Hugo applies these rules to determine which pages to render:
+
+- A page matches a filter if it matches every condition in the filter.
+- A page matches the `includes` or `excludes` slice if it matches any filter in the slice.
+- Hugo renders a page if it does not match the `excludes` slice, and either it matches the `includes` slice or the segment omits `includes`. If a page matches both slices, Hugo does not render it.
+- When you render more than one segment, Hugo renders every page that belongs to any of the segments.
+
+## Performance optimization
+
+When an `excludes` filter contains only `output` and `sites` conditions, Hugo skips each output format and site that the filter matches without evaluating its pages. When you render more than one segment, Hugo skips an output format or site only if every segment excludes it. Hugo evaluates every other filter, including every `includes` filter, page by page. To render large projects faster, use `excludes` filters to omit output formats and sites.
+
+These two segments render the same pages. The first segment is faster, because Hugo skips every output format other than `json`:
 
 {{< code-toggle file=hugo >}}
-renderSegments = ['segment1','segment2']
+[segments.segment1]
+[[segments.segment1.excludes]]
+output = '! json'
 {{< /code-toggle >}}
 
-Alternatively, pass the segment names directly to the `--renderSegments` command-line flag during a build:
+The second segment is slower, because Hugo evaluates every page in every output format:
 
-```sh
-hugo build --renderSegments segment1
-```
+{{< code-toggle file=hugo >}}
+[segments.segment2]
+[[segments.segment2.includes]]
+output = 'json'
+{{< /code-toggle >}}
 
-You can target multiple segments by providing a comma-separated list:
-
-```sh
-hugo build --renderSegments segment1,segment2
-```
-
-## Example
+## Examples
 
 <!--
 To test the example below:
@@ -101,7 +100,7 @@ cd segmentation-test
 rm -rf public/ && hugo build --renderSegments segment1 && tree public
 -->
 
-Consider a project with this content structure:
+This example renders the English home page, the English taxonomy and term pages, and the English pages in the `books` section, omitting the RSS output format. Consider a project with this content structure:
 
 ```tree
 content/
@@ -124,57 +123,47 @@ content/
 └── _index.nn.md
 ```
 
-And this project configuration:
+This project configuration defines the segment:
 
 {{< code-toggle file=hugo >}}
-baseURL                        = 'https://example.org/'
-title                          = 'Segmentation'
-defaultContentLanguage         = 'en'
+baseURL = 'https://example.org/'
+defaultContentLanguage = 'en'
 defaultContentLanguageInSubdir = true
 
 [languages.en]
-  direction = 'ltr'
-  label     = 'English'
-  locale    = 'en-US'
-  weight    = 1
+locale = 'en-US'
+weight = 1
 
 [languages.nb]
-  locale    = 'nb-NO'
-  direction = 'ltr'
-  label     = 'Bokmål'
-  weight    = 2
+locale = 'nb-NO'
+weight = 2
 
 [languages.nn]
-  locale    = 'nn-NO'
-  direction = 'ltr'
-  label     = 'Norsk'
-  weight    = 3
+locale = 'nn-NO'
+weight = 3
 
-[segments]
-  [segments.segment1]
-    [[segments.segment1.excludes]]
-      [segments.segment1.excludes.sites.matrix]
-        languages = ['n*']
-    [[segments.segment1.excludes]]
-      output = 'rss'
-      [segments.segment1.excludes.sites.matrix]
-        languages = ['en']
-    [[segments.segment1.includes]]
-      kind = '{home,term,taxonomy}'
-    [[segments.segment1.includes]]
-      path = '{/books,/books/**}'
+[segments.segment1]
+[[segments.segment1.excludes]]
+output = 'rss'
+[[segments.segment1.excludes]]
+[segments.segment1.excludes.sites.matrix]
+languages = ['n*']
+[[segments.segment1.includes]]
+kind = '{home,taxonomy,term}'
+[[segments.segment1.includes]]
+path = '{/books,/books/**}'
 
 [taxonomies]
-  tag = 'tags'
+tag = 'tags'
 {{< /code-toggle >}}
 
-When you run this command:
+Build the segment:
 
 ```sh
 hugo build --renderSegments segment1
 ```
 
-The published project has this structure:
+The `public` directory has this structure:
 
 ```tree
 public/

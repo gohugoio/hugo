@@ -20,6 +20,7 @@ import (
 	"fmt"
 	_os "os"
 	"path/filepath"
+	"time"
 
 	"github.com/bep/overlayfs"
 	"github.com/gohugoio/hugo/common/herrors"
@@ -126,7 +127,12 @@ func (ns *Namespace) ReadDir(i any) ([]_os.FileInfo, error) {
 		return nil, fmt.Errorf("failed to read directory %q: %s", path, err)
 	}
 
-	return list, nil
+	wrapped := make([]_os.FileInfo, len(list))
+	for i, fi := range list {
+		wrapped[i] = fileInfo{fi: fi}
+	}
+
+	return wrapped, nil
 }
 
 // FileExists checks whether a file exists under the given path.
@@ -167,5 +173,18 @@ func (ns *Namespace) Stat(i any) (_os.FileInfo, error) {
 		return nil, err
 	}
 
-	return r, nil
+	return fileInfo{fi: r}, nil
 }
+
+// fileInfo wraps os.FileInfo so templates only see the standard os.FileInfo
+// interface and not internal hugofs.FileMetaInfo methods.
+type fileInfo struct {
+	fi _os.FileInfo
+}
+
+func (f fileInfo) Name() string       { return f.fi.Name() }
+func (f fileInfo) Size() int64        { return f.fi.Size() }
+func (f fileInfo) Mode() _os.FileMode { return f.fi.Mode() }
+func (f fileInfo) ModTime() time.Time { return f.fi.ModTime() }
+func (f fileInfo) IsDir() bool        { return f.fi.IsDir() }
+func (f fileInfo) Sys() any           { return f.fi.Sys() }

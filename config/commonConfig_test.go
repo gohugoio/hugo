@@ -195,3 +195,24 @@ func TestBuildConfigCacheBusterstTailwindSetup(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 	c.Assert(m("css"), qt.IsTrue)
 }
+
+// See issue 15758.
+func TestBuildConfigCacheBustersMultipleCaptureGroups(t *testing.T) {
+	c := qt.New(t)
+	cfg := New()
+	cfg.Set("build", map[string]any{
+		"cacheBusters": []map[string]string{
+			{"source": `assets/(\w+)/(\w+)\.json`, "target": `$1/$2`},
+			{"source": `(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\.txt`, "target": `$10$1`},
+		},
+	})
+	conf := DecodeBuildConfig(cfg)
+	l := loggers.NewDefault()
+	c.Assert(conf.CompileConfig(l), qt.IsNil)
+	m, err := conf.MatchCacheBuster(l, "assets/foo/bar.json")
+	c.Assert(err, qt.IsNil)
+	c.Assert(m("foo/bar"), qt.IsTrue)
+	m, err = conf.MatchCacheBuster(l, "abcdefghij.txt")
+	c.Assert(err, qt.IsNil)
+	c.Assert(m("ja"), qt.IsTrue)
+}

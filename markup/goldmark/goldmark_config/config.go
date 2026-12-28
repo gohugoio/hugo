@@ -135,7 +135,7 @@ type ImageRenderHook struct {
 	// Enable the default image render hook.
 	// We need to know if it is set or not, hence the pointer.
 	// Deprecated: Use UseEmbedded instead.
-	EnableDefault *bool
+	EnableDefault *bool `json:"-"`
 
 	// When to use the embedded image render hook.
 	// One of never, always, or fallback. Default is fallback.
@@ -148,7 +148,7 @@ type LinkRenderHook struct {
 	// Disable the default image render hook.
 	// We need to know if it is set or not, hence the pointer.
 	// Deprecated: Use UseEmbedded instead.
-	EnableDefault *bool
+	EnableDefault *bool `json:"-"`
 
 	// When to use the embedded link render hook.
 	// One of never, always, or fallback. Default is fallback.

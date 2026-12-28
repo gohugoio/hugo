@@ -14,7 +14,9 @@
 package minifiers
 
 import (
+	encjson "encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/gohugoio/hugo/common/hmaps"
 	"github.com/gohugoio/hugo/common/hugo"
@@ -64,9 +66,34 @@ type TdewolffConfig struct {
 	XML  xml.Minifier
 }
 
+// MarshalJSON omits the CSS Inline setting, which is for internal use, and the
+// deprecated HTML KeepConditionalComments setting.
+func (c TdewolffConfig) MarshalJSON() ([]byte, error) {
+	type alias TdewolffConfig
+	b, err := encjson.Marshal(alias(c))
+	if err != nil {
+		return nil, err
+	}
+	var m map[string]map[string]any
+	if err := encjson.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	delete(m["CSS"], "Inline")
+	delete(m["HTML"], "KeepConditionalComments")
+	return encjson.Marshal(m)
+}
+
+const (
+	minifierTdewolff = "tdewolff"
+	minifierMyMinify = "myminify"
+)
+
 type MinifyConfig struct {
 	// Whether to minify the published output (the HTML written to /public).
 	MinifyOutput bool
+
+	// Which minifier implementation to use: "tdewolff" (default) or "myminify".
+	Minifier string
 
 	DisableHTML bool
 	DisableCSS  bool
@@ -79,6 +106,7 @@ type MinifyConfig struct {
 }
 
 var defaultConfig = MinifyConfig{
+	Minifier: minifierTdewolff,
 	Tdewolff: defaultTdewolffConfig,
 }
 
@@ -163,6 +191,16 @@ func DecodeConfig(v any) (conf MinifyConfig, err error) {
 	err = mapstructure.WeakDecode(m, &conf)
 	if err != nil {
 		return
+	}
+
+	conf.Minifier = strings.ToLower(strings.TrimSpace(conf.Minifier))
+	if conf.Minifier == "" {
+		conf.Minifier = minifierTdewolff
+	}
+	switch conf.Minifier {
+	case minifierTdewolff, minifierMyMinify:
+	default:
+		return conf, fmt.Errorf("invalid minify.minifier %q; must be %q or %q", conf.Minifier, minifierTdewolff, minifierMyMinify)
 	}
 
 	return

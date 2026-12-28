@@ -36,11 +36,11 @@ import (
 	"github.com/dustin/go-humanize"
 	"github.com/gohugoio/hugo/common/hstrings"
 	"github.com/gohugoio/hugo/common/loggers"
-	"github.com/gohugoio/hugo/common/para"
 	"github.com/gohugoio/hugo/config"
 	"github.com/gohugoio/hugo/deploy/deployconfig"
 	"github.com/gohugoio/hugo/media"
 	"github.com/spf13/afero"
+	"golang.org/x/sync/errgroup"
 	"golang.org/x/text/unicode/norm"
 
 	"gocloud.dev/blob"
@@ -491,8 +491,8 @@ func (d *Deployer) walkLocal(fs afero.Fs, matchers []*deployconfig.Matcher, incl
 	retval := make(map[string]*localFile)
 	var mu sync.Mutex
 
-	workers := para.New(d.cfg.Workers)
-	g, _ := workers.Start(context.Background())
+	var g errgroup.Group
+	g.SetLimit(d.cfg.Workers)
 
 	err := afero.Walk(fs, "", func(path string, info os.FileInfo, err error) error {
 		if err != nil {
@@ -515,7 +515,7 @@ func (d *Deployer) walkLocal(fs afero.Fs, matchers []*deployconfig.Matcher, incl
 		}
 
 		// Process each file in a worker
-		g.Run(func() error {
+		g.Go(func() error {
 			// When a file system is HFS+, its filepath is in NFD form.
 			if runtime.GOOS == "darwin" {
 				path = norm.NFC.String(path)

@@ -13,6 +13,8 @@ https://discourse.gohugo.io
 
 <!-- Please answer these questions before submitting your issue. Thanks! -->
 
+### How did you discover this issue?
+
 ### What version of Hugo are you using (`hugo version`)?
 
 <pre>

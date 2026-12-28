@@ -87,6 +87,8 @@ type BaseFs struct {
 	buildMu Lockable // <project>/.hugo_build.lock
 }
 
+func (*BaseFs) IsInternal() {}
+
 type Lockable interface {
 	Lock() (unlock func(), err error)
 }
@@ -386,6 +388,9 @@ func (d *SourceFilesystem) ReverseLookup(filename string, checkExists bool) ([]h
 	})
 	return cps, nil
 }
+
+func (*SourceFilesystems) IsInternal() {}
+func (*SourceFilesystem) IsInternal()  {}
 
 func (d *SourceFilesystem) mounts() []hugofs.FileMetaInfo {
 	var m []hugofs.FileMetaInfo
@@ -702,6 +707,9 @@ func (b *sourceFilesystemsBuilder) createOverlayFs(
 
 		absPathify := func(path string) (string, string) {
 			if filepath.IsAbs(path) {
+				if !md.isMainProject {
+					return b.p.Cfg.BaseConfig().WorkingDir, path
+				}
 				return "", path
 			}
 			return md.dir, hpaths.AbsPathify(md.dir, path)
@@ -843,19 +851,19 @@ func (b *sourceFilesystemsBuilder) createOverlayFs(
 			}
 		}
 
-		getResourcesDir := func() string {
+		resourcesFs := func() afero.Fs {
 			if md.isMainProject {
-				return b.p.AbsResourcesDir
+				return hugofs.NewBasePathFs(modBase, b.p.AbsResourcesDir)
 			}
 			_, filename := absPathify(files.FolderResources)
-			return filename
+			return hugofs.NewBasePathFs(hugofs.NewDropSymlinksFsBelow(modBase, md.dir), filename)
 		}
 
 		collector.overlayMounts = collector.overlayMounts.Append(rmfs)
 		collector.overlayMountsContent = collector.overlayMountsContent.Append(rmfsContent)
 		collector.overlayMountsStatic = collector.overlayMountsStatic.Append(rmfsStatic)
 		collector.overlayFull = collector.overlayFull.Append(hugofs.NewBasePathFs(modBase, md.dir))
-		collector.overlayResources = collector.overlayResources.Append(hugofs.NewBasePathFs(modBase, getResourcesDir()))
+		collector.overlayResources = collector.overlayResources.Append(resourcesFs())
 
 	}
 

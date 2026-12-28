@@ -46,6 +46,7 @@ import (
 	"github.com/gohugoio/hugo/resources/images"
 	"github.com/gohugoio/hugo/resources/page"
 	"github.com/gohugoio/hugo/resources/page/pagemeta"
+	"github.com/gohugoio/hugo/search"
 	"github.com/mitchellh/mapstructure"
 	"github.com/spf13/afero"
 	"github.com/spf13/cast"
@@ -97,6 +98,9 @@ var allDecoderSetups = map[string]decodeWeight{
 			}
 			if _, found := m["hint"]; found {
 				hugo.DeprecateWithLogger("project config key imaging.hint", "Set the hint per format instead with imaging.webp.hint and/or imaging.avif.hint.", "v0.163.0", p.logger.Logger())
+			}
+			if _, found := m["exif"]; found {
+				hugo.DeprecateWithLogger("project config key imaging.exif", "Use imaging.meta instead, see https://gohugo.io/configuration/imaging/#meta", "v0.173.0", p.logger.Logger())
 			}
 			var err error
 			p.c.Imaging, err = images.DecodeConfig(m)
@@ -368,6 +372,19 @@ var allDecoderSetups = map[string]decodeWeight{
 			return nil
 		},
 	},
+	"search": {
+		key: "search",
+		decode: func(d decodeWeight, p decodeConfig) error {
+			var err error
+			if p.p.IsSet(d.key) {
+				p.c.Search, err = search.DecodeConfig(p.p.Get(d.key))
+			} else {
+				p.c.Search = search.DefaultConfig()
+			}
+			return err
+		},
+		getInitializer: func(c *Config) configInitializer { return &c.Search },
+	},
 
 	"cascade": {
 		key: "cascade",
@@ -432,6 +449,9 @@ var allDecoderSetups = map[string]decodeWeight{
 	"security": {
 		key: "security",
 		decode: func(d decodeWeight, p decodeConfig) error {
+			if p.p.IsSet("enableInlineShortcodes") {
+				hugo.DeprecateWithLogger("project config key enableInlineShortcodes", "Use security.enableInlineShortcodes instead.", "v0.174.0", p.logger.Logger())
+			}
 			var err error
 			p.c.Security, err = security.DecodeConfig(p.p)
 			return err

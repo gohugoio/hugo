@@ -21,9 +21,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gohugoio/hugo/common/para"
-
 	"github.com/spf13/afero"
+	"golang.org/x/sync/errgroup"
 
 	qt "github.com/frankban/quicktest"
 )
@@ -37,7 +36,7 @@ func TestWalk(t *testing.T) {
 	afero.WriteFile(fs, "c.txt", []byte("content"), 0o777)
 	afero.WriteFile(fs, "a.txt", []byte("content"), 0o777)
 
-	names, err := collectPaths(fs, "")
+	names, err := collectPaths(fs, "/")
 
 	c.Assert(err, qt.IsNil)
 	c.Assert(names, qt.DeepEquals, []string{"/a.txt", "/b.txt", "/c.txt"})
@@ -88,11 +87,11 @@ func TestWalkRootMappingFs(t *testing.T) {
 	c.Run("Para", func(c *qt.C) {
 		bfs := prepare(c)
 
-		p := para.New(4)
-		r, _ := p.Start(context.Background())
+		var r errgroup.Group
+		r.SetLimit(4)
 
 		for range 8 {
-			r.Run(func() error {
+			r.Go(func() error {
 				_, err := collectPaths(bfs, "")
 				if err != nil {
 					return err

@@ -29,6 +29,7 @@ import (
 	"github.com/bep/logg"
 	"github.com/gohugoio/hugo/common/herrors"
 	"github.com/gohugoio/hugo/common/hmaps"
+	"github.com/gohugoio/hugo/common/hugio"
 	"github.com/gohugoio/hugo/common/loggers"
 	"github.com/gohugoio/hugo/config"
 	"github.com/gohugoio/hugo/config/security"
@@ -129,6 +130,8 @@ type Exec struct {
 	// Filenames already accepted by CheckReadPath.
 	readPathChecks *hmaps.Cache[string, bool]
 }
+
+func (*Exec) IsInternal() {}
 
 // SetNodeReadPaths sets additional absolute paths to allow reading from
 // in the Node.js permission model (e.g. Hugo module cache directories).
@@ -364,7 +367,7 @@ func nodeScriptReadPath(scriptPath string) string {
 func resolveNodeBin(path string) string {
 	// 1. If the file is a symlink, resolve it (macOS/Linux npm creates symlinks in node_modules/.bin).
 	if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
-		if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		if resolved, err := hugio.EvalSymlinks(path); err == nil {
 			if hasJSExtension(resolved) || isNodeScript(resolved) {
 				return resolved
 			}

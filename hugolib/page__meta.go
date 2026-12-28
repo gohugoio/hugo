@@ -131,7 +131,7 @@ func (m *pageMetaSource) setCascadeFromMap(frontmatter map[string]any, defaultSi
 		if err != nil {
 			return err
 		}
-		if err := cascade.InitConfig(logger, defaultSitesMatrix, configuredDimensions); err != nil {
+		if err := cascade.InitConfigWithBase(m.pathInfo.Base(), logger, defaultSitesMatrix, configuredDimensions); err != nil {
 			return err
 		}
 
@@ -154,6 +154,7 @@ type pageMeta struct {
 	content *cachedContent // The source and the parsed page content.
 
 	datesOriginal pagemeta.Dates // Original dates for rebuilds.
+	datesPrevious pagemeta.Dates // Dates from the previous build, including any aggregated values.
 
 	// The keys in Params set from a params section, in front matter or in a cascade.
 	userParamKeys map[string]bool
@@ -400,7 +401,8 @@ func (s *Site) newPageMetaFromPageMetasource(ms *pageMetaSource) (*pageMeta, err
 
 // Prepare for a rebuild of the data passed in from front matter.
 func (m *pageMeta) prepareRebuild() {
-	// Restore orignal date values so we can repeat aggregation.
+	m.datesPrevious = m.pageConfig.Dates
+	// Restore original date values so we can repeat aggregation.
 	m.pageConfig.Dates = m.datesOriginal
 }
 
@@ -608,6 +610,10 @@ func (ps *pageState) setMetaPost(cascades *page.PageMatcherParamsConfigs) error 
 		return err
 	}
 
+	if ps.m.pageConfig.TranslationKey != "" {
+		hugo.DeprecateWithLogger("The \"translationKey\" front matter field", "Give translations the same logical path and use slug to translate URLs. See https://gohugo.io/content-management/content-dimensions/#translations.", "v0.173.0", ps.s.Log.Logger())
+	}
+
 	if err := ps.m.applyDefaultValues(ps.s); err != nil {
 		return err
 	}
@@ -672,7 +678,7 @@ func (ps *pageState) setMetaPostParams() error {
 	var buildConfig any
 	var isNewBuildKeyword bool
 	if v, ok := pcfg.Params["_build"]; ok {
-		hugo.Deprecate("The \"_build\" front matter key", "Use \"build\" instead. See https://gohugo.io/content-management/build-options.", "0.145.0")
+		hugo.Deprecate("The \"_build\" front matter key", "Use \"build\" instead. See https://gohugo.io/content-management/build-options/.", "0.145.0")
 		buildConfig = v
 	} else {
 		buildConfig = pcfg.Params["build"]

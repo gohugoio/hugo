@@ -1,8 +1,6 @@
 ---
 title: Sites
 description: Returns a collection of all sites for all dimensions.
-categories: []
-keywords: []
 params:
   functions_and_methods:
     returnType: page.Sites

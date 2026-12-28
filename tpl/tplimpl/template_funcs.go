@@ -16,8 +16,12 @@
 package tplimpl
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
 	"reflect"
 	"strings"
 	"sync"
@@ -25,10 +29,13 @@ import (
 	"github.com/gohugoio/hugo/common/hmaps"
 	"github.com/gohugoio/hugo/common/hreflect"
 	"github.com/gohugoio/hugo/common/loggers"
+	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/identity"
 	"github.com/gohugoio/hugo/resources/page"
 	"github.com/gohugoio/hugo/tpl"
+	"github.com/spf13/afero"
 
+	htmltemplate "github.com/gohugoio/hugo/tpl/internal/go_templates/htmltemplate"
 	texttemplate "github.com/gohugoio/hugo/tpl/internal/go_templates/texttemplate"
 )
 
@@ -46,6 +53,9 @@ type templateExecHelper struct {
 
 	// Logged deprecations of reserved front matter fields accessed via .Params, keyed by template name and field.
 	paramsDeprecations sync.Map
+
+	// Cached results of isBlockedTemplateType keyed by reflect.Type.
+	blockedTypes sync.Map
 }
 
 func (t *templateExecHelper) GetFunc(ctx context.Context, tmpl texttemplate.Preparer, name string) (fn reflect.Value, firstArg reflect.Value, found bool) {
@@ -91,7 +101,166 @@ func (t *templateExecHelper) GetMapValue(ctx context.Context, tmpl texttemplate.
 	return v, v.IsValid()
 }
 
-var typeParams = reflect.TypeFor[hmaps.Params]()
+var (
+	typeParams       = reflect.TypeFor[hmaps.Params]()
+	typeOsFile       = reflect.TypeFor[os.File]()
+	typeExecCmd      = reflect.TypeFor[exec.Cmd]()
+	typeTextTemplate = reflect.TypeFor[texttemplate.Template]()
+	typeHTMLTemplate = reflect.TypeFor[htmltemplate.Template]()
+	blockedIfaces    = []reflect.Type{
+		reflect.TypeFor[types.InternalMarker](),
+		reflect.TypeFor[afero.Fs](),
+		reflect.TypeFor[afero.File](),
+		reflect.TypeFor[fs.FS](),
+	}
+)
+
+func (t *templateExecHelper) CheckReceiver(receiver reflect.Value) error {
+	return checkTemplateReceiver(&t.blockedTypes, receiver)
+}
+
+func checkTemplateReceiver(cache *sync.Map, receiver reflect.Value) error {
+	if !receiver.IsValid() {
+		return nil
+	}
+	typ := receiver.Type()
+	if typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+	if typ.Kind() != reflect.Struct && typ.Kind() != reflect.Interface {
+		return nil
+	}
+	if blocked, ok := cache.Load(typ); ok {
+		if blocked.(bool) {
+			return fmt.Errorf("access to internal type %s is not allowed in templates", receiver.Type())
+		}
+		return nil
+	}
+	blocked := isBlockedTemplateType(typ)
+	cache.Store(typ, blocked)
+	if blocked {
+		return fmt.Errorf("access to internal type %s is not allowed in templates", receiver.Type())
+	}
+	return nil
+}
+
+// TextTemplateParser parses and executes standalone text templates with Hugo's
+// receiver security checks and context propagation, using only Go's built-in
+// template functions.
+type TextTemplateParser struct {
+	executer texttemplate.Executer
+}
+
+// TextTemplate is a parsed standalone text template.
+type TextTemplate struct {
+	tmpl     *texttemplate.Template
+	executer texttemplate.Executer
+}
+
+// NewTextTemplateParser returns a new TextTemplateParser.
+func NewTextTemplateParser() *TextTemplateParser {
+	return &TextTemplateParser{
+		executer: texttemplate.NewExecuter(&restrictedExecHelper{}),
+	}
+}
+
+// Parse parses src with the given delimiters.
+func (p *TextTemplateParser) Parse(src, leftDelim, rightDelim string) (*TextTemplate, error) {
+	if leftDelim == "" {
+		leftDelim = "{{"
+	}
+	if rightDelim == "" {
+		rightDelim = "}}"
+	}
+	tmpl, err := texttemplate.New("").Delims(leftDelim, rightDelim).Option("missingkey=default").Parse(src)
+	if err != nil {
+		return nil, err
+	}
+	return &TextTemplate{
+		tmpl:     tmpl,
+		executer: p.executer,
+	}, nil
+}
+
+// Execute runs the template against data with ctx.
+func (t *TextTemplate) Execute(ctx context.Context, data any) (string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	var buf bytes.Buffer
+	if err := t.executer.ExecuteWithContext(ctx, t.tmpl, &buf, data); err != nil {
+		return "", err
+	}
+	return buf.String(), nil
+}
+
+type restrictedExecHelper struct {
+	blockedTypes sync.Map
+}
+
+var _ texttemplate.ExecHelper = (*restrictedExecHelper)(nil)
+
+func (*restrictedExecHelper) Init(context.Context, texttemplate.Preparer) {}
+
+// GetFunc resolves Go's built-in functions here to disable "call", as in regular templates.
+func (*restrictedExecHelper) GetFunc(_ context.Context, _ texttemplate.Preparer, name string) (reflect.Value, reflect.Value, bool) {
+	fn, found := texttemplate.GoFuncs[name]
+	return fn, zero, found
+}
+
+func (*restrictedExecHelper) GetMapValue(_ context.Context, _ texttemplate.Preparer, receiver, key reflect.Value) (reflect.Value, bool) {
+	if params, ok := receiver.Interface().(hmaps.Params); ok {
+		v, found := params[strings.ToLower(key.String())]
+		if !found {
+			return zero, false
+		}
+		return reflect.ValueOf(v), true
+	}
+	v := receiver.MapIndex(key)
+	return v, v.IsValid()
+}
+
+func (*restrictedExecHelper) GetMethod(ctx context.Context, _ texttemplate.Preparer, receiver reflect.Value, name string) (reflect.Value, reflect.Value) {
+	fn := hreflect.GetMethodByName(receiver, name)
+	if !fn.IsValid() {
+		return zero, zero
+	}
+	if fn.Type().NumIn() > 0 && hreflect.IsContextType(fn.Type().In(0)) {
+		return fn, reflect.ValueOf(ctx)
+	}
+	return fn, zero
+}
+
+func (*restrictedExecHelper) RedirectField(context.Context, texttemplate.Preparer, reflect.Value, string, string) (string, bool) {
+	return "", false
+}
+
+func (h *restrictedExecHelper) CheckReceiver(receiver reflect.Value) error {
+	return checkTemplateReceiver(&h.blockedTypes, receiver)
+}
+
+func (*restrictedExecHelper) OnCalled(context.Context, texttemplate.Preparer, string, []reflect.Value, reflect.Value) {
+}
+
+func isBlockedTemplateType(typ reflect.Type) bool {
+	switch typ {
+	case typeOsFile, typeExecCmd, typeTextTemplate, typeHTMLTemplate:
+		return true
+	}
+
+	// Exposed by e.g. JSON and YAML errors. These give access to any type and method in the program.
+	if typ.PkgPath() == "reflect" {
+		return true
+	}
+
+	ptrType := reflect.PointerTo(typ)
+	for _, iface := range blockedIfaces {
+		if typ.Implements(iface) || ptrType.Implements(iface) {
+			return true
+		}
+	}
+	return false
+}
 
 func (t *templateExecHelper) GetMethod(ctx context.Context, tmpl texttemplate.Preparer, receiver reflect.Value, name string) (method reflect.Value, firstArg reflect.Value) {
 	if strings.EqualFold(name, "mainsections") && receiver.Type() == typeParams && receiver.Pointer() == t.siteParams.Pointer() {

@@ -470,10 +470,10 @@ func BenchmarkSets(b *testing.B) {
 		}
 	})
 
-	b.Run("Distance", func(b *testing.B) {
+	b.Run("CompareDistance", func(b *testing.B) {
 		for b.Loop() {
-			_ = sets1.VectorSample().Distance(v1)
-			_ = sets1.VectorSample().Distance(v2)
+			_ = sets1.VectorSample().CompareDistance(v1, v2)
+			_ = sets1.VectorSample().CompareDistance(v2, v1)
 		}
 	})
 }

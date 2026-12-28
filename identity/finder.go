@@ -15,6 +15,7 @@ package identity
 
 import (
 	"fmt"
+	"math"
 	"sync"
 
 	"github.com/gohugoio/hugo/compare"
@@ -23,7 +24,7 @@ import (
 // NewFinder creates a new Finder.
 // This is a thread safe implementation with a cache.
 func NewFinder(cfg FinderConfig) *Finder {
-	return &Finder{cfg: cfg, answers: make(map[ManagerIdentity]FinderResult), seenFindOnce: make(map[Identity]bool)}
+	return &Finder{cfg: cfg, answers: make(map[ManagerIdentity]finderAnswer), seenFindOnce: make(map[Identity]bool)}
 }
 
 var searchIDPool = sync.Pool{
@@ -46,6 +47,8 @@ func putSearchID(sid *searchID) {
 	sid.peq = nil
 	sid.eqer = nil
 	clear(sid.seen)
+	clear(sid.queue)
+	sid.queue = sid.queue[:0]
 	searchIDPool.Put(sid)
 }
 
@@ -55,11 +58,27 @@ func putSearchID(sid *searchID) {
 type Finder struct {
 	cfg FinderConfig
 
-	answers   map[ManagerIdentity]FinderResult
+	answers   map[ManagerIdentity]finderAnswer
 	muAnswers sync.RWMutex
 
 	seenFindOnce   map[Identity]bool
 	muSeenFindOnce sync.RWMutex
+}
+
+type finderAnswer struct {
+	// If result > FinderNotFound, it was found within foundDepth remaining depth.
+	result     FinderResult
+	foundDepth int
+	// Deepest remaining depth at which this (Manager, Identity) returned FinderNotFound (-1 if none).
+	notFoundDepth int
+}
+
+type bfsItem struct {
+	m         Manager
+	level     int
+	parent    int
+	cached    bool
+	cachedMax bool
 }
 
 type FinderResult int
@@ -151,38 +170,222 @@ func (f *Finder) checkMaxDepth(sid *searchID, level int) FinderResult {
 	return -1
 }
 
-func (f *Finder) checkManager(sid *searchID, m Manager, level int) FinderResult {
-	if r := f.checkMaxDepth(sid, level); r >= 0 {
-		return r
-	}
-
-	if m == nil {
-		return FinderNotFound
-	}
-	if sid.seen[m] {
-		return FinderNotFound
-	}
-	sid.seen[m] = true
-
+func (f *Finder) lookupAnswer(m Manager, id Identity, rem int) (FinderResult, bool) {
+	key := ManagerIdentity{Manager: m, Identity: id}
 	f.muAnswers.RLock()
-	r, ok := f.answers[ManagerIdentity{Manager: m, Identity: sid.id}]
+	ans, ok := f.answers[key]
 	f.muAnswers.RUnlock()
-	if ok {
+	if !ok {
+		return FinderNotFound, false
+	}
+	if ans.result == FinderFound && rem >= ans.foundDepth {
+		return FinderFound, true
+	}
+	if ans.result == FinderFoundOneOfManyRepetition && rem == ans.foundDepth {
+		return FinderFoundOneOfManyRepetition, true
+	}
+	if rem <= ans.notFoundDepth {
+		return FinderNotFound, true
+	}
+	return FinderNotFound, false
+}
+
+func (f *Finder) checkManager(sid *searchID, root Manager, startLevel int) FinderResult {
+	if r := f.checkMaxDepth(sid, startLevel); r >= 0 {
+		return r
+	}
+	if root == nil {
+		return FinderNotFound
+	}
+	id := sid.id
+	if id == Anonymous {
+		return FinderNotFound
+	}
+	if !f.cfg.Exact && id == GenghisKhan {
+		return FinderNotFound
+	}
+
+	rootRem := math.MaxInt
+	if sid.maxDepth >= 0 {
+		rootRem = sid.maxDepth - startLevel
+	}
+
+	if r, hit := f.lookupAnswer(root, id, rootRem); hit {
 		return r
 	}
 
-	r = f.search(sid, m, level)
+	// BFS from root so each reachable manager is visited at most once at its shortest distance.
+	// Save/restore queue base in case checkOne recurses via FindFirstManagerIdentityProvider.
+	qBase := len(sid.queue)
+	sid.seen[root] = true
+	sid.queue = append(sid.queue, bfsItem{m: root, level: startLevel, parent: -1})
 
-	if r == FinderFoundOneOfMany {
-		// Don't cache this one.
-		return r
+	var (
+		bestR          FinderResult
+		foundIdx       = -1
+		foundExtraHops int
+		notFoundBound  = -1
+		hitLimit       bool
+		safetyHit      bool
+	)
+
+	for qi := qBase; qi < len(sid.queue); qi++ {
+		item := sid.queue[qi]
+		if item.cached {
+			continue
+		}
+		m := item.m
+		level := item.level
+		dist := level - startLevel
+		prevLen := len(sid.queue)
+
+		m.forEeachIdentity(
+			func(v Identity) bool {
+				i := f.checkOne(sid, v, level)
+				if i > bestR {
+					bestR = i
+				}
+				if bestR == FinderFound {
+					foundIdx = qi
+					foundExtraHops = 0
+					notFoundBound = dist - 1
+					return true
+				}
+				cm := GetDependencyManager(v)
+				if cm == nil {
+					return false
+				}
+				nextLevel := level + 1
+				if sid.maxDepth >= 0 && nextLevel > sid.maxDepth {
+					hitLimit = true
+					return false
+				}
+				if nextLevel > 100 {
+					if !f.cfg.Exact {
+						bestR = FinderFound
+						safetyHit = true
+						return true
+					}
+					panic("too many levels")
+				}
+				if !sid.seen[cm] {
+					sid.seen[cm] = true
+					sid.queue = append(sid.queue, bfsItem{m: cm, level: nextLevel, parent: qi})
+				}
+				return false
+			},
+		)
+
+		if bestR == FinderFound {
+			break
+		}
+
+		// Batch-check newly enqueued children under a single RLock.
+		if len(sid.queue) > prevLen {
+			nextRem := math.MaxInt
+			if sid.maxDepth >= 0 {
+				nextRem = sid.maxDepth - (level + 1)
+			}
+			f.muAnswers.RLock()
+			for j := prevLen; j < len(sid.queue); j++ {
+				ans, ok := f.answers[ManagerIdentity{Manager: sid.queue[j].m, Identity: id}]
+				if !ok {
+					continue
+				}
+				if ans.result == FinderFound && nextRem >= ans.foundDepth {
+					bestR = FinderFound
+					foundIdx = qi
+					foundExtraHops = ans.foundDepth + 1
+					notFoundBound = max(dist-1, 0)
+					break
+				}
+				if ans.result == FinderFoundOneOfManyRepetition && nextRem == ans.foundDepth {
+					if FinderFoundOneOfManyRepetition > bestR {
+						bestR = FinderFoundOneOfManyRepetition
+					}
+					sid.queue[j].cached = true
+					continue
+				}
+				if nextRem <= ans.notFoundDepth {
+					sid.queue[j].cached = true
+					if ans.notFoundDepth < math.MaxInt {
+						hitLimit = true
+					} else {
+						sid.queue[j].cachedMax = true
+					}
+				}
+			}
+			f.muAnswers.RUnlock()
+			if bestR == FinderFound {
+				break
+			}
+		}
+	}
+
+	visited := sid.queue[qBase:]
+
+	if bestR == FinderFoundOneOfMany || safetyHit || (bestR == FinderNotFound && qBase > 0) {
+		// Don't cache FinderFoundOneOfMany, safety-cap hits, or nested BFS misses
+		// (where sid.seen already holds nodes from the outer BFS).
+		clear(visited)
+		sid.queue = sid.queue[:qBase]
+		return bestR
 	}
 
 	f.muAnswers.Lock()
-	f.answers[ManagerIdentity{Manager: m, Identity: sid.id}] = r
+	switch bestR {
+	case FinderFound:
+		for idx, extra := foundIdx, foundExtraHops; idx >= qBase; extra++ {
+			it := sid.queue[idx]
+			key := ManagerIdentity{Manager: it.m, Identity: id}
+			ans, ok := f.answers[key]
+			if !ok {
+				ans = finderAnswer{result: FinderFound, foundDepth: extra, notFoundDepth: -1}
+			} else if ans.result != FinderFound || extra < ans.foundDepth {
+				ans.result = FinderFound
+				ans.foundDepth = extra
+			}
+			if idx == qBase && notFoundBound > ans.notFoundDepth {
+				ans.notFoundDepth = notFoundBound
+			}
+			f.answers[key] = ans
+			idx = it.parent
+		}
+	case FinderNotFound:
+		for _, it := range visited {
+			if it.cached && (hitLimit || it.cachedMax) {
+				continue
+			}
+			nfDepth := math.MaxInt
+			if hitLimit {
+				nfDepth = sid.maxDepth - it.level
+			}
+			key := ManagerIdentity{Manager: it.m, Identity: id}
+			ans, ok := f.answers[key]
+			if !ok {
+				ans = finderAnswer{notFoundDepth: nfDepth}
+			} else if nfDepth > ans.notFoundDepth {
+				ans.notFoundDepth = nfDepth
+			}
+			f.answers[key] = ans
+		}
+	case FinderFoundOneOfManyRepetition:
+		key := ManagerIdentity{Manager: root, Identity: id}
+		ans, ok := f.answers[key]
+		if !ok {
+			ans = finderAnswer{result: FinderFoundOneOfManyRepetition, foundDepth: rootRem, notFoundDepth: -1}
+		} else if ans.result == FinderNotFound {
+			ans.result = FinderFoundOneOfManyRepetition
+			ans.foundDepth = rootRem
+		}
+		f.answers[key] = ans
+	}
 	f.muAnswers.Unlock()
 
-	return r
+	clear(visited)
+	sid.queue = sid.queue[:qBase]
+
+	return bestR
 }
 
 func (f *Finder) checkOne(sid *searchID, v Identity, depth int) (r FinderResult) {
@@ -266,41 +469,6 @@ func (f *Finder) doCheckOne(sid *searchID, v Identity, depth int) FinderResult {
 	return FinderNotFound
 }
 
-// search searches for id in ids.
-func (f *Finder) search(sid *searchID, m Manager, depth int) FinderResult {
-	id := sid.id
-
-	if id == Anonymous {
-		return FinderNotFound
-	}
-
-	if !f.cfg.Exact && id == GenghisKhan {
-		return FinderNotFound
-	}
-
-	var r FinderResult
-	m.forEeachIdentity(
-		func(v Identity) bool {
-			i := f.checkOne(sid, v, depth)
-			if i > r {
-				r = i
-			}
-			if r == FinderFound {
-				return true
-			}
-			m := GetDependencyManager(v)
-			if i := f.checkManager(sid, m, depth+1); i > r {
-				r = i
-			}
-			if r == FinderFound {
-				return true
-			}
-			return false
-		},
-	)
-	return r
-}
-
 // FinderConfig provides configuration for the Finder.
 // Note that we by default will use a strategy where probable matches are
 // good enough. The primary use case for this is to identity the change set
@@ -329,7 +497,8 @@ type searchID struct {
 
 	maxDepth int
 
-	seen map[Manager]bool
+	seen  map[Manager]bool
+	queue []bfsItem
 
 	dp   IsProbablyDependentProvider
 	peq  compare.ProbablyEqer

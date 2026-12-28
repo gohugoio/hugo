@@ -1,4 +1,10 @@
-<div x-data="search" class="flex w-full">
-	{{ partial "./button.html" (dict "page" . "standalone" false) }}
-	{{ partialCached "./results.html" . }}
-</div>
+{{ with site.SearchClient }}
+	{{ $client := . }}
+	{{ if not hugo.IsDevelopment }}
+		{{ $client = $client | minify | fingerprint }}
+	{{ end }}
+	<div x-data="search('{{ $client.RelPermalink }}')" class="flex w-full">
+		{{ partial "./button.html" (dict "page" $ "standalone" false) }}
+		{{ partialCached "./results.html" $ }}
+	</div>
+{{ end }}

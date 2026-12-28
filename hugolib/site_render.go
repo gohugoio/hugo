@@ -32,6 +32,15 @@ import (
 	"github.com/gohugoio/hugo/resources/page"
 )
 
+type sitemapSite struct {
+	page.Site
+	sitemapAbsURL func() string
+}
+
+func (s sitemapSite) SitemapAbsURL() string {
+	return s.sitemapAbsURL()
+}
+
 type siteRenderContext struct {
 	cfg *BuildCfg
 
@@ -205,7 +214,14 @@ func pageRenderer(
 		var d any = p
 		switch p.Kind() {
 		case kinds.KindSitemapIndex:
-			d = s.h.Sites
+			sites := make([]sitemapSite, len(s.h.Sites))
+			for i, site := range s.h.Sites {
+				sites[i] = sitemapSite{
+					Site:          site.siteWrapped,
+					sitemapAbsURL: site.SitemapAbsURL,
+				}
+			}
+			d = sites
 		}
 
 		if err := s.renderAndWritePage(&s.PathSpec.ProcessingStats.Pages, targetPath, p, d, templ); err != nil {
@@ -286,7 +302,7 @@ func (s *Site) renderPaginator(p *pageState, templ *tplimpl.TemplInfo) error {
 
 	if f.IsHTML && !s.Conf.Pagination().DisableAliases {
 		// Write alias for page 1
-		d.Addends = fmt.Sprintf("/%s/%d", paginatePath, 1)
+		d.Addends = page.PaginationAddend(paginatePath, 1)
 		targetPaths := page.CreateTargetPaths(d)
 
 		if err := s.writeDestAlias(targetPaths.TargetFilename, p.Permalink(), f, p); err != nil {
@@ -299,7 +315,7 @@ func (s *Site) renderPaginator(p *pageState, templ *tplimpl.TemplInfo) error {
 	for current := p.paginator.current.Next(); current != nil; current = current.Next() {
 
 		p.paginator.current = current
-		d.Addends = fmt.Sprintf("/%s/%d", paginatePath, current.PageNumber())
+		d.Addends = page.PaginationAddend(paginatePath, current.PageNumber())
 		targetPaths := page.CreateTargetPaths(d)
 
 		if err := s.renderAndWritePage(
@@ -317,7 +333,7 @@ func (s *Site) renderAliasesForPage(p *pageState) error {
 	po := p.pageOutput
 	f := po.f
 	plink := p.Permalink()
-	for _, a := range p.Aliases() {
+	for _, a := range po.aliasTargetPaths() {
 		err := s.writeDestAlias(a, plink, f, p)
 		if err != nil {
 			return err
@@ -331,7 +347,7 @@ func (s *Site) renderAliasesForPage(p *pageState) error {
 // The default site is the site is the combination of defaultContentLanguage,
 // defaultContentVersion and defaultContentRole.
 func (s *Site) renderDefaultSiteRedirect(home *pageState) error {
-	if s.conf.DisableDefaultLanguageRedirect || s.conf.DisableDefaultSiteRedirect {
+	if s.conf.DisableDefaultSiteRedirect {
 		return nil
 	}
 

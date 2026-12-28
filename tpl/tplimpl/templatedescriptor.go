@@ -172,6 +172,10 @@ func (this TemplateDescriptor) doCompare(category Category, other TemplateDescri
 		return w
 	}
 
+	if category == CategoryBuild && (other.Variant1 != this.Variant1 || other.Variant2 != this.Variant2) {
+		return w
+	}
+
 	// One example of variant1 and 2 is for render codeblocks:
 	// variant1=codeblock, variant2=go (language).
 	if other.Variant1 != "" {

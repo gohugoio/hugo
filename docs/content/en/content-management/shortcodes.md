@@ -1,8 +1,8 @@
 ---
 title: Shortcodes
 description: Use embedded, custom, or inline shortcodes to insert elements such as videos, images, and social media embeds into your content.
-categories: []
-keywords: []
+params:
+  topics: [shortcode]
 ---
 
 ## Introduction
@@ -109,6 +109,13 @@ Or use the self-closing syntax with a trailing slash to pass the text as an argu
 {{</* qr text=https://gohugo.io /*/>}}
 ```
 
+A self-closing shortcode call ends with a slash before the closing delimiter, instead of a closing tag. Whether you can call a shortcode this way depends on its _shortcode_ template:
+
+- If the template calls the [`Inner`][] or [`InnerDeindent`][] method, close or self-close each call. Otherwise, the build fails.
+- If the template calls neither method, do not close or self-close the call. Otherwise, the build fails.
+
+This does not apply to an [inline](#inline) shortcode. After you define an inline shortcode, you can call it again with or without the slash.
+
 Refer to each shortcode's documentation for specific usage instructions and available arguments.
 
 ### Arguments
@@ -163,47 +170,49 @@ Refer to each shortcode's documentation for specific usage instructions and avai
 
 ### Notation
 
-Shortcodes can be called using two different notations, distinguished by their tag delimiters.
+Shortcodes can be called using two different notations, distinguished by their tag delimiters. The notation determines whether Hugo executes the shortcode before or after rendering the page content.
 
-Notation|Example
-:--|:--
-Markdown|`{{%/* foo */%}} ## Section 1 {{%/* /foo */%}}`
-Standard|`{{</* foo */>}} ## Section 2 {{</* /foo */>}}`
+Notation|Example|Hugo executes the shortcode
+:--|:--|:--
+Pre-render|`{{%/* foo */%}}`|Before rendering the page content
+Post-render|`{{</* foo */>}}`|After rendering the page content
 
-#### Markdown notation
-
-Hugo processes the shortcode before the page content is rendered by the Markdown renderer. This means, for instance, that Markdown headings inside a Markdown-notation shortcode will be included when invoking the [`TableOfContents`][] method on the `Page` object.
-
-#### Standard notation
-
-With standard notation, Hugo processes the shortcode separately, merging the output into the page content after Markdown rendering. This means, for instance, that Markdown headings inside a standard-notation shortcode will be excluded when invoking the `TableOfContents` method on the `Page` object.
-
-By way of example, with this _shortcode_ template:
+This _shortcode_ template returns the content between the opening and closing tags:
 
 ```go-html-template {file="layouts/_shortcodes/foo.html"}
 {{ .Inner }}
 ```
 
-And this markdown:
+This Markdown calls the shortcode once with each notation:
 
 ```md {file="content/example.md"}
-{{%/* foo */%}} ## Section 1 {{%/* /foo */%}}
+{{%/* foo */%}}This is **bold** text.{{%/* /foo */%}}
 
-{{</* foo */>}} ## Section 2 {{</* /foo */>}}
+{{</* foo */>}}This is **bold** text.{{</* /foo */>}}
 ```
 
-Hugo renders this HTML:
+Hugo renders this to:
 
 ```html
-<h2 id="heading">Section 1</h2>
-
-## Section 2
+<p>This is <strong>bold</strong> text.</p>
+This is **bold** text.
 ```
 
-In the above, "Section 1" will be included when invoking the `TableOfContents` method, while "Section 2" will not.
+In the first call, Hugo replaces the shortcode with its output before rendering the page content, so the content renderer converts the Markdown to HTML. In the second call, Hugo executes the shortcode after rendering the page content, so the Markdown remains as plain text.
 
-> [!NOTE]
-> The shortcode author determines which notation to use. Consult each shortcode's documentation for specific usage instructions and available arguments.
+The shortcode author determines which notation to use.
+
+#### Pre-render notation
+
+With pre-render notation, Hugo executes the shortcode, replaces it with its output, then renders the page content.
+
+If a shortcode provides the destination of a Markdown link or image, call it with pre-render notation. With post-render notation, link and image [render hooks][] receive a placeholder instead of the destination, so a render hook that inspects or resolves the destination, such as Hugo's embedded link render hook, produces unexpected results.
+
+#### Post-render notation
+
+With post-render notation, Hugo inserts a placeholder in place of the shortcode, renders the page content, then executes the shortcode and replaces the placeholder with its output.
+
+If a shortcode template returns HTML, you can call it with post-render notation. The content renderer does not process the output, so the HTML is not subject to the rules of the content format. For example, in Markdown content, an indented line does not become a code block, and Hugo does not omit raw HTML when the [`renderer.unsafe`][] setting is `false`.
 
 ## Nesting
 
@@ -219,14 +228,17 @@ Shortcodes (excluding [inline](#inline) shortcodes) can be nested, creating pare
 
 The shortcode templates section provides detailed explanations and examples of [nesting][] and [rendering order][].
 
-[`TableOfContents`]: /methods/page/tableofcontents/
+[`InnerDeindent`]: /methods/shortcode/innerdeindent/
+[`Inner`]: /methods/shortcode/inner/
 [`details`]: /shortcodes/details/
 [`figure`]: /shortcodes/figure/
 [`instagram`]: /shortcodes/instagram/
 [`qr`]: /shortcodes/qr/
+[`renderer.unsafe`]: /configuration/markup/#rendererunsafe
 [configure security]: /configuration/security/
 [layout string]: /functions/time/format/#layout-string
 [nesting]: /templates/shortcode/#nesting
+[render hooks]: /render-hooks/
 [rendering order]: /templates/shortcode/#rendering-order
 [shortcode method]: /templates/shortcode/#methods
 [shortcode templates]: /templates/shortcode/

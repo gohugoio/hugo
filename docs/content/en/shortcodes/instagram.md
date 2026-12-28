@@ -2,41 +2,33 @@
 title: Instagram shortcode
 linkTitle: Instagram
 description: Embed an Instagram post in your content using the instagram shortcode.
-categories: []
-keywords: []
 ---
 
-> [!NOTE]
+## Usage
+
+The `instagram` shortcode embeds the Instagram post with the given ID. The ID is the last segment of the post's URL. For example, the ID of the post at `https://www.instagram.com/p/CxOWiQNP2MO/` is `CxOWiQNP2MO`.
+
+To disable the shortcode, or to enable simple mode, use the [`privacy.instagram`][] settings in your project configuration.
+
+> [!TIP]
 > To override Hugo's embedded `instagram` shortcode, copy the [source code][] to a file with the same name in the `layouts/_shortcodes` directory.
 
-## Example
+## Arguments
 
-To display an Instagram post with this URL:
+The `instagram` shortcode accepts a single positional argument.
 
-```text
-https://www.instagram.com/p/CxOWiQNP2MO/
-```
+`ID`
+: (`string`) The ID of the Instagram post.
 
-Include this in your Markdown:
+## Examples
 
-```md
+```md {file="content/example.md"}
 {{</* instagram CxOWiQNP2MO */>}}
 ```
 
-Huge renders this to:
+Your browser displays this:
 
 {{< instagram CxOWiQNP2MO >}}
 
-## Privacy
-
-Adjust the relevant privacy settings in your project configuration.
-
-{{< code-toggle config=privacy.instagram />}}
-
-`disable`
-: (`bool`) Whether to disable the shortcode. Default is `false`.
-
-`simple`
-: (`bool`) Whether to enable simple mode for image card generation. If `true`, Hugo creates a static card without JavaScript. This mode only supports image cards, and the image is fetched directly from Instagram's servers. Default is `false`.
-
+[`privacy.instagram`]: /configuration/privacy/#instagramdisable
 [source code]: <{{% eturl instagram %}}>

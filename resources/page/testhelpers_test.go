@@ -579,6 +579,10 @@ func (p *testPage) TranslationKey() string {
 	return p.path
 }
 
+func (p *testPage) TranslationKeyInternal() string {
+	return p.path
+}
+
 func (p *testPage) Translations() Pages {
 	panic("testpage: not implemented")
 }

@@ -1,38 +1,35 @@
 ---
 title: URL
-description: Returns the URL of the current pager relative to the site root.
-categories: []
-keywords: []
+description: Returns the server-relative URL of the given pager.
 params:
   functions_and_methods:
     returnType: string
     signatures: [PAGER.URL]
 ---
 
-Use the `URL` method to build navigation between pagers.
+## Usage
+
+The `URL` method on a `Pager` object returns the [server-relative](g) URL of the given pager. The URL of the first pager is the [`RelPermalink`][] of the paginated page. The URL of each subsequent pager adds the [`path`][] setting in your project configuration and the page number, such as `/posts/page/2/`.
+
+## Examples
+
+These examples paginate the five pages in the `posts` section, two pages per pager, and show the value on the second pager.
+
+With a `baseURL` that does not include a path, such as `https://example.org/`:
 
 ```go-html-template
 {{ $pages := where site.RegularPages "Type" "posts" }}
-{{ $paginator := .Paginate $pages }}
-
-{{ range $paginator.Pages }}
-  <h2><a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a></h2>
-{{ end }}
-
-{{ with $paginator }}
-  <ul>
-    {{ with .First }}
-      <li><a href="{{ .URL }}">First</a></li>
-    {{ end }}
-    {{ with .Prev }}
-      <li><a href="{{ .URL }}">Previous</a></li>
-    {{ end }}
-    {{ with .Next }}
-      <li><a href="{{ .URL }}">Next</a></li>
-    {{ end }}
-    {{ with .Last }}
-      <li><a href="{{ .URL }}">Last</a></li>
-    {{ end }}
-  </ul>
-{{ end }}
+{{ $paginator := .Paginate $pages 2 }}
+{{ $paginator.URL }} → /posts/page/2/
 ```
+
+With a `baseURL` that includes a path, such as `https://example.org/docs/`:
+
+```go-html-template
+{{ $pages := where site.RegularPages "Type" "posts" }}
+{{ $paginator := .Paginate $pages 2 }}
+{{ $paginator.URL }} → /docs/posts/page/2/
+```
+
+[`RelPermalink`]: /methods/page/relpermalink/
+[`path`]: /configuration/pagination/#path

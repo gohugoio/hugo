@@ -1,15 +1,23 @@
 ---
 title: Position
-description: Returns the file name and position from which the shortcode was called.
-categories: []
-keywords: []
+description: Returns the file name and position from which the given shortcode was called.
 params:
   functions_and_methods:
     returnType: text.Position
     signatures: [SHORTCODE.Position]
 ---
 
-The `Position` method is useful for error reporting. For example, if your shortcode requires a "greeting" argument:
+## Usage
+
+The `Position` method on a `Shortcode` object returns a [`text.Position`][] value containing the file name, line number, and column number from which the shortcode was called. The `text.Position` value has its own methods, and you can change how Hugo prints it.
+
+If you create a page with a [content adapter][], the file name is the path to the content adapter, and the line and column numbers refer to the content that the adapter passes to the page.
+
+Calculating the position can be expensive, so call this method only when you log an error or warning.
+
+## Examples
+
+This _shortcode_ template requires a `greeting` argument:
 
 ```go-html-template {file="layouts/_shortcodes/myshortcode.html"}
 {{ $greeting := "" }}
@@ -20,11 +28,11 @@ The `Position` method is useful for error reporting. For example, if your shortc
 {{ end }}
 ```
 
-In the absence of a "greeting" argument, Hugo will throw an error message and fail the build:
+If the shortcode call does not include a `greeting` argument, Hugo logs this error and fails the build:
 
 ```text
 ERROR The "myshortcode" shortcode requires a 'greeting' argument. See "/home/user/project/content/about.md:11:1"
 ```
 
-> [!NOTE]
-> The position can be expensive to calculate. Limit its use to error reporting.
+[`text.Position`]: /quick-reference/data-types/#source-position
+[content adapter]: /content-management/content-adapters/

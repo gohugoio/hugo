@@ -1,11 +1,13 @@
 {{/*
-Renders the page using the RenderShortcode method on the Page object.
+Includes the content of the given page, using the RenderShortcodes method on the
+Page object.
 
-You must call this shortcode using the {{% %}} notation.
+You must call this shortcode using pre-render notation, with the {{% %}}
+delimiters.
 
-@param {string} (positional parameter 0) The path to the page, relative to the content directory.
+@param {string} (positional parameter 0) The file path of the page, relative to the content directory, including the leading slash and the file extension.
 
-@example {{% include "functions/_common/glob-patterns" %}}
+@example {{% include "/_common/time-layout-string.md" %}}
 */}}
 
 {{- with .Get 0 }}
@@ -15,5 +17,5 @@ You must call this shortcode using the {{% %}} notation.
 		{{- errorf "The %q shortcode was unable to find %q. See %s" $.Name . $.Position }}
 	{{- end }}
 {{- else }}
-	{{- errorf "The %q shortcode requires a positional parameter indicating the path of the file to include. See %s" .Name .Position }}
+	{{- errorf "The %q shortcode requires a positional parameter indicating the file path of the page to include. See %s" .Name .Position }}
 {{- end }}

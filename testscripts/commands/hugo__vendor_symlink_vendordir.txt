@@ -1,5 +1,5 @@
 # _vendor itself is a symlink.
-[windows] skip
+[!symlink] skip
 ln $WORK/evilvendor site/themes/evil/_vendor
 cd site
 ! hugo

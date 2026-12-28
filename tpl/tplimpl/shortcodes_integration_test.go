@@ -209,12 +209,12 @@ An inline {{< highlight go "hl_inline=true" >}}fmt.Println("Value of i:", i)Hell
 
 	b := hugolib.Test(t, files)
 
-	b.AssertFileContent("public/p1/index.html", "4f7e70e3bc7702fc")
+	b.AssertFileContent("public/p1/index.html", "1857f78d8210d705")
 	b.AssertFileContent("public/p2/index.html", "3f97c98e654f23a2")
-	b.AssertFileContent("public/p3/index.html", "21d109753ff1b086")
-	b.AssertFileContent("public/p4/index.html", "a6df524f21db7044")
-	b.AssertFileContent("public/p5/index.html", "db2d5cc19d163217")
-	b.AssertFileContent("public/p6/index.html", "db2d5cc19d163217")
+	b.AssertFileContent("public/p3/index.html", "e8ffeaf136d1e62e")
+	b.AssertFileContent("public/p4/index.html", "19a31846ab60de87")
+	b.AssertFileContent("public/p5/index.html", "7584e4a45183f940")
+	b.AssertFileContent("public/p6/index.html", "7584e4a45183f940")
 	b.AssertFileContent("public/p7/index.html", "f12eeaa4d6d9c7ac")
 }
 

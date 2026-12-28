@@ -40,7 +40,6 @@ import (
 	"github.com/gohugoio/hugo/common/hugio"
 	"github.com/gohugoio/hugo/common/hugo"
 	"github.com/gohugoio/hugo/common/loggers"
-	"github.com/gohugoio/hugo/common/para"
 	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/config"
 	"github.com/gohugoio/hugo/config/allconfig"
@@ -99,6 +98,8 @@ const (
 	siteStateInit siteState = iota
 	siteStateReady
 )
+
+var _ types.InternalMarker = (*Site)(nil)
 
 type Site struct {
 	state       siteState
@@ -167,6 +168,8 @@ type siteLanguageVersionRole struct {
 	// This will be the union of Site.Pages' outputFormats.
 	// This slice will be sorted.
 	renderFormats output.Formats
+
+	searchState *siteSearchState
 }
 
 func (s siteLanguageVersionRole) cloneForVersionAndRole(version, role int) *siteLanguageVersionRole {
@@ -175,6 +178,7 @@ func (s siteLanguageVersionRole) cloneForVersionAndRole(version, role int) *site
 	s.home = nil
 	s.lastmod = time.Time{}
 	s.init = &siteInit{}
+	s.searchState = &siteSearchState{}
 	return &s
 }
 
@@ -381,6 +385,7 @@ func NewHugoSites(cfg deps.DepsCfg) (*HugoSites, error) {
 			siteLanguageVersionRole: &siteLanguageVersionRole{
 				isDefaultLanguage: language.IsDefault(),
 				siteVector:        sitesmatrix.Vector{i, 0, 0},
+				searchState:       &siteSearchState{},
 			},
 		}
 
@@ -488,7 +493,6 @@ func newHugoSites(
 
 	numWorkers := config.GetNumWorkerMultiplier()
 	numWorkersSite := min(numWorkers, len(sitesVersionsRolesMap))
-	workersSite := para.New(numWorkersSite)
 
 	var sitesLanguages []*Site
 	for _, v := range sitesVersionsRoles {
@@ -502,7 +506,7 @@ func newHugoSites(
 		sitesLanguages:        sitesLanguages,
 		Deps:                  first[0].Deps,
 		Configs:               cfg.Configs,
-		workersSite:           workersSite,
+		numWorkersSite:        numWorkersSite,
 		numWorkersSites:       numWorkers,
 		numWorkers:            numWorkers,
 		pageTrees:             pageTrees,
@@ -549,6 +553,7 @@ func newHugoSites(
 	opts := page.HugoInfoOptions{
 		Conf:                      h.Configs.GetFirstLanguageConfig(),
 		HugoInfoHugoSitesProvider: sp,
+		Log:                       d.Log,
 		Deps:                      dependencies,
 	}
 
@@ -690,7 +695,10 @@ func (s *Site) IsDefault() bool {
 
 // Returns Site currently rendering.
 func (s *Site) Current() page.Site {
-	return s.h.currentSite
+	if s.h.currentSite == nil {
+		return nil
+	}
+	return s.h.currentSite.siteWrapped
 }
 
 // MainSections returns the list of main sections.
@@ -749,7 +757,7 @@ func (s *Site) LanguagePrefix() string {
 }
 
 func (s *Site) Site() page.Site {
-	return page.WrapSite(s)
+	return s.siteWrapped
 }
 
 func (s *Site) ForEeachIdentityByName(name string, f func(identity.Identity) bool) {
@@ -1407,10 +1415,13 @@ func (s *Site) createNodeMenuEntryURL(in string) string {
 		return in
 	}
 	// make it match the nodes
-	menuEntryURL := in
+	menuEntryURL, fragment, hasFragment := strings.Cut(in, "#")
 	menuEntryURL = s.PathSpec.URLize(menuEntryURL)
 	if !s.conf.CanonifyURLs {
 		menuEntryURL = paths.AddContextRoot(s.PathSpec.Cfg.BaseURL().String(), menuEntryURL)
+	}
+	if hasFragment {
+		menuEntryURL += "#" + fragment
 	}
 	return menuEntryURL
 }

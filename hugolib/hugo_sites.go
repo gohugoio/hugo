@@ -45,7 +45,6 @@ import (
 	"github.com/gohugoio/hugo/common/hsync"
 	"github.com/gohugoio/hugo/common/htime"
 	"github.com/gohugoio/hugo/common/loggers"
-	"github.com/gohugoio/hugo/common/para"
 	"github.com/gohugoio/hugo/common/terminal"
 	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/hugofs"
@@ -58,6 +57,8 @@ import (
 
 	"github.com/gohugoio/hugo/resources/page"
 )
+
+var _ types.InternalMarker = (*HugoSites)(nil)
 
 // HugoSites represents the sites to build. Each site represents a language.
 type HugoSites struct {
@@ -121,7 +122,7 @@ type HugoSites struct {
 
 	init *hugoSitesInit
 
-	workersSite     *para.Workers
+	numWorkersSite  int
 	numWorkersSites int
 	numWorkers      int
 
@@ -644,6 +645,9 @@ type BuildCfg struct {
 
 	// This is a partial re-render of some selected pages.
 	PartialReRender bool
+
+	// IndexSearch flushes any dirty search indexes without re-rendering pages.
+	IndexSearch bool
 
 	// Set in server mode when the last build failed for some reason.
 	ErrRecovery bool

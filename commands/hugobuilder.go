@@ -69,8 +69,8 @@ type hugoBuilder struct {
 	changeDetector *fileChangeDetector
 	visitedURLs    *types.EvictingQueue[string]
 
-	fullRebuildSem *semaphore.Weighted
-	debounce       func(f func())
+	fullRebuilds *fullRebuildScheduler
+	debounce     func(f func())
 
 	onConfigLoaded func(reloaded bool) error
 
@@ -702,17 +702,12 @@ func (c *hugoBuilder) fullRebuild(changeType string) {
 	if changeType == configChangeGoMod {
 		// go.mod may be changed during the build itself, and
 		// we really want to prevent superfluous builds.
-		if !c.fullRebuildSem.TryAcquire(1) {
+		if c.fullRebuilds.busy() {
 			return
 		}
-		c.fullRebuildSem.Release(1)
 	}
 
-	c.fullRebuildSem.Acquire(context.Background(), 1)
-
-	go func() {
-		defer c.fullRebuildSem.Release(1)
-
+	c.fullRebuilds.schedule(func() {
 		c.printChangeDetected(changeType)
 
 		defer func() {
@@ -750,6 +745,38 @@ func (c *hugoBuilder) fullRebuild(changeType string) {
 				livereload.ForceRefresh()
 			}
 		}
+	})
+}
+
+// fullRebuildScheduler runs full rebuilds one at a time without blocking the caller,
+// which may hold the build lock.
+type fullRebuildScheduler struct {
+	sem     *semaphore.Weighted
+	pending atomic.Bool
+}
+
+func newFullRebuildScheduler() *fullRebuildScheduler {
+	return &fullRebuildScheduler{sem: semaphore.NewWeighted(1)}
+}
+
+func (s *fullRebuildScheduler) busy() bool {
+	if s.pending.Load() || !s.sem.TryAcquire(1) {
+		return true
+	}
+	s.sem.Release(1)
+	return false
+}
+
+// schedule queues rebuild unless one is already queued and not yet started.
+func (s *fullRebuildScheduler) schedule(rebuild func()) {
+	if !s.pending.CompareAndSwap(false, true) {
+		return
+	}
+	go func() {
+		s.sem.Acquire(context.Background(), 1)
+		s.pending.Store(false)
+		defer s.sem.Release(1)
+		rebuild()
 	}()
 }
 
@@ -770,6 +797,31 @@ func (c *hugoBuilder) handleBuildErr(err error, msg string) {
 	c.r.logger.Errorln(msg + ": " + cleanErrorLog(err.Error()))
 }
 
+// findConfigEvent returns the first event in evs for a config file or directory.
+func findConfigEvent(evs []fsnotify.Event, configSet map[string]bool) (fsnotify.Event, string, bool) {
+	for _, ev := range evs {
+		isConfig := configSet[ev.Name]
+		changeType := configChangeConfig
+		if isConfig {
+			if strings.Contains(ev.Name, "go.mod") {
+				changeType = configChangeGoMod
+			}
+			if strings.Contains(ev.Name, ".work") {
+				changeType = configChangeGoWork
+			}
+		} else {
+			// It may be one of the /config folders
+			dirname := filepath.Dir(ev.Name)
+			isConfig = dirname != "." && configSet[dirname]
+		}
+		if !isConfig {
+			continue
+		}
+		return ev, changeType, true
+	}
+	return fsnotify.Event{}, "", false
+}
+
 func (c *hugoBuilder) handleEvents(watcher *watcher.Batcher,
 	staticSyncer *staticSyncer,
 	evs []fsnotify.Event,
@@ -786,8 +838,6 @@ func (c *hugoBuilder) handleEvents(watcher *watcher.Batcher,
 			watcher.RemoveBelow(ev.Name)
 		}
 	}
-
-	var isHandled bool
 
 	// Filter out ghost events (from deleted, renamed directories).
 	// This seems to be a bug in fsnotify, or possibly MacOS.
@@ -819,55 +869,24 @@ func (c *hugoBuilder) handleEvents(watcher *watcher.Batcher,
 	}
 	evs = evs[:n]
 
-	for _, ev := range evs {
-		isConfig := configSet[ev.Name]
-		configChangeType := configChangeConfig
-		if isConfig {
-			if strings.Contains(ev.Name, "go.mod") {
-				configChangeType = configChangeGoMod
-			}
-			if strings.Contains(ev.Name, ".work") {
-				configChangeType = configChangeGoWork
-			}
-		}
-		if !isConfig {
-			// It may be one of the /config folders
-			dirname := filepath.Dir(ev.Name)
-			if dirname != "." && configSet[dirname] {
-				isConfig = true
-			}
-		}
-
-		if isConfig {
-			isHandled = true
-
-			if ev.Op&fsnotify.Chmod == fsnotify.Chmod {
-				continue
-			}
-
-			if ev.Op&fsnotify.Remove == fsnotify.Remove || ev.Op&fsnotify.Rename == fsnotify.Rename {
-				c.withConf(func(conf *commonConfig) {
-					for _, configFile := range conf.configs.LoadingInfo.ConfigFiles {
-						counter := 0
-						for watcher.Add(configFile) != nil {
-							counter++
-							if counter >= 100 {
-								break
-							}
-							time.Sleep(100 * time.Millisecond)
+	if ev, changeType, ok := findConfigEvent(evs, configSet); ok {
+		if ev.Op&fsnotify.Remove == fsnotify.Remove || ev.Op&fsnotify.Rename == fsnotify.Rename {
+			c.withConf(func(conf *commonConfig) {
+				for _, configFile := range conf.configs.LoadingInfo.ConfigFiles {
+					counter := 0
+					for watcher.Add(configFile) != nil {
+						counter++
+						if counter >= 100 {
+							break
 						}
+						time.Sleep(100 * time.Millisecond)
 					}
-				})
-			}
-
-			// Config file(s) changed. Need full rebuild.
-			c.fullRebuild(configChangeType)
-
-			return
+				}
+			})
 		}
-	}
 
-	if isHandled {
+		// Config file(s) changed. Need full rebuild.
+		c.fullRebuild(changeType)
 		return
 	}
 
@@ -1051,6 +1070,7 @@ func (c *hugoBuilder) handleEvents(watcher *watcher.Batcher,
 			}
 
 			changed := c.changeDetector.changed()
+			searchChanged := h.HasDeferredSearchChanges()
 			if c.changeDetector != nil {
 				if len(changed) >= 10 {
 					lrl.Logf("build changed %d files", len(changed))
@@ -1058,6 +1078,10 @@ func (c *hugoBuilder) handleEvents(watcher *watcher.Batcher,
 					lrl.Logf("build changed %d files: %q", len(changed), changed)
 				}
 				if len(changed) == 0 {
+					if searchChanged {
+						lrl.Logf("search index changed, force refresh")
+						livereload.ForceRefresh()
+					}
 					// Nothing has changed.
 					return
 				}
@@ -1097,7 +1121,10 @@ func (c *hugoBuilder) handleEvents(watcher *watcher.Batcher,
 					livereload.ForceRefresh()
 				}
 			} else if len(otherChanges) > 0 || len(cssChanges) > 0 {
-				if len(otherChanges) == 1 {
+				if searchChanged {
+					lrl.Logf("search index changed, force refresh")
+					livereload.ForceRefresh()
+				} else if len(otherChanges) == 1 {
 					// Allow single changes to be refreshed without a full page reload.
 					pathToRefresh := h.PathSpec.RelURL(paths.ToSlashTrimLeading(otherChanges[0]), false)
 					lrl.Logf("refreshing %q", pathToRefresh)
@@ -1113,7 +1140,7 @@ func (c *hugoBuilder) handleEvents(watcher *watcher.Batcher,
 
 			if len(cssChanges) > 0 {
 				// Allow some time for the live reload script to get reconnected.
-				if len(otherChanges) > 0 {
+				if len(otherChanges) > 0 || searchChanged {
 					time.Sleep(200 * time.Millisecond)
 				}
 				for _, ev := range cssChanges {

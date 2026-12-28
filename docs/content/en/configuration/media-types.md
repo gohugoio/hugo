@@ -1,10 +1,12 @@
 ---
 title: Configure media types
 linkTitle: Media types
-description: Configure media types.
-categories: []
-keywords: []
+description: Configure the media types that Hugo uses to define output formats and identify files.
 ---
+
+## Usage
+
+The `mediaTypes` key defines the media types that Hugo recognizes.
 
 {{% glossary-term "media type" %}}
 
@@ -17,14 +19,16 @@ The `suffixes` column in the table above shows the suffixes associated with each
 > [!NOTE]
 > The first suffix is the primary suffix. Use the primary suffix when naming template files. For example, when creating a template for an RSS feed, use the `xml` suffix.
 
-## Default configuration
+## Settings
 
-The following is the default configuration that matches the table above:
+This is the default configuration, matching the table above:
 
-{{< code-toggle file=hugo config=mediaTypes />}}
+{{< code-toggle config=mediaTypes />}}
+
+Each media type accepts these settings:
 
 `delimiter`
-: (`string`) The delimiter between the file name and the suffix. The delimiter, in conjunction with the suffix, forms the file extension. Default is `"."`.
+: (`string`) The delimiter between the file name and the suffix. The delimiter, in conjunction with the suffix, forms the file extension. Default is `.`.
 
 `suffixes`
 : (`[]string`) The suffixes associated with this media type. The first suffix is the primary suffix.
@@ -65,17 +69,17 @@ To support these custom output formats, register a custom media type with no suf
 delimiter = ''
 {{< /code-toggle >}}
 
-The custom output format definitions would look something like this:
+Then define the custom output formats that use this media type:
 
 {{< code-toggle file=hugo >}}
 [outputFormats.redir]
-baseName    = '_redirects'
+baseName = '_redirects'
 isPlainText = true
-mediatype   = 'text/netlify'
+mediaType = 'text/netlify'
 [outputFormats.headers]
-baseName       = '_headers'
-isPlainText    = true
-mediatype      = 'text/netlify'
+baseName = '_headers'
+isPlainText = true
+mediaType = 'text/netlify'
 notAlternative = true
 {{< /code-toggle >}}
 

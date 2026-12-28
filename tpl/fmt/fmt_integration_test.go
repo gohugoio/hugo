@@ -27,22 +27,42 @@ func TestErroridf(t *testing.T) {
 	files := `
 -- hugo.toml --
 disableKinds = ['page','rss','section','sitemap','taxonomy','term']
-ignoreErrors = ['error-b','error-C']
+ignoreLogs = ['error-b','error-C']
 -- layouts/home.html --
-{{ erroridf "error-a" "%s" "a"}}
 {{ erroridf "error-b" "%s" "b"}}
 {{ erroridf "error-C" "%s" "C"}}
 {{ erroridf "error-c" "%s" "c"}}
- {{ erroridf "error-d" "%s" "D"}}
+{{ erroridf "error-a" "%s" "a"}}
+{{ erroridf "error-d" "%s" "d"}}
   `
 
 	b, err := hugolib.TestE(t, files)
 
-	b.Assert(err, qt.IsNotNil)
+	b.Assert(err, qt.ErrorMatches, `(?s).*home.html:4:3.*error calling erroridf: see the ERROR log above`)
 	b.AssertLogMatches(`ERROR a\nYou can suppress this error by adding the following to your project configuration:\nignoreLogs = \['error-a'\]`)
-	b.AssertLogMatches(`ERROR D`)
+	b.AssertLogMatches(`! ERROR b`)
 	b.AssertLogMatches(`! ERROR C`)
 	b.AssertLogMatches(`! ERROR c`)
+	b.AssertLogMatches(`! ERROR d`)
+}
+
+// See issue 9358.
+func TestErrorfStopsExecution(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ['page','rss','section','sitemap','taxonomy','term']
+-- layouts/home.html --
+{{ errorf "%s" "a" }}
+{{ errorf "%s" "b" }}
+  `
+
+	b, err := hugolib.TestE(t, files)
+
+	b.Assert(err, qt.ErrorMatches, `(?s).*home.html:1:3.*error calling errorf: see the ERROR log above`)
+	b.AssertLogMatches(`ERROR a`)
+	b.AssertLogMatches(`! ERROR b`)
 }
 
 func TestWarnidf(t *testing.T) {

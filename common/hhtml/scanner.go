@@ -15,6 +15,7 @@
 package hhtml
 
 import (
+	"html"
 	"strings"
 )
 
@@ -154,6 +155,51 @@ func (sc *Scanner) skipPast(limit int, sep string) {
 		sc.pos = limit
 	} else {
 		sc.pos += i + len(sep)
+	}
+}
+
+// LookupAttribute returns the unescaped value of the first attribute with the
+// given name, ignoring case, in the start tag, e.g. <p class="a">.
+func LookupAttribute(tag, name string) (string, bool) {
+	i := 0
+	skip := func(while func(c byte) bool) string {
+		start := i
+		for i < len(tag) && while(tag[i]) {
+			i++
+		}
+		return tag[start:i]
+	}
+
+	skip(func(c byte) bool { return !isTagNameEnd(c) })
+	for {
+		skip(func(c byte) bool { return isSpace(c) || c == '/' })
+		if i >= len(tag) || tag[i] == '>' {
+			return "", false
+		}
+		start := i
+		i++ // A leading '=' is part of the name.
+		skip(func(c byte) bool { return c != '=' && !isTagNameEnd(c) })
+		found := strings.EqualFold(tag[start:i], name)
+
+		skip(isSpace)
+		var value string
+		if i < len(tag) && tag[i] == '=' {
+			i++
+			skip(isSpace)
+			if i < len(tag) && (tag[i] == '"' || tag[i] == '\'') {
+				q := tag[i]
+				i++
+				value = skip(func(c byte) bool { return c != q })
+				if i < len(tag) {
+					i++
+				}
+			} else {
+				value = skip(func(c byte) bool { return !isSpace(c) && c != '>' })
+			}
+		}
+		if found {
+			return html.UnescapeString(value), true
+		}
 	}
 }
 

@@ -31,11 +31,11 @@ func (p1 Pages) MergeByLanguage(p2 Pages) Pages {
 	merge := func(pages *Pages) {
 		m := make(map[string]bool)
 		for _, p := range *pages {
-			m[p.TranslationKey()] = true
+			m[p.TranslationKeyInternal()] = true
 		}
 
 		for _, p := range p2 {
-			if _, found := m[p.TranslationKey()]; !found {
+			if _, found := m[p.TranslationKeyInternal()]; !found {
 				*pages = append(*pages, p)
 			}
 		}

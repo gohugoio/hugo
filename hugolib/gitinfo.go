@@ -17,6 +17,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -100,6 +101,58 @@ func isGitModule(m modules.Module) bool {
 	return origin.VCS == "git" && origin.URL != ""
 }
 
+func validateGitOrigin(origin modules.ModuleOrigin) error {
+	if err := validateGitURL(origin.URL); err != nil {
+		return err
+	}
+	if origin.Hash != "" && !isValidGitHash(origin.Hash) {
+		return fmt.Errorf("invalid git hash %q", origin.Hash)
+	}
+	return nil
+}
+
+func validateGitURL(rawURL string) error {
+	if rawURL == "" || strings.HasPrefix(rawURL, "-") {
+		return fmt.Errorf("invalid git URL %q", rawURL)
+	}
+	for i := range len(rawURL) {
+		c := rawURL[i]
+		if c <= ' ' || c == 0x7f {
+			return fmt.Errorf("invalid git URL %q", rawURL)
+		}
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return fmt.Errorf("invalid git URL %q: %w", rawURL, err)
+	}
+	scheme := strings.ToLower(u.Scheme)
+	switch scheme {
+	case "https", "http", "ssh", "git", "git+ssh":
+	default:
+		return fmt.Errorf("unsupported git URL scheme %q in %q", u.Scheme, rawURL)
+	}
+	if !strings.HasPrefix(strings.ToLower(rawURL), scheme+"://") {
+		return fmt.Errorf("invalid git URL %q", rawURL)
+	}
+	if u.Host == "" || strings.HasPrefix(u.Host, "-") {
+		return fmt.Errorf("invalid git URL host in %q", rawURL)
+	}
+	return nil
+}
+
+func isValidGitHash(s string) bool {
+	if len(s) < 7 || len(s) > 64 {
+		return false
+	}
+	for i := range len(s) {
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
 type gitInfoConfig struct {
 	Deps         *deps.Deps
 	Modules      modules.Modules
@@ -165,6 +218,9 @@ func (g *gitInfo) loadModuleRepos(cfg gitInfoConfig) error {
 
 		loadGitInfo := sync.OnceValues(func() (*gitmap.GitRepo, error) {
 			origin := mod.Origin()
+			if err := validateGitOrigin(origin); err != nil {
+				return nil, fmt.Errorf("invalid git origin for module %s: %w", mod.Path(), err)
+			}
 
 			cloneDir, err := ensureClone(cfg, origin)
 			if err != nil {
@@ -186,6 +242,9 @@ func (g *gitInfo) loadModuleRepos(cfg gitInfoConfig) error {
 
 // ensureClone ensures a blobless clone of the module's origin repo exists in the cache.
 func ensureClone(cfg gitInfoConfig, origin modules.ModuleOrigin) (string, error) {
+	if err := validateGitURL(origin.URL); err != nil {
+		return "", err
+	}
 	key := "repo_" + hashing.XxHashFromStringHexEncoded(origin.URL)
 	info, err := cfg.GitInfoCache.GetOrCreateInfo(key, func(id string) error {
 		cloneDir := cfg.GitInfoCache.AbsFilenameFromID(id)
@@ -198,6 +257,7 @@ func ensureClone(cfg gitInfoConfig, origin modules.ModuleOrigin) (string, error)
 			"clone",
 			"--filter=blob:none",
 			"--no-checkout",
+			"--",
 			origin.URL,
 			cloneDir,
 			hexec.WithStdout(io.Discard),
@@ -222,6 +282,9 @@ func ensureClone(cfg gitInfoConfig, origin modules.ModuleOrigin) (string, error)
 }
 
 func mapModuleRepo(cfg gitInfoConfig, repoDir, revision string) (*gitmap.GitRepo, error) {
+	if revision != "" && !isValidGitHash(revision) {
+		return nil, fmt.Errorf("invalid git revision %q", revision)
+	}
 	opts := gitmap.Options{
 		Repository: repoDir,
 		Revision:   revision,

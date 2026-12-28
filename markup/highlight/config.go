@@ -16,11 +16,10 @@ package highlight
 
 import (
 	"fmt"
-	gohtml "html"
 	"strconv"
 	"strings"
 
-	"github.com/alecthomas/chroma/v2/formatters/html"
+	"github.com/alecthomas/chroma/v3/formatters/html"
 	"github.com/spf13/cast"
 
 	"github.com/gohugoio/hugo/config"
@@ -96,8 +95,7 @@ func (cfg Config) toHTMLOptions() ([]html.Option, error) {
 	)
 
 	if cfg.LineAnchors != "" {
-		// Chroma writes this verbatim into id and href attributes.
-		lineAnchors = gohtml.EscapeString(cfg.LineAnchors) + "-"
+		lineAnchors = cfg.LineAnchors + "-"
 	}
 
 	switch v := cfg.LineNos.(type) {
