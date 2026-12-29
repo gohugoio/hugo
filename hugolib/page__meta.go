@@ -595,7 +595,8 @@ func (ps *pageState) setMetaPost(cascades *page.PageMatcherParamsConfigs) error 
 		}
 		for kk, vv := range v.Fields {
 			if ps.m.pageConfigSource.IsFromContentAdapter {
-				if _, found := ps.m.pageConfig.ContentAdapterData[kk]; !found {
+				// The keys in the content adapter data may be mixed case.
+				if _, _, found := hmaps.LookupEqualFold(ps.m.pageConfig.ContentAdapterData, kk); !found {
 					ps.m.pageConfig.ContentAdapterData[kk] = vv
 				}
 			} else {

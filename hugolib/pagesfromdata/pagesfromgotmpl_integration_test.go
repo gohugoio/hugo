@@ -1001,3 +1001,31 @@ ADD
 		})
 	}
 }
+
+func TestPagesFromGoTmplCascadeMixedCaseKeys(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "section"]
+[[cascade]]
+linkTitle = "cascade"
+layout = "cascade"
+isCJKLanguage = true
+translationKey = "cascade"
+[cascade.params]
+fooBar = "cascade"
+bar = "cascade"
+-- content/_content.gotmpl --
+{{ $params := dict "fooBar" "page" }}
+{{ range seq 20 }}
+{{ $.AddPage (dict "path" (printf "p%d" .) "title" "P" "linkTitle" "page" "Params" $params) }}
+{{ end }}
+-- layouts/home.html --
+{{ range site.RegularPages }}{{ .LinkTitle }}|{{ .Params.fooBar }}|{{ .Params.bar }}|{{ .Layout }}${{ end }}
+`
+
+	b := hugolib.Test(t, files)
+
+	b.AssertFileContent("public/index.html", strings.Repeat("page|page|cascade|cascade$", 20))
+}
