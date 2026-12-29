@@ -71,3 +71,20 @@ func TestConfig(t *testing.T) {
 		c.Assert(cfg.Hl_Lines, qt.Equals, "3-8 10-20")
 	})
 }
+
+func TestApplyOptionsLineNumbersInTable(t *testing.T) {
+	c := qt.New(t)
+
+	cfg := DefaultConfig
+	err := applyOptionsFromMap(map[string]any{"lineNos": "inline", "lineNumbersInTable": true}, &cfg)
+	c.Assert(err, qt.IsNil)
+	c.Assert(cfg.LineNos, qt.Equals, true)
+	c.Assert(cfg.LineNumbersInTable, qt.Equals, false)
+
+	// The type may differ from what is already set.
+	cfg = DefaultConfig
+	cfg.LineNos = "table"
+	err = applyOptionsFromMap(map[string]any{"lineNos": true}, &cfg)
+	c.Assert(err, qt.IsNil)
+	c.Assert(cfg.LineNos, qt.Equals, true)
+}

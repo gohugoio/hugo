@@ -23,9 +23,8 @@ import (
 	"github.com/spf13/cast"
 
 	"github.com/gohugoio/hugo/config"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/markup/converter/hooks"
-
-	"github.com/mitchellh/mapstructure"
 )
 
 const (
@@ -33,6 +32,8 @@ const (
 	lineNosKey     = "linenos"
 	hlLinesKey     = "hl_lines"
 	linosStartKey  = "linenostart"
+
+	lineNumbersInTableKey = "linenumbersintable"
 )
 
 var DefaultConfig = Config{
@@ -153,12 +154,14 @@ func applyOptionsFromString(opts string, cfg *Config) error {
 	if err != nil {
 		return err
 	}
-	return mapstructure.WeakDecode(optsm, cfg)
+	_, err = mapstruct.DecodeInto(optsm, cfg)
+	return err
 }
 
 func applyOptionsFromMap(optsm map[string]any, cfg *Config) error {
 	normalizeHighlightOptions(optsm)
-	return mapstructure.WeakDecode(optsm, cfg)
+	_, err := mapstruct.DecodeInto(optsm, cfg)
+	return err
 }
 
 // applyOptions applies opts (a string or a map) to cfg. The type and code
@@ -281,7 +284,7 @@ func normalizeHighlightOptions(m map[string]any) {
 		switch k {
 		case lineNosKey:
 			if v == "table" || v == "inline" {
-				m["lineNumbersInTable"] = v == "table"
+				m[lineNumbersInTableKey] = v == "table"
 			}
 			if vs, ok := v.(string); ok {
 				m[k] = vs != "false"

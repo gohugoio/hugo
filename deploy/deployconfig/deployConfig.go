@@ -21,7 +21,7 @@ import (
 	"github.com/gohugoio/hugo/common/hstrings"
 	"github.com/gohugoio/hugo/config"
 	hglob "github.com/gohugoio/hugo/hugofs/hglob"
-	"github.com/mitchellh/mapstructure"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 )
 
 const DeploymentConfigKey = "deployment"
@@ -136,12 +136,12 @@ var DefaultConfig = DeployConfig{
 
 // DecodeConfig creates a config from a given Hugo configuration.
 func DecodeConfig(cfg config.Provider) (DeployConfig, error) {
-	dcfg := DefaultConfig
+	dcfg := mapstruct.Clone(DefaultConfig)
 
 	if !cfg.IsSet(DeploymentConfigKey) {
 		return dcfg, nil
 	}
-	if err := mapstructure.WeakDecode(cfg.GetStringMap(DeploymentConfigKey), &dcfg); err != nil {
+	if _, err := mapstruct.DecodeInto(cfg.GetStringMap(DeploymentConfigKey), &dcfg); err != nil {
 		return dcfg, err
 	}
 

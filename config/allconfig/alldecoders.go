@@ -35,6 +35,7 @@ import (
 	"github.com/gohugoio/hugo/hugolib/roles"
 	"github.com/gohugoio/hugo/hugolib/segments"
 	"github.com/gohugoio/hugo/hugolib/versions"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/markup/markup_config"
 	"github.com/gohugoio/hugo/media"
 	"github.com/gohugoio/hugo/minifiers"
@@ -47,7 +48,6 @@ import (
 	"github.com/gohugoio/hugo/resources/page"
 	"github.com/gohugoio/hugo/resources/page/pagemeta"
 	"github.com/gohugoio/hugo/search"
-	"github.com/mitchellh/mapstructure"
 	"github.com/spf13/afero"
 	"github.com/spf13/cast"
 )
@@ -74,7 +74,7 @@ var allDecoderSetups = map[string]decodeWeight{
 		key:    "",
 		weight: -100, // Always first.
 		decode: func(d decodeWeight, p decodeConfig) error {
-			if err := mapstructure.WeakDecode(p.p.Get(""), &p.c.RootConfig); err != nil {
+			if _, err := mapstruct.DecodeInto(p.p.Get(""), &p.c.RootConfig); err != nil {
 				return err
 			}
 
@@ -364,7 +364,7 @@ var allDecoderSetups = map[string]decodeWeight{
 					return fmt.Errorf("failed to decode related config: %w", err)
 				}
 			} else {
-				p.c.Related = related.DefaultConfig
+				p.c.Related = mapstruct.Clone(related.DefaultConfig)
 				if _, found := p.c.Taxonomies["tag"]; found {
 					p.c.Related.Add(related.IndexConfig{Name: "tags", Weight: 80, Type: related.TypeBasic})
 				}
@@ -411,7 +411,7 @@ var allDecoderSetups = map[string]decodeWeight{
 				NextPrevInSectionSortOrder: "desc",
 			}
 			if p.p.IsSet(d.key) {
-				if err := mapstructure.WeakDecode(p.p.Get(d.key), &p.c.Page); err != nil {
+				if _, err := mapstruct.DecodeInto(p.p.Get(d.key), &p.c.Page); err != nil {
 					return err
 				}
 			}
@@ -430,7 +430,7 @@ var allDecoderSetups = map[string]decodeWeight{
 				Path:      "page",
 			}
 			if p.p.IsSet(d.key) {
-				if err := mapstructure.WeakDecode(p.p.Get(d.key), &p.c.Pagination); err != nil {
+				if _, err := mapstruct.DecodeInto(p.p.Get(d.key), &p.c.Pagination); err != nil {
 					return err
 				}
 			}
@@ -510,14 +510,16 @@ var allDecoderSetups = map[string]decodeWeight{
 	"internal": {
 		key: "internal",
 		decode: func(d decodeWeight, p decodeConfig) error {
-			return mapstructure.WeakDecode(p.p.GetStringMap(d.key), &p.c.Internal)
+			_, err := mapstruct.DecodeInto(p.p.GetStringMap(d.key), &p.c.Internal)
+			return err
 		},
 		internalOrDeprecated: true,
 	},
 	"internalexternal": {
 		key: "internalexternal",
 		decode: func(d decodeWeight, p decodeConfig) error {
-			return mapstructure.WeakDecode(p.p.GetStringMap(d.key), &p.c.InternalExternal)
+			_, err := mapstruct.DecodeInto(p.p.GetStringMap(d.key), &p.c.InternalExternal)
+			return err
 		},
 		internalOrDeprecated: true,
 	},

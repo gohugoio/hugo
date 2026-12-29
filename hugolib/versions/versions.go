@@ -24,7 +24,7 @@ import (
 	"github.com/gohugoio/hugo/common/version"
 	"github.com/gohugoio/hugo/config"
 	"github.com/gohugoio/hugo/hugolib/sitesmatrix"
-	"github.com/mitchellh/mapstructure"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 )
 
 var _ sitesmatrix.DimensionInfo = (*versionWrapper)(nil)
@@ -218,7 +218,7 @@ func DecodeConfig(defaultContentVersion string, m map[string]any) (*config.Confi
 	return config.DecodeNamespace[map[string]VersionConfig](m, func(in any) (VersionsInternal, any, error) {
 		var versions VersionsInternal
 		var conf map[string]VersionConfig
-		if err := mapstructure.Decode(m, &conf); err != nil {
+		if _, err := mapstruct.DecodeInto(m, &conf); err != nil {
 			return versions, nil, err
 		}
 		versions.versionConfigs = conf

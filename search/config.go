@@ -23,9 +23,9 @@ import (
 	"github.com/gohugoio/hugo/common/hstrings"
 	"github.com/gohugoio/hugo/common/loggers"
 	"github.com/gohugoio/hugo/hugolib/sitesmatrix"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/resources/kinds"
 	"github.com/gohugoio/hugo/resources/page"
-	"github.com/mitchellh/mapstructure"
 )
 
 const (
@@ -127,12 +127,7 @@ func DecodeConfig(in any) (Config, error) {
 	delete(m, "excludes")
 	delete(m, "fields")
 
-	if _, found := m["excludeselectors"]; found {
-		// mapstructure merges into existing slices, so an empty slice would keep the default.
-		cfg.ExcludeSelectors = nil
-	}
-
-	if err := mapstructure.WeakDecode(m, &cfg); err != nil {
+	if _, err := mapstruct.DecodeInto(m, &cfg); err != nil {
 		return cfg, err
 	}
 
@@ -140,7 +135,7 @@ func DecodeConfig(in any) (Config, error) {
 		fm := make(map[string]any)
 		flattenFields("", hmaps.ToStringMap(rawFields), fm)
 		var decoded map[string]float64
-		if err := mapstructure.WeakDecode(fm, &decoded); err != nil {
+		if _, err := mapstruct.DecodeInto(fm, &decoded); err != nil {
 			return cfg, fmt.Errorf("search.fields: %w", err)
 		}
 		cfg.Fields = make(map[string]float64, len(decoded))

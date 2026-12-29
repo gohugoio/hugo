@@ -23,7 +23,7 @@ import (
 	"github.com/gohugoio/hugo/common/predicate"
 	"github.com/gohugoio/hugo/config"
 	"github.com/gohugoio/hugo/hugolib/sitesmatrix"
-	"github.com/mitchellh/mapstructure"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 )
 
 var _ sitesmatrix.DimensionInfo = (*roleWrapper)(nil)
@@ -202,7 +202,7 @@ func DecodeConfig(defaultContentRole string, m map[string]any) (*config.ConfigNa
 	v, err := config.DecodeNamespace[map[string]RoleConfig](m, func(in any) (RolesInternal, any, error) {
 		var roles RolesInternal
 		var conf map[string]RoleConfig
-		if err := mapstructure.Decode(m, &conf); err != nil {
+		if _, err := mapstruct.DecodeInto(m, &conf); err != nil {
 			return roles, nil, err
 		}
 		roles.roleConfigs = conf

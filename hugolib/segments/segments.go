@@ -25,7 +25,7 @@ import (
 	"github.com/gohugoio/hugo/config"
 	hglob "github.com/gohugoio/hugo/hugofs/hglob"
 	"github.com/gohugoio/hugo/hugolib/sitesmatrix"
-	"github.com/mitchellh/mapstructure"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 )
 
 // Segments is a collection of named segments.
@@ -299,7 +299,7 @@ func DecodeSegments(in map[string]any, segmentsToRender []string, logger loggers
 		m = hmaps.CleanConfigStringMap(m)
 
 		var segmentCfg map[string]SegmentConfig
-		if err := mapstructure.WeakDecode(m, &segmentCfg); err != nil {
+		if _, err := mapstruct.DecodeInto(m, &segmentCfg); err != nil {
 			return nil, nil, err
 		}
 

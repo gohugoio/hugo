@@ -29,8 +29,8 @@ import (
 	"github.com/gohugoio/hugo/config"
 	"github.com/gohugoio/hugo/hugofs/hglob"
 	"github.com/gohugoio/hugo/hugolib/sitesmatrix"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/resources/kinds"
-	"github.com/mitchellh/mapstructure"
 )
 
 // A PageMatcher can be used to match a Page with Glob patterns.
@@ -332,7 +332,7 @@ func splitLeadingBraces(s string) (int, []string) {
 
 // decodePageMatcher decodes m into v.
 func (d cascadeConfigDecoder) decodePageMatcher(m any, v *PageMatcher) error {
-	if err := mapstructure.WeakDecode(m, v); err != nil {
+	if _, err := mapstruct.DecodeInto(m, v); err != nil {
 		return err
 	}
 

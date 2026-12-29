@@ -23,7 +23,7 @@ import (
 	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/compare"
 	"github.com/gohugoio/hugo/config"
-	"github.com/mitchellh/mapstructure"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 
 	"github.com/spf13/cast"
 )
@@ -292,7 +292,7 @@ func DecodeConfig(in any) (*config.ConfigNamespace[map[string]MenuConfig, Menus]
 			} else {
 				for _, entry := range m {
 					var menuConfig MenuConfig
-					if err := mapstructure.WeakDecode(entry, &menuConfig); err != nil {
+					if _, err := mapstruct.DecodeInto(entry, &menuConfig); err != nil {
 						return ret, nil, err
 					}
 					hmaps.PrepareParams(menuConfig.Params)

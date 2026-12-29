@@ -19,8 +19,8 @@ import (
 
 	"github.com/gohugoio/hugo/common/hmaps"
 	"github.com/gohugoio/hugo/config"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/media"
-	"github.com/mitchellh/mapstructure"
 )
 
 // OutputFormatConfig configures a single output format.
@@ -101,7 +101,7 @@ func decode(mediaTypes media.Types, input any, output *Format) error {
 	// Leave MediaType empty so we only look it up if it's set in input.
 	conf := OutputFormatConfig{FormatCommon: output.FormatCommon}
 
-	if err := mapstructure.WeakDecode(input, &conf); err != nil {
+	if _, err := mapstruct.DecodeInto(input, &conf); err != nil {
 		return fmt.Errorf("failed to decode output format configuration: %w", err)
 	}
 

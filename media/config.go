@@ -24,8 +24,8 @@ import (
 	"github.com/gohugoio/hugo/common/hmaps"
 	"github.com/gohugoio/hugo/common/paths"
 	"github.com/gohugoio/hugo/config"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 
-	"github.com/mitchellh/mapstructure"
 	"github.com/spf13/cast"
 )
 
@@ -191,7 +191,7 @@ func DecodeContentTypes(in map[string]any, types Types) (*config.ConfigNamespace
 			m = hmaps.CleanConfigStringMap(m)
 			for k, v := range m {
 				var ctc ContentTypeConfig
-				if err := mapstructure.WeakDecode(v, &ctc); err != nil {
+				if _, err := mapstruct.DecodeInto(v, &ctc); err != nil {
 					return c, nil, err
 				}
 				s[k] = ctc
@@ -239,7 +239,7 @@ func DecodeTypes(in map[string]any) (*config.ConfigNamespace[map[string]MediaTyp
 			if err != nil {
 				return nil, nil, err
 			}
-			if err := mapstructure.WeakDecode(v, &mediaType); err != nil {
+			if _, err := mapstruct.DecodeInto(v, &mediaType); err != nil {
 				return nil, nil, err
 			}
 			mm := hmaps.ToStringMap(v)

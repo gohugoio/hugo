@@ -19,7 +19,7 @@ import (
 
 	qt "github.com/frankban/quicktest"
 	"github.com/gohugoio/hugo/common/hmaps"
-	"github.com/mitchellh/mapstructure"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 )
 
 func TestNamespace(t *testing.T) {
@@ -36,7 +36,8 @@ func TestNamespace(t *testing.T) {
 			if err != nil {
 				return nil, nil, err
 			}
-			return t, nil, mapstructure.WeakDecode(m, t)
+			_, err = mapstruct.DecodeInto(m, t)
+			return t, nil, err
 		},
 	)
 

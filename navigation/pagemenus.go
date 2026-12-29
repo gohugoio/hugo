@@ -20,7 +20,7 @@ import (
 
 	"github.com/gohugoio/hugo/common/hmaps"
 	"github.com/gohugoio/hugo/common/types"
-	"github.com/mitchellh/mapstructure"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 
 	"github.com/spf13/cast"
 )
@@ -92,7 +92,7 @@ func PageMenusFromPage(ms any, p Page, allowHTML bool) (PageMenus, bool, error) 
 			if err != nil {
 				return pm, false, wrapErr(err)
 			}
-			if err := mapstructure.WeakDecode(ime, &menuEntry.MenuConfig); err != nil {
+			if _, err := mapstruct.DecodeInto(ime, &menuEntry.MenuConfig); err != nil {
 				return pm, false, err
 			}
 			if !allowHTML {
