@@ -14,7 +14,7 @@
 package pagemeta
 
 import (
-	"github.com/mitchellh/mapstructure"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 )
 
 const (
@@ -70,7 +70,7 @@ func DecodeBuildConfig(m any) (BuildConfig, error) {
 		return b, nil
 	}
 
-	err := mapstructure.WeakDecode(m, &b)
+	_, err := mapstruct.DecodeInto(m, &b)
 
 	// In 0.67.1 we changed the list attribute from a bool to a string (enum).
 	// Bool values will become 0 or 1.

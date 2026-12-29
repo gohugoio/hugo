@@ -31,13 +31,13 @@ import (
 	"github.com/gohugoio/hugo/hugofs"
 	"github.com/gohugoio/hugo/hugofs/files"
 	"github.com/gohugoio/hugo/hugolib/sitesmatrix"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/markup"
 	"github.com/gohugoio/hugo/media"
 	"github.com/gohugoio/hugo/output"
 	"github.com/gohugoio/hugo/resources/kinds"
 	"github.com/gohugoio/hugo/resources/page"
 	"github.com/gohugoio/hugo/resources/resource"
-	"github.com/mitchellh/mapstructure"
 
 	"github.com/gohugoio/hugo/config"
 	"github.com/spf13/cast"
@@ -128,7 +128,7 @@ func (pcfg *PageConfigEarly) setFromFrontMatter(frontmatter map[string]any) erro
 	}
 
 	if v, found := frontmatter[pageMetaKeySites]; found {
-		if err := mapstructure.WeakDecode(v, &pcfg.Sites); err != nil {
+		if _, err := mapstruct.DecodeInto(v, &pcfg.Sites); err != nil {
 			return fmt.Errorf("failed to decode sites from front matter: %w", err)
 		}
 	}
@@ -459,7 +459,7 @@ func (p *PageConfigEarly) resolveContentType(ext string, mediaTypes media.Types)
 // Compile sets up the page configuration after all fields have been set.
 func (p *PageConfigLate) Compile(e *PageConfigEarly, logger loggers.Logger, outputFormats output.Formats) error {
 	if e.IsFromContentAdapter {
-		if err := mapstructure.WeakDecode(p.ContentAdapterData, p); err != nil {
+		if _, err := mapstruct.DecodeInto(p.ContentAdapterData, p); err != nil {
 			err = fmt.Errorf("failed to decode page map: %w", err)
 			return err
 		}
