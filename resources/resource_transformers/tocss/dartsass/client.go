@@ -28,12 +28,11 @@ import (
 	"github.com/gohugoio/hugo/helpers"
 	"github.com/gohugoio/hugo/hugofs"
 	"github.com/gohugoio/hugo/hugolib/filesystems"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/resources"
 	"github.com/gohugoio/hugo/resources/resource"
 	"github.com/gohugoio/hugo/resources/resource_transformers/tocss/sass"
 	"github.com/spf13/afero"
-
-	"github.com/mitchellh/mapstructure"
 )
 
 // used as part of the cache key.
@@ -177,7 +176,7 @@ func decodeOptions(m map[string]any) (opts Options, err error) {
 	if m == nil {
 		return
 	}
-	err = mapstructure.WeakDecode(m, &opts)
+	_, err = mapstruct.DecodeInto(m, &opts)
 
 	if opts.TargetPath != "" {
 		opts.TargetPath = paths.ToSlashTrimLeading(opts.TargetPath)

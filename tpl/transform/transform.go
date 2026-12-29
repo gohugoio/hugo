@@ -45,10 +45,10 @@ import (
 	"github.com/gohugoio/hugo/markup/highlight/chromalexers"
 	"github.com/gohugoio/hugo/resources"
 	"github.com/gohugoio/hugo/tpl"
-	"github.com/mitchellh/mapstructure"
 
 	"github.com/gohugoio/hugo/deps"
 	"github.com/gohugoio/hugo/helpers"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/spf13/cast"
 )
 
@@ -290,7 +290,7 @@ func (ns *Namespace) ToMath(ctx context.Context, args ...any) (template.HTML, er
 	}
 
 	if len(args) > 1 {
-		if err := mapstructure.WeakDecode(args[1], &katexInput.Options); err != nil {
+		if _, err := mapstruct.DecodeInto(args[1], &katexInput.Options); err != nil {
 			return "", err
 		}
 	}

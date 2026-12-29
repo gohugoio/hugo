@@ -40,10 +40,10 @@ import (
 	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/config"
 	"github.com/gohugoio/hugo/identity"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/media"
 	"github.com/gohugoio/hugo/resources"
 	"github.com/gohugoio/hugo/resources/resource"
-	"github.com/mitchellh/mapstructure"
 )
 
 type HTTPError struct {
@@ -457,7 +457,7 @@ func decodeRemoteOptions(optionsm map[string]any) (fromRemoteOptions, error) {
 		Method: "GET",
 	}
 
-	err := mapstructure.WeakDecode(optionsm, &options)
+	_, err := mapstruct.DecodeInto(optionsm, &options)
 	if err != nil {
 		return options, err
 	}

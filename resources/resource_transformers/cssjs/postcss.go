@@ -30,9 +30,8 @@ import (
 	"github.com/gohugoio/hugo/resources/internal"
 	"github.com/spf13/cast"
 
-	"github.com/mitchellh/mapstructure"
-
 	"github.com/gohugoio/hugo/common/herrors"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/resources"
 	"github.com/gohugoio/hugo/resources/resource"
 )
@@ -46,7 +45,7 @@ func decodePostCSSOptions(m map[string]any) (opts PostCSSOptions, err error) {
 	if m == nil {
 		return
 	}
-	err = mapstructure.WeakDecode(m, &opts)
+	_, err = mapstruct.DecodeInto(m, &opts)
 
 	if !opts.NoMap {
 		// There was for a long time a discrepancy between documentation and

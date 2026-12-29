@@ -31,7 +31,7 @@
 //	Name  string `mapstructure:"title"`   // Use the key "title".
 //	Skip  string `mapstructure:"-"`       // Never set.
 //	Embed        `mapstructure:",squash"` // Treat the fields in Embed as part of the parent.
-//	Comma rune   `mapstructure:",rune"`   // Accept a one character string.
+//	Comma rune   `mapstructure:",rune"`   // Accept a string with one character, or none for 0.
 package mapstruct
 
 import (
@@ -382,7 +382,12 @@ func (d *decoder) decodeSlice(dst, src reflect.Value) {
 	switch src.Kind() {
 	case reflect.Slice, reflect.Array:
 		result := reflect.MakeSlice(typ, src.Len(), src.Len())
-		d.decodeElements(result, src)
+		if typ.Elem().Kind() == reflect.Uint8 && src.Type().Elem() == typ.Elem() {
+			// Avoid decoding e.g. a request body byte by byte.
+			reflect.Copy(result, src)
+		} else {
+			d.decodeElements(result, src)
+		}
 		dst.Set(result)
 		return
 	case reflect.String:
@@ -475,8 +480,12 @@ func (d *decoder) decodeBool(dst, src reflect.Value) {
 }
 
 func (d *decoder) decodeRune(dst, src reflect.Value) {
+	if src.String() == "" {
+		dst.SetInt(0)
+		return
+	}
 	r, size := utf8.DecodeRuneInString(src.String())
-	if size == 0 || size != src.Len() || (r == utf8.RuneError && size == 1) {
+	if size != src.Len() || (r == utf8.RuneError && size == 1) {
 		d.fail(fmt.Errorf("expected exactly one character, got %q", src.String()))
 		return
 	}

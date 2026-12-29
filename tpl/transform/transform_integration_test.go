@@ -640,3 +640,18 @@ i: &i [*h, *h, *h, *h, *h, *h, *h, *h, *h, *h]
 	b.Assert(err, qt.IsNotNil)
 	b.Assert(err.Error(), qt.Contains, "too many YAML aliases for non-scalar nodes")
 }
+
+func TestUnmarshalReuseOptions(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+-- layouts/home.html --
+{{ $opts := dict "format" "csv" "delimiter" ";" "comment" "#" }}
+{{ range slice "a;b" "#x\nc;d" "e;f" }}{{ . | transform.Unmarshal $opts | jsonify }}|{{ end }}
+`
+
+	b := hugolib.Test(t, files)
+
+	b.AssertFileContent("public/index.html", `[["a","b"]]|[["c","d"]]|[["e","f"]]|`)
+}

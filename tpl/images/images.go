@@ -31,9 +31,9 @@ import (
 	"github.com/gohugoio/hugo/resources/images"
 	"github.com/gohugoio/hugo/resources/resource_factories/create"
 	"github.com/gohugoio/qr"
-	"github.com/mitchellh/mapstructure"
 
 	"github.com/gohugoio/hugo/deps"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/spf13/afero"
 	"github.com/spf13/cast"
 )
@@ -159,7 +159,7 @@ func (ns *Namespace) QR(args ...any) (images.ImageResource, error) {
 	var optsm any
 	if len(args) == 2 {
 		optsm = args[1]
-		err := mapstructure.WeakDecode(optsm, &opts)
+		_, err := mapstruct.DecodeInto(optsm, &opts)
 		if err != nil {
 			return nil, err
 		}

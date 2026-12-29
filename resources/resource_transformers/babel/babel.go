@@ -29,9 +29,8 @@ import (
 	"github.com/gohugoio/hugo/common/hugo"
 	"github.com/gohugoio/hugo/resources/internal"
 
-	"github.com/mitchellh/mapstructure"
-
 	"github.com/gohugoio/hugo/common/herrors"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/resources"
 	"github.com/gohugoio/hugo/resources/resource"
 )
@@ -53,7 +52,7 @@ func DecodeOptions(m map[string]any) (opts Options, err error) {
 	if m == nil {
 		return
 	}
-	err = mapstructure.WeakDecode(m, &opts)
+	_, err = mapstruct.DecodeInto(m, &opts)
 	return
 }
 

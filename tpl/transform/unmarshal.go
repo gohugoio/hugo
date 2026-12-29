@@ -24,12 +24,9 @@ import (
 	"github.com/gohugoio/hugo/common/hashing"
 	"github.com/gohugoio/hugo/common/hugio"
 	"github.com/gohugoio/hugo/common/types"
-
-	"github.com/mitchellh/mapstructure"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 
 	"github.com/gohugoio/hugo/parser/metadecoders"
-
-	"github.com/spf13/cast"
 )
 
 // Unmarshal unmarshals the data given, which can be either a string, json.RawMessage
@@ -166,56 +163,6 @@ func (ns *Namespace) Unmarshal(args ...any) (any, error) {
 
 func decodeDecoder(m map[string]any) (metadecoders.Decoder, error) {
 	opts := metadecoders.Default
-
-	if m == nil {
-		return opts, nil
-	}
-
-	// mapstructure does not support string to rune conversion, so do that manually.
-	// See https://github.com/mitchellh/mapstructure/issues/151
-	for k, v := range m {
-		if strings.EqualFold(k, "Delimiter") {
-			r, err := stringToRune(v)
-			if err != nil {
-				return opts, err
-			}
-			opts.Delimiter = r
-			delete(m, k)
-
-		} else if strings.EqualFold(k, "Comment") {
-			r, err := stringToRune(v)
-			if err != nil {
-				return opts, err
-			}
-			opts.Comment = r
-			delete(m, k)
-		}
-	}
-
-	err := mapstructure.WeakDecode(m, &opts)
-
+	_, err := mapstruct.DecodeInto(m, &opts)
 	return opts, err
-}
-
-func stringToRune(v any) (rune, error) {
-	s, err := cast.ToStringE(v)
-	if err != nil {
-		return 0, err
-	}
-
-	if len(s) == 0 {
-		return 0, nil
-	}
-
-	var r rune
-
-	for i, rr := range s {
-		if i == 0 {
-			r = rr
-		} else {
-			return 0, fmt.Errorf("invalid character: %q", v)
-		}
-	}
-
-	return r, nil
 }

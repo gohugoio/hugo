@@ -39,12 +39,12 @@ import (
 	"github.com/gohugoio/hugo/helpers"
 	"github.com/gohugoio/hugo/identity"
 	"github.com/gohugoio/hugo/internal/js"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/media"
 	"github.com/gohugoio/hugo/resources"
 	"github.com/gohugoio/hugo/resources/resource"
 	"github.com/gohugoio/hugo/resources/resource_factories/create"
 	"github.com/gohugoio/hugo/tpl/tplimpl"
-	"github.com/mitchellh/mapstructure"
 )
 
 var _ js.Batcher = (*batcher)(nil)
@@ -894,7 +894,7 @@ func (s paramsOptions) compileOptions(m map[string]any, defaults defaultOptionVa
 		Params map[string]any
 	}{}
 
-	if err := mapstructure.WeakDecode(m, &v); err != nil {
+	if _, err := mapstruct.DecodeInto(m, &v); err != nil {
 		return paramsOptions{}, err
 	}
 
@@ -1309,7 +1309,7 @@ func (s scriptOptions) compileOptions(m map[string]any, defaults defaultOptionVa
 		Params        map[string]any
 	}{}
 
-	if err := mapstructure.WeakDecode(m, &v); err != nil {
+	if _, err := mapstruct.DecodeInto(m, &v); err != nil {
 		panic(err)
 	}
 

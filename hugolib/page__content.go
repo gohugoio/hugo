@@ -35,6 +35,7 @@ import (
 	"github.com/gohugoio/hugo/common/predicate"
 	"github.com/gohugoio/hugo/common/types/hstring"
 	"github.com/gohugoio/hugo/helpers"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/markup"
 	"github.com/gohugoio/hugo/markup/converter"
 	"github.com/gohugoio/hugo/markup/goldmark/hugocontext"
@@ -45,7 +46,6 @@ import (
 	"github.com/gohugoio/hugo/resources/page"
 	"github.com/gohugoio/hugo/resources/resource"
 	"github.com/gohugoio/hugo/tpl"
-	"github.com/mitchellh/mapstructure"
 	"github.com/spf13/cast"
 )
 
@@ -899,7 +899,7 @@ func (c *cachedContentScope) RenderString(ctx context.Context, args ...any) (tem
 			return "", errors.New("first argument must be a map")
 		}
 
-		if err := mapstructure.WeakDecode(m, &opts); err != nil {
+		if _, err := mapstruct.DecodeInto(m, &opts); err != nil {
 			return "", fmt.Errorf("failed to decode options: %w", err)
 		}
 		if opts.Markup != "" {
