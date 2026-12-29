@@ -64,13 +64,17 @@ func (b BuildConfig) IsZero() bool {
 	return b == BuildConfig{}
 }
 
-func DecodeBuildConfig(m any) (BuildConfig, error) {
-	b := DefaultBuildConfig
-	if m == nil {
-		return b, nil
-	}
+var _ mapstruct.Unmarshaler = (*BuildConfig)(nil)
 
-	_, err := mapstruct.DecodeInto(m, &b)
+// UnmarshalMapstruct is for internal use only.
+func (b *BuildConfig) UnmarshalMapstruct(v any) error {
+	// Avoid infinite recursion.
+	type plain BuildConfig
+	p := plain(*b)
+	if _, err := mapstruct.DecodeInto(v, &p); err != nil {
+		return err
+	}
+	*b = BuildConfig(p)
 
 	// In 0.67.1 we changed the list attribute from a bool to a string (enum).
 	// Bool values will become 0 or 1.
@@ -95,5 +99,11 @@ func DecodeBuildConfig(m any) (BuildConfig, error) {
 		b.Render = Always
 	}
 
+	return nil
+}
+
+func DecodeBuildConfig(m any) (BuildConfig, error) {
+	b := DefaultBuildConfig
+	_, err := mapstruct.DecodeInto(m, &b)
 	return b, err
 }
