@@ -20,7 +20,7 @@ import (
 	"github.com/gobwas/glob"
 	"github.com/gohugoio/hugo/common/predicate"
 	"github.com/gohugoio/hugo/config"
-	"github.com/mitchellh/mapstructure"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 )
 
 // DefaultConfig holds the default configuration for the HTTP cache.
@@ -200,40 +200,31 @@ func (gm *GlobMatcher) CompilePredicate() (func(string) bool, error) {
 }
 
 func DecodeConfig(_ config.BaseConfig, m map[string]any) (Config, error) {
+	defaults := mapstruct.Clone(DefaultConfig)
 	if len(m) == 0 {
-		return DefaultConfig, nil
+		return defaults, nil
 	}
 
-	var c Config
-
-	dc := &mapstructure.DecoderConfig{
-		Result:           &c,
-		DecodeHook:       mapstructure.StringToTimeDurationHookFunc(),
-		WeaklyTypedInput: true,
-	}
-
-	decoder, err := mapstructure.NewDecoder(dc)
+	// The defaults are applied below: The includes and excludes in a GlobMatcher
+	// must not be combined with the defaults.
+	c, _, err := mapstruct.Decode(m, Config{})
 	if err != nil {
 		return c, err
 	}
 
-	if err := decoder.Decode(m); err != nil {
-		return c, err
-	}
-
 	if c.Cache.For.IsZero() {
-		c.Cache.For = DefaultConfig.Cache.For
+		c.Cache.For = defaults.Cache.For
 	}
 
 	for pci := range c.Polls {
 		if c.Polls[pci].For.IsZero() {
-			c.Polls[pci].For = DefaultConfig.Cache.For
+			c.Polls[pci].For = defaults.Cache.For
 			c.Polls[pci].Disable = true
 		}
 	}
 
 	if len(c.Polls) == 0 {
-		c.Polls = DefaultConfig.Polls
+		c.Polls = defaults.Polls
 	}
 
 	return c, nil
