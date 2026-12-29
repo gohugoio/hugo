@@ -1208,7 +1208,7 @@ func (c *hugoBuilder) loadConfig(cd *simplecobra.Commandeer, running bool) error
 		"running":        running,
 		"watch":          watch,
 		"verbose":        c.r.isVerbose(),
-		"fastRenderMode": c.fastRenderMode,
+		"fastrendermode": c.fastRenderMode, // Keys in Params must be lower case.
 	})
 
 	conf, err := c.r.ConfigFromProvider(configKey{counter: c.r.configVersionID.Load()}, flagsToCfg(cd, cfg))

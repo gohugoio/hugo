@@ -1010,11 +1010,15 @@ func (s *IntegrationTestBuilder) initBuilder() error {
 		}
 
 		if s.Cfg.Running {
-			flags.Set("internal", hmaps.Params{
-				"running":        s.Cfg.Running,
-				"watch":          s.Cfg.Running,
-				"fastRenderMode": s.Cfg.FastRenderMode,
-			})
+			internal := hmaps.Params{
+				"running": s.Cfg.Running,
+				"watch":   s.Cfg.Running,
+			}
+			if s.Cfg.FastRenderMode {
+				// Don't override the value set in the test's config file.
+				internal["fastrendermode"] = true
+			}
+			flags.Set("internal", internal)
 		} else if s.Cfg.Watching {
 			flags.Set("internal", hmaps.Params{
 				"watch": s.Cfg.Watching,
