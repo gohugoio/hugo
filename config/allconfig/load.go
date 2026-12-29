@@ -201,7 +201,7 @@ func (l configLoader) normalizeCfg(cfg config.Provider) error {
 	} else if b, ok := cfg.Get("minify").(bool); ok {
 		hugo.Deprecate("project config minify", "Use minify.minifyOutput instead.", "v0.150.0")
 		if b {
-			cfg.Set("minify", hmaps.Params{"minifyOutput": true})
+			cfg.Set("minify", hmaps.Params{"minifyoutput": true})
 		}
 	}
 
