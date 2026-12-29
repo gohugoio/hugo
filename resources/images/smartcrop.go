@@ -28,7 +28,7 @@ const (
 	SmartCropAnchor     = 1000
 	// This is just a increment, starting on 0. If Smart Crop improves its cropping, we
 	// need a way to trigger a re-generation of the crops in the wild, so increment this.
-	smartCropVersionNumber = 2
+	smartCropVersionNumber = 3
 )
 
 func (p *ImageProcessor) newSmartCropAnalyzer(filter gift.Resampling) smartcrop.Analyzer {
@@ -54,7 +54,8 @@ func (r imagingResizer) Resize(img image.Image, width, height uint) image.Image 
 	return result
 }
 
-func (p *ImageProcessor) smartCrop(img image.Image, width, height int, filter gift.Resampling) (image.Rectangle, error) {
+func (p *ImageProcessor) smartCrop(img image.Image, conf ImageConfig) (image.Rectangle, error) {
+	width, height := conf.Width, conf.Height
 	if width <= 0 || height <= 0 {
 		return image.Rectangle{}, nil
 	}
@@ -71,14 +72,21 @@ func (p *ImageProcessor) smartCrop(img image.Image, width, height int, filter gi
 		return srcBounds, nil
 	}
 
-	smart := p.newSmartCropAnalyzer(filter)
+	smart := p.newSmartCropAnalyzer(conf.Filter)
 
 	rect, err := smart.FindBestCrop(img, width, height)
 	if err != nil {
 		return image.Rectangle{}, err
 	}
 
-	return expandCropRectToMinSize(img.Bounds().Intersect(rect), srcBounds, width, height), nil
+	rect = srcBounds.Intersect(rect)
+
+	if conf.Action == ActionFill && (width > srcW || height > srcH) {
+		// The crop will be upscaled, so preserve its aspect ratio.
+		return rect, nil
+	}
+
+	return expandCropRectToMinSize(rect, srcBounds, width, height), nil
 }
 
 func expandCropRectToMinSize(r, bounds image.Rectangle, width, height int) image.Rectangle {

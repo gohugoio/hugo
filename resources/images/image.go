@@ -204,7 +204,7 @@ func (p *ImageProcessor) FiltersFromConfig(src image.Image, conf ImageConfig) ([
 		filters = append(filters, gift.Resize(conf.Width, conf.Height, conf.Filter))
 	case "crop":
 		if conf.Anchor == SmartCropAnchor {
-			bounds, err := p.smartCrop(src, conf.Width, conf.Height, conf.Filter)
+			bounds, err := p.smartCrop(src, conf)
 			if err != nil {
 				return nil, err
 			}
@@ -219,7 +219,7 @@ func (p *ImageProcessor) FiltersFromConfig(src image.Image, conf ImageConfig) ([
 		}
 	case "fill":
 		if conf.Anchor == SmartCropAnchor {
-			bounds, err := p.smartCrop(src, conf.Width, conf.Height, conf.Filter)
+			bounds, err := p.smartCrop(src, conf)
 			if err != nil {
 				return nil, err
 			}
