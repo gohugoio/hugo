@@ -109,4 +109,8 @@ func TestDecodeDoesNotMutateDefault(t *testing.T) {
 	conf, err = Decode(config.New())
 	c.Assert(err, qt.IsNil)
 	c.Assert(conf.AsciiDocExt.Attributes, qt.HasLen, 0)
+
+	// Changes to the decoded config must not leak either.
+	conf.AsciiDocExt.Attributes["foo"] = "bar"
+	c.Assert(Default.AsciiDocExt.Attributes, qt.HasLen, 0)
 }

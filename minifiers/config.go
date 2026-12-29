@@ -134,10 +134,6 @@ func keepCSS2ToVersion(v any) (any, bool) {
 }
 
 func DecodeConfig(v any) (MinifyConfig, error) {
-	if v == nil {
-		return defaultConfig, nil
-	}
-
 	conf, info, err := mapstruct.Decode(hmaps.ToStringMap(v), defaultConfig, renames...)
 	if err != nil {
 		return conf, err

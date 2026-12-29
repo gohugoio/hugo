@@ -15,7 +15,8 @@
 //
 // The rules:
 //
-//   - The defaults and the input are never modified.
+//   - The defaults and the input are never modified, and the result does not share
+//     any maps, slices or pointers with the defaults.
 //   - A nil value keeps the default.
 //   - Slices and arrays replace the default, also when empty. Maps are merged
 //     into a copy of the default, one level deep.
@@ -48,8 +49,8 @@ import (
 // Unmarshaler is implemented by types that need to decode themselves,
 // typically because they accept more than one input format.
 //
-// The receiver holds the default value. Any map, slice or pointer in it may be
-// shared, so replace these, do not modify them. v is never nil.
+// The receiver holds the default value. Any map, slice or pointer in unexported
+// fields may be shared, so replace these, do not modify them. v is never nil.
 //
 // Return errors.ErrUnsupported, with the receiver untouched, to have v decoded the
 // standard way.
@@ -81,19 +82,24 @@ type Info struct {
 	Renamed []Rename
 }
 
-// Decode returns defaults overlaid with the values in m. On error, defaults is
-// returned.
+// Decode returns a deep copy of defaults overlaid with the values in m. On error,
+// a copy of defaults is returned.
 //
-// Note that maps, slices and pointers in defaults that are not set in m are shared
-// with the returned value.
+// Unexported fields in defaults, and pointers to types that have them, are not deep
+// copied. The defaults must not contain cycles.
+//
+// Note that values decoded into fields of type any are shared with m.
 func Decode[T any](m map[string]any, defaults T, renames ...Rename) (T, Info, error) {
 	var d decoder
 	m = d.applyRenames(m, renames)
 
 	result := defaults
+	deepCopy(reflect.ValueOf(&result).Elem())
 	d.decode(reflect.ValueOf(&result).Elem(), m, false)
 
 	if err := d.err(); err != nil {
+		// The result may be partially decoded.
+		deepCopy(reflect.ValueOf(&defaults).Elem())
 		return defaults, Info{}, err
 	}
 
