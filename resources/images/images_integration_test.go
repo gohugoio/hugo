@@ -14,6 +14,10 @@
 package images_test
 
 import (
+	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"strings"
 	"testing"
 
@@ -105,6 +109,57 @@ CropSmart: {{ .Width }}x{{ .Height }}|
 	b := hugolib.Test(t, files)
 
 	b.AssertFileContent("public/index.html", "Original: 900x562|CropTopLeft: 900x561|CropSmart: 900x561|")
+}
+
+// See issue 15905.
+func TestImageSmartTargetLargerThanSourceOnOneSide(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ['page','rss','section','sitemap','taxonomy','term']
+-- layouts/home.html --
+{{ $png := "iVBORw0KGgoAAAANSUhEUgAAAPAAAADwAQAAAAAWLtQ/AAAA/0lEQVR42u2WMQ6CQBBFH2oMhQmWlh7BG+jN9CgehaNgZ2lhgYmyFhizs7AbIcbGvwUL8/J3fobdgcyRGhOEhYWFhYWFhYWF/xufZgF3/mhgawKZ+cO+5RSX+OJnuCZyH+GRyA2w9wNG7QDKqLoGKKLq+n3ptXYBuI8tagXQRHH5tt/rvI3sY87TuZ2XYrjzxvM/XH33avfrjVybSef7Kzg3029zv7rScpz6db8ep87aafe52hzgQydi1DsvRc/i605kSFGXXu16cB6+T4vnAJsozsKqBA370Ong5qmCqYuWhRUsErtlHjgLUrnKrh18qHS+hYWFhYWFhYWF/wA/Aeqp7Pd4MIvTAAAAAElFTkSuQmCC" }}
+{{ $circle := $png | base64Decode | resources.FromString "circle.png" }}
+{{ range slice "720x240" "240x720" }}
+{{ ($circle.Fill (printf "%s smart" .) | resources.Copy (printf "fill-%s.png" .)).Publish }}
+{{ with $circle.Crop (printf "%s smart" .) }}Crop: {{ .Width }}x{{ .Height }}|{{ end }}
+{{ end }}
+`
+
+	b := hugolib.Test(t, files)
+
+	for _, size := range []image.Point{{X: 720, Y: 240}, {X: 240, Y: 720}} {
+		name := fmt.Sprintf("public/fill-%dx%d.png", size.X, size.Y)
+		img, err := png.Decode(strings.NewReader(b.FileContent(name)))
+		b.Assert(err, qt.IsNil)
+		b.Assert(img.Bounds().Size(), qt.Equals, size)
+
+		// The 57 pixels wide circle should be scaled by 3 in both directions.
+		circle := foregroundBounds(img)
+		b.Assert(circle.Dx(), qt.Equals, 171, qt.Commentf("%s", name))
+		b.Assert(circle.Dy(), qt.Equals, 171, qt.Commentf("%s", name))
+	}
+
+	b.AssertFileContentExact("public/index.html", "Crop: 240x240|\n\n\nCrop: 240x240|")
+}
+
+// foregroundBounds returns the bounds of the pixels that differ from the top left pixel in a black and white image.
+func foregroundBounds(img image.Image) image.Rectangle {
+	isWhite := func(x, y int) bool {
+		return color.GrayModel.Convert(img.At(x, y)).(color.Gray).Y >= 128
+	}
+	var r image.Rectangle
+	bounds := img.Bounds()
+	background := isWhite(bounds.Min.X, bounds.Min.Y)
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			if isWhite(x, y) != background {
+				r = r.Union(image.Rect(x, y, x+1, y+1))
+			}
+		}
+	}
+	return r
 }
 
 func TestImagingGlobalsDeprecated(t *testing.T) {
