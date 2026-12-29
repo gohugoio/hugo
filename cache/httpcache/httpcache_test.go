@@ -15,6 +15,7 @@ package httpcache
 
 import (
 	"testing"
+	"time"
 
 	qt "github.com/frankban/quicktest"
 	"github.com/gohugoio/hugo/config"
@@ -70,4 +71,41 @@ func TestDecodeConfigInjectsDefaultAndCompiles(t *testing.T) {
 
 	_, err = cfg.Compile()
 	c.Assert(err, qt.IsNil)
+}
+
+func TestDecodeConfigPolls(t *testing.T) {
+	c := qt.New(t)
+
+	cfg, err := DecodeConfig(config.BaseConfig{}, map[string]any{
+		"polls": []map[string]any{
+			{"low": "10s", "high": "1m", "for": map[string]any{"includes": "**.json"}},
+			{},
+		},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(cfg.Polls, qt.DeepEquals, []PollConfig{
+		{Low: 10 * time.Second, High: time.Minute, For: GlobMatcher{Includes: []string{"**.json"}}},
+		{Disable: true, For: DefaultConfig.Cache.For},
+	})
+	c.Assert(cfg.Cache, qt.DeepEquals, DefaultConfig.Cache)
+}
+
+func TestDecodeConfigDoesNotShareDefaults(t *testing.T) {
+	c := qt.New(t)
+
+	for _, m := range []map[string]any{
+		nil,
+		{"respectcachecontrolnostoreinresponse": true},
+		{"polls": []map[string]any{{}}},
+	} {
+		cfg, err := DecodeConfig(config.BaseConfig{}, m)
+		c.Assert(err, qt.IsNil)
+		cfg.Cache.For.Excludes[0] = "foo"
+		cfg.Polls[0].Disable = false
+		if len(cfg.Polls[0].For.Includes) > 0 {
+			cfg.Polls[0].For.Includes[0] = "foo"
+		}
+		c.Assert(DefaultConfig.Cache.For.Excludes, qt.DeepEquals, []string{"**"})
+		c.Assert(DefaultConfig.Polls, qt.DeepEquals, []PollConfig{{Disable: true, For: GlobMatcher{Includes: []string{"**"}}}})
+	}
 }
