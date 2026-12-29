@@ -20,6 +20,15 @@ import (
 
 var needsCopyCache sync.Map // reflect.Type => bool
 
+// Clone returns a deep copy of v, for defaults that are used without Decode.
+//
+// Unexported fields, and pointers to types that have them, are not deep copied.
+// v must not contain cycles.
+func Clone[T any](v T) T {
+	deepCopy(reflect.ValueOf(&v).Elem())
+	return v
+}
+
 // deepCopy replaces the maps, slices and pointers reachable from v with copies.
 // v must be settable.
 //
