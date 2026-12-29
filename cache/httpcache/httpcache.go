@@ -205,9 +205,12 @@ func DecodeConfig(_ config.BaseConfig, m map[string]any) (Config, error) {
 		return defaults, nil
 	}
 
-	// The defaults are applied below: The includes and excludes in a GlobMatcher
-	// must not be combined with the defaults.
-	c, _, err := mapstruct.Decode(m, Config{})
+	// The defaults for Cache and Polls are applied below: The includes and excludes
+	// in a GlobMatcher must not be combined with the defaults.
+	base := defaults
+	base.Cache, base.Polls = Cache{}, nil
+
+	c, _, err := mapstruct.Decode(m, base)
 	if err != nil {
 		return c, err
 	}

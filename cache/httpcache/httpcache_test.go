@@ -109,3 +109,29 @@ func TestDecodeConfigDoesNotShareDefaults(t *testing.T) {
 		c.Assert(DefaultConfig.Polls, qt.DeepEquals, []PollConfig{{Disable: true, For: GlobMatcher{Includes: []string{"**"}}}})
 	}
 }
+
+func TestDecodeConfigRespectCacheControlDefaults(t *testing.T) {
+	c := qt.New(t)
+
+	for _, test := range []struct {
+		m                 map[string]any
+		request, response bool
+	}{
+		{nil, true, false},
+		{map[string]any{"respectcachecontrolnostoreinresponse": true}, true, true},
+		{map[string]any{"polls": []map[string]any{{"disable": true}}}, true, false},
+		{map[string]any{"respectcachecontrolnostoreinrequest": false}, false, false},
+	} {
+		cfg, err := DecodeConfig(config.BaseConfig{}, test.m)
+		c.Assert(err, qt.IsNil)
+		c.Assert(cfg.RespectCacheControlNoStoreInRequest, qt.Equals, test.request)
+		c.Assert(cfg.RespectCacheControlNoStoreInResponse, qt.Equals, test.response)
+	}
+
+	// The default excludes must not be added to these.
+	cfg, err := DecodeConfig(config.BaseConfig{}, map[string]any{
+		"cache": map[string]any{"for": map[string]any{"includes": []string{"**"}}},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(cfg.Cache.For, qt.DeepEquals, GlobMatcher{Includes: []string{"**"}})
+}
