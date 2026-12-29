@@ -1063,3 +1063,45 @@ ADD
 		})
 	}
 }
+
+func TestPagesFromGoTmplBuildOptions(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "section"]
+[[cascade]]
+[cascade.build]
+render = false
+[cascade.target]
+path = "/cascade"
+-- content/_content.gotmpl --
+{{ .AddPage (dict "path" "none") }}
+{{ .AddPage (dict "path" "cascade") }}
+{{ .AddPage (dict "path" "norender" "build" (dict "render" "never")) }}
+{{ .AddPage (dict "path" "norenderbool" "build" (dict "render" false)) }}
+{{ .AddPage (dict "path" "renderbool" "build" (dict "render" true "list" true)) }}
+{{ .AddPage (dict "path" "nolist" "build" (dict "list" "never")) }}
+{{ .AddPage (dict "path" "nolistbool" "build" (dict "list" false)) }}
+{{ .AddPage (dict "path" "noresources" "build" (dict "publishResources" false)) }}
+{{ range slice "nolist" "noresources" }}
+{{ $.AddResource (dict "path" (printf "%s/a.txt" .) "content" (dict "mediaType" "text/plain" "value" "a")) }}
+{{ end }}
+-- layouts/home.html --
+{{ range sort site.RegularPages "Path" }}{{ .Path }}|{{ end }}$
+-- layouts/page.html --
+{{ .Path }}
+`
+
+	b := hugolib.Test(t, files)
+
+	b.AssertFileContent("public/index.html", "\n/cascade|/none|/norender|/norenderbool|/noresources|/renderbool|$")
+	for path, rendered := range map[string]bool{
+		"none": true, "cascade": false, "norender": false, "norenderbool": false,
+		"renderbool": true, "nolist": true, "nolistbool": true, "noresources": true,
+	} {
+		b.AssertFileExists("public/"+path+"/index.html", rendered)
+	}
+	b.AssertFileExists("public/nolist/a.txt", true)
+	b.AssertFileExists("public/noresources/a.txt", false)
+}
