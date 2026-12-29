@@ -17,7 +17,6 @@ import (
 	"fmt"
 	"image"
 	"image/draw"
-	"strings"
 	"time"
 
 	"github.com/bep/imagemeta"
@@ -25,6 +24,7 @@ import (
 	"github.com/gohugoio/hugo/common/hmaps"
 	"github.com/gohugoio/hugo/common/htime"
 	"github.com/gohugoio/hugo/common/types"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/spf13/cast"
 )
 
@@ -34,6 +34,18 @@ var _ ImageMetaProvider = (*metaFilter)(nil)
 type ImageMetaProvider interface {
 	// MergeImageMeta merges its metadata into m, overwriting existing values.
 	MergeImageMeta(m *imagemeta.Meta)
+}
+
+// metaOptions holds the options that can be set in images.Meta.
+type metaOptions struct {
+	Copyright   string
+	Creator     string
+	Title       string
+	Description string
+
+	// An empty string means not set for these.
+	Date      any
+	Lat, Long any
 }
 
 type metaFilter struct {
@@ -54,56 +66,40 @@ func newMetaFilter(v any, loc *time.Location) filter {
 		}
 	}
 
-	var (
-		m         imagemeta.Meta
-		lat, long *float64
-		toString  = func(k string, v any) string {
-			s, err := cast.ToStringE(v)
-			if err != nil {
-				panic(fmt.Sprintf("invalid %s: %s", k, err))
-			}
-			return s
-		}
-		toFloat = func(k string, v any) *float64 {
-			if v == nil || v == "" {
-				return nil
-			}
-			f, err := cast.ToFloat64E(v)
-			if err != nil {
-				panic(fmt.Sprintf("invalid %s: %s", k, err))
-			}
-			return &f
-		}
-	)
+	var mo metaOptions
+	info, err := mapstruct.DecodeInto(opts, &mo)
+	if err != nil {
+		panic(fmt.Sprintf("invalid %s", err))
+	}
+	if len(info.Unknown) > 0 {
+		panic(fmt.Sprintf("unknown meta field %q, expected one of copyright, creator, title, description, date, lat, long", info.Unknown[0]))
+	}
 
-	for k, v := range opts {
-		k = strings.ToLower(k)
-		switch k {
-		case "copyright":
-			m.Copyright = toString(k, v)
-		case "creator":
-			m.Creator = toString(k, v)
-		case "title":
-			m.Title = toString(k, v)
-		case "description":
-			m.Description = toString(k, v)
-		case "date":
-			if v == nil || v == "" {
-				continue
-			}
-			t, err := htime.ToTimeInDefaultLocationE(v, loc)
-			if err != nil {
-				panic(fmt.Sprintf("invalid date: %s", err))
-			}
-			m.Date = t
-		case "lat":
-			lat = toFloat(k, v)
-		case "long":
-			long = toFloat(k, v)
-		default:
-			panic(fmt.Sprintf("unknown meta field %q, expected one of copyright, creator, title, description, date, lat, long", k))
+	m := imagemeta.Meta{
+		Copyright:   mo.Copyright,
+		Creator:     mo.Creator,
+		Title:       mo.Title,
+		Description: mo.Description,
+	}
+
+	if mo.Date != nil && mo.Date != "" {
+		m.Date, err = htime.ToTimeInDefaultLocationE(mo.Date, loc)
+		if err != nil {
+			panic(fmt.Sprintf("invalid date: %s", err))
 		}
 	}
+
+	toFloat := func(k string, v any) *float64 {
+		if v == nil || v == "" {
+			return nil
+		}
+		f, err := cast.ToFloat64E(v)
+		if err != nil {
+			panic(fmt.Sprintf("invalid %s: %s", k, err))
+		}
+		return &f
+	}
+	lat, long := toFloat("lat", mo.Lat), toFloat("long", mo.Long)
 
 	if (lat == nil) != (long == nil) {
 		panic("lat and long must be set together")

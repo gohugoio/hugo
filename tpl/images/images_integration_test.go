@@ -238,3 +238,75 @@ Image: {{ $img.RelPermalink }}
 
 	}
 }
+
+// Issue 15841
+func TestImagesTextReuseOptions(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "404", "section"]
+-- assets/font.ttf --
+sourcefilename: ../../media/testdata/resource.ttf
+-- assets/sunset.jpg --
+sourcefilename: ../../resources/testdata/sunset.jpg
+-- data/text.toml --
+Size = 24
+alignX = "center"
+-- content/_content.gotmpl --
+{{ range seq 50 }}{{ $.AddPage (dict "path" (printf "p%d" .) "title" "P") }}{{ end }}
+-- layouts/page.html --
+{{ $f := images.Text .Title hugo.Data.text }}{{ hugo.Data.text.alignX }}|
+-- layouts/home.html --
+{{ $img := (resources.Get "sunset.jpg").Resize "100x" }}
+{{ $font := resources.Get "font.ttf" }}
+{{ $lower := dict "size" 24 "font" $font "color" "#ff0000" "x" 5 "aligny" "top" }}
+{{ $mixed := dict "Size" 24 "Font" $font "alignX" "center" }}
+{{ range slice $lower $mixed }}
+{{ $r1 := $img.Filter (images.Text "T" .) }}
+{{ $r2 := $img.Filter (images.Text "T" .) }}
+Same: {{ eq $r1.RelPermalink $r2.RelPermalink }}|{{ $r1.RelPermalink }}|
+{{ end }}
+Keys: {{ range $k, $v := $mixed }}{{ $k }} {{ end }}|
+{{ $r := $img.Filter (images.Text "T" (dict "foo" "bar" "size" "24")) }}Unknown: {{ $r.RelPermalink }}|
+`
+
+	b := hugolib.Test(t, files)
+
+	// The hashes must be stable between Hugo versions, or all of these images will be processed again.
+	b.AssertFileContent("public/index.html",
+		"Same: true|/sunset_hu_b50d59f154df7318.jpg|",
+		"Same: true|/sunset_hu_93457ecd457b36aa.jpg|",
+		"Unknown: /sunset_hu_a8a662aaf6b2bb5c.jpg|",
+		"Keys: Font Size alignX |",
+	)
+	b.AssertFileContent("public/p1/index.html", "center|")
+	b.AssertFileContent("public/p50/index.html", "center|")
+}
+
+func TestImagesTextInvalidOptions(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		opts string
+		want string
+	}{
+		{`(dict "font" (resources.Get "missing.ttf"))`, `invalid text font source`},
+		{`(dict "font" "arial")`, `invalid text font source: string`},
+		{`(dict "alignX" "middle")`, `alignx must be one of left, center, right`},
+		{`(dict "aligny" "middle")`, `aligny must be one of top, center, bottom`},
+		{`(dict "size" "big")`, `invalid text options: size: cannot convert big`},
+		{`(dict "size" 1 "Size" 2)`, `invalid text options: Size: the keys "Size" and "size" set the same option`},
+		{`"not a map"`, `invalid text options`},
+	} {
+		t.Run(test.want, func(t *testing.T) {
+			t.Parallel()
+			files := `
+-- layouts/home.html --
+{{ $f := images.Text "T" ` + test.opts + ` }}
+`
+			_, err := hugolib.TestE(t, files)
+			qt.Assert(t, err, qt.ErrorMatches, `(?s).*`+test.want+`.*`)
+		})
+	}
+}
