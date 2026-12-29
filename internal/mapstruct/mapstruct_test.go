@@ -225,6 +225,31 @@ func TestDecodeDoesNotShareDefaults(t *testing.T) {
 	c.Assert(defaults, eq, newConfig())
 }
 
+func TestDecodeInto(t *testing.T) {
+	t.Parallel()
+	c := qt.New(t)
+
+	dst := newDefaults()
+	oldMap, oldPtr, oldSlice := dst.Map, dst.ChildPtr, dst.Strings
+	info, err := DecodeInto(map[any]any{"map": m{"b": 2}, "childptr": m{"name": "b"}, "strings": "c", "foo": 1}, &dst)
+	c.Assert(err, qt.IsNil)
+	c.Assert(info.Unknown, qt.DeepEquals, []string{"foo"})
+	c.Assert(dst.Map, qt.DeepEquals, m{"a": 1, "b": 2})
+	c.Assert(dst.ChildPtr, qt.DeepEquals, &child{"b", 1})
+	c.Assert(dst.Strings, qt.DeepEquals, []string{"c"})
+	c.Assert(dst.Int, qt.Equals, 32)
+
+	c.Assert(oldMap, qt.DeepEquals, m{"a": 1})
+	c.Assert(oldPtr, qt.DeepEquals, &child{"a", 1})
+	c.Assert(oldSlice, qt.DeepEquals, []string{"a", "b"})
+
+	_, err = DecodeInto(nil, &dst)
+	c.Assert(err, qt.IsNil)
+
+	_, err = DecodeInto("foo", &dst)
+	c.Assert(err, qt.ErrorMatches, `cannot convert foo \(type string\) to mapstruct.parent`)
+}
+
 func TestDecodeErrors(t *testing.T) {
 	t.Parallel()
 

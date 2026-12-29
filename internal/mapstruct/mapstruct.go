@@ -98,10 +98,21 @@ func Decode[T any](m map[string]any, defaults T, renames ...Rename) (T, Info, er
 		return Clone(defaults), Info{}, err
 	}
 
-	slices.Sort(d.info.Unknown)
-	slices.Sort(d.info.Truncated)
+	return result, d.sortedInfo(), nil
+}
 
-	return result, d.info, nil
+// DecodeInto decodes v, typically a map, into dst. This is for values owned by the
+// caller, e.g. a page's configuration. Use Decode if there are shared defaults.
+//
+// The values set in dst are overlaid with the values in v. Maps, slices and pointers in
+// dst are replaced, not modified. On error, dst may be partially decoded.
+func DecodeInto[T any](v any, dst *T) (Info, error) {
+	var d decoder
+	d.decode(reflect.ValueOf(dst).Elem(), v, false)
+	if err := d.err(); err != nil {
+		return Info{}, err
+	}
+	return d.sortedInfo(), nil
 }
 
 var (
@@ -137,6 +148,12 @@ type decoder struct {
 	errs []*pathError
 }
 
+func (d *decoder) sortedInfo() Info {
+	slices.Sort(d.info.Unknown)
+	slices.Sort(d.info.Truncated)
+	return d.info
+}
+
 func (d *decoder) err() error {
 	if len(d.errs) == 0 {
 		return nil
@@ -161,6 +178,9 @@ func (d *decoder) failConvert(dst, src reflect.Value) {
 }
 
 func (d *decoder) pathString() string {
+	if len(d.path) == 1 && d.path[0].key != "" {
+		return d.path[0].key
+	}
 	var sb strings.Builder
 	for _, e := range d.path {
 		if e.key == "" {
