@@ -656,6 +656,7 @@ func (ps *pageState) setMetaPostParams() error {
 	if isContentAdapter {
 		// The content adapter data will be decoded on top of these.
 		pm.pageConfig.Build = pagemeta.DefaultBuildConfig
+		pm.pageConfig.Sitemap = ps.s.conf.Sitemap
 		if err := pm.pageConfig.Compile(pm.pageConfigSource, ps.s.Log, ps.s.conf.OutputFormats.Config); err != nil {
 			return err
 		}
