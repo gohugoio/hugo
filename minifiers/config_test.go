@@ -195,7 +195,11 @@ func TestDecodeConfigDoesNotMutateDefault(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 	c.Assert(conf.Tdewolff.SVG.KeepNamespaces, qt.DeepEquals, []string{"foo"})
 
-	conf, err = minifiers.DecodeConfig(nil)
-	c.Assert(err, qt.IsNil)
-	c.Assert(conf.Tdewolff.SVG.KeepNamespaces, qt.DeepEquals, []string{"", "x-bind"})
+	for range 2 {
+		conf, err = minifiers.DecodeConfig(nil)
+		c.Assert(err, qt.IsNil)
+		c.Assert(conf.Tdewolff.SVG.KeepNamespaces, qt.DeepEquals, []string{"", "x-bind"})
+		// Changes to the decoded config must not leak either.
+		conf.Tdewolff.SVG.KeepNamespaces[0] = "foo"
+	}
 }

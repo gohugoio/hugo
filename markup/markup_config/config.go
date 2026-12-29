@@ -58,13 +58,7 @@ func (c *Config) Init() error {
 }
 
 func Decode(cfg config.Provider) (conf Config, err error) {
-	conf = Default
-
-	m := cfg.GetStringMap("markup")
-	if m == nil {
-		return
-	}
-	m = hmaps.CleanConfigStringMap(m)
+	m := hmaps.CleanConfigStringMap(cfg.GetStringMap("markup"))
 
 	conf, _, err = mapstruct.Decode(m, Default)
 	if err != nil {

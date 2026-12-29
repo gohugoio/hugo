@@ -15,6 +15,7 @@ package mapstruct
 
 import (
 	"errors"
+	"regexp"
 	"testing"
 	"time"
 
@@ -151,6 +152,70 @@ func TestDecode(t *testing.T) {
 			c.Assert(got, eq, want)
 			c.Assert(defaults, eq, newDefaults())
 		})
+	}
+}
+
+type embeddedUnexported struct {
+	Strings []string
+}
+
+func TestDecodeDoesNotShareDefaults(t *testing.T) {
+	t.Parallel()
+	c := qt.New(t)
+
+	type config struct {
+		embeddedUnexported `mapstructure:",squash"`
+
+		Map       m
+		NilMap    m
+		EmptyMap  m
+		NilSlice  []string
+		SliceMaps []m
+		MapSlices map[string][]string
+		Array     [1][]string
+		Any       any
+		Ptr       *child
+		Children  []child
+		Re        *regexp.Regexp
+		Int       int
+	}
+
+	re := regexp.MustCompile("a")
+
+	newConfig := func() config {
+		return config{
+			embeddedUnexported: embeddedUnexported{Strings: []string{"a"}},
+			Map:                m{"a": m{"b": []any{"c"}}},
+			EmptyMap:           m{},
+			SliceMaps:          []m{{"a": "b"}},
+			MapSlices:          map[string][]string{"a": {"b"}},
+			Array:              [1][]string{{"a"}},
+			Any:                []string{"a"},
+			Ptr:                &child{Name: "a"},
+			Children:           []child{{Name: "a"}},
+			Re:                 re,
+		}
+	}
+
+	eq := qt.CmpEquals(cmp.AllowUnexported(config{}), cmp.Comparer(func(a, b *regexp.Regexp) bool { return a == b }))
+
+	for _, input := range []m{nil, {}, {"int": 0}, {"int": "fail"}} {
+		defaults := newConfig()
+		got, _, err := Decode(input, defaults)
+		c.Assert(err != nil, qt.Equals, input["int"] == "fail")
+		c.Assert(got, eq, newConfig())
+
+		got.Strings[0] = "x"
+		got.Map["a"].(m)["b"].([]any)[0] = "x"
+		got.EmptyMap["x"] = "x"
+		got.SliceMaps[0]["a"] = "x"
+		got.MapSlices["a"][0] = "x"
+		got.Array[0][0] = "x"
+		got.Any.([]string)[0] = "x"
+		got.Ptr.Name = "x"
+		got.Children[0].Name = "x"
+
+		c.Assert(defaults, eq, newConfig())
 	}
 }
 
