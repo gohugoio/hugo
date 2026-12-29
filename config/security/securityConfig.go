@@ -21,17 +21,15 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
-	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/gohugoio/hugo/common/herrors"
-	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/config"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/parser"
 	"github.com/gohugoio/hugo/parser/metadecoders"
-	"github.com/mitchellh/mapstructure"
 )
 
 const securityConfigKey = "security"
@@ -415,29 +413,9 @@ func (c Config) ToSecurityMap() map[string]any {
 
 // DecodeConfig creates a privacy Config from a given Hugo configuration.
 func DecodeConfig(cfg config.Provider) (Config, error) {
-	sc := DefaultConfig
-	// Deep copy slices to prevent mapstructure from mutating DefaultConfig.
-	sc.Node.Permissions.AllowRead = slices.Clone(sc.Node.Permissions.AllowRead)
-	sc.Node.Permissions.AllowWrite = slices.Clone(sc.Node.Permissions.AllowWrite)
-	sc.Node.Permissions.AllowAddons = slices.Clone(sc.Node.Permissions.AllowAddons)
-	sc.Node.Permissions.AllowWorker = slices.Clone(sc.Node.Permissions.AllowWorker)
-	sc.Node.Permissions.AllowChildProcess = slices.Clone(sc.Node.Permissions.AllowChildProcess)
-	if cfg.IsSet(securityConfigKey) {
-		m := cfg.GetStringMap(securityConfigKey)
-		dec, err := mapstructure.NewDecoder(
-			&mapstructure.DecoderConfig{
-				WeaklyTypedInput: true,
-				Result:           &sc,
-				DecodeHook:       stringSliceToWhitelistHook(),
-			},
-		)
-		if err != nil {
-			return sc, err
-		}
-
-		if err = dec.Decode(m); err != nil {
-			return sc, err
-		}
+	sc, _, err := mapstruct.Decode(cfg.GetStringMap(securityConfigKey), DefaultConfig)
+	if err != nil {
+		return sc, err
 	}
 
 	if !sc.EnableInlineShortcodes {
@@ -446,22 +424,6 @@ func DecodeConfig(cfg config.Provider) (Config, error) {
 	}
 
 	return sc, nil
-}
-
-func stringSliceToWhitelistHook() mapstructure.DecodeHookFuncType {
-	return func(
-		f reflect.Type,
-		t reflect.Type,
-		data any,
-	) (any, error) {
-		if t != reflect.TypeFor[Whitelist]() {
-			return data, nil
-		}
-
-		wl := types.ToStringSlicePreserveString(data)
-
-		return NewWhitelist(wl...)
-	}
 }
 
 // AccessDeniedError represents a security policy conflict.

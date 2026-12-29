@@ -19,7 +19,9 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/hugofs/hglob"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 )
 
 const acceptNoneKeyword = "none"
@@ -38,6 +40,16 @@ type Whitelist struct {
 
 	// Store this for debugging/error reporting.
 	patternsStrings []string
+}
+
+var _ mapstruct.Unmarshaler = (*Whitelist)(nil)
+
+// UnmarshalMapstruct is for internal use only.
+func (w *Whitelist) UnmarshalMapstruct(v any) (err error) {
+	// Note that values that cannot be converted to strings end up as a
+	// whitelist that accepts none.
+	*w, err = NewWhitelist(types.ToStringSlicePreserveString(v)...)
+	return
 }
 
 // MarshalJSON is for internal use only.
