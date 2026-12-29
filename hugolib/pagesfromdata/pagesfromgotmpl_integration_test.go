@@ -1105,3 +1105,28 @@ path = "/cascade"
 	b.AssertFileExists("public/nolist/a.txt", true)
 	b.AssertFileExists("public/noresources/a.txt", false)
 }
+
+func TestPagesFromGoTmplSitemapDefaults(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ["taxonomy", "term", "rss", "section"]
+[sitemap]
+priority = 0.7
+changeFreq = "daily"
+-- content/_content.gotmpl --
+{{ .AddPage (dict "path" "p1") }}
+{{ .AddPage (dict "path" "p2" "sitemap" (dict "changefreq" "weekly")) }}
+{{ .AddPage (dict "path" "p3" "sitemap" (dict "disable" true)) }}
+-- layouts/home.html --
+{{ range sort site.RegularPages "Path" }}{{ .Path }}|{{ .Sitemap.ChangeFreq }}|{{ .Sitemap.Priority }}|{{ .Sitemap.Disable }}${{ end }}
+-- layouts/page.html --
+{{ .Path }}
+`
+
+	b := hugolib.Test(t, files)
+
+	b.AssertFileContent("public/index.html", "/p1|daily|0.7|false$/p2|weekly|0.7|false$/p3|daily|0.7|true$")
+	b.AssertFileContent("public/sitemap.xml", "/p1/", "/p2/", "! /p3/", "! <priority>0</priority>")
+}
