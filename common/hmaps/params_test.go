@@ -199,3 +199,17 @@ func TestSetNestedParamIfNotSet(t *testing.T) {
 		},
 	})
 }
+
+func TestPrepareParamsCloneMixedCaseWins(t *testing.T) {
+	c := qt.New(t)
+
+	// Map iteration order is random.
+	for range 50 {
+		m := Params{"foobar": "lower", "fooBar": "mixed", "Nested": map[string]any{"a": 1, "A": 2}}
+		want := Params{"foobar": "mixed", "nested": Params{"a": 2}}
+		c.Assert(PrepareParamsClone(m), qt.DeepEquals, want)
+		c.Assert(m, qt.DeepEquals, Params{"foobar": "lower", "fooBar": "mixed", "Nested": map[string]any{"a": 1, "A": 2}})
+		PrepareParams(m)
+		c.Assert(m, qt.DeepEquals, want)
+	}
+}
