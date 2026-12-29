@@ -31,7 +31,7 @@ import (
 	"github.com/gohugoio/hugo/langs"
 
 	"github.com/gohugoio/hugo/config"
-	"github.com/mitchellh/mapstructure"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 )
 
 const WorkspaceDisabled = "off"
@@ -179,7 +179,7 @@ func DecodeConfig(logger logg.Logger, cfg config.Provider) (Config, error) {
 }
 
 func decodeConfig(logger logg.Logger, cfg config.Provider, pathReplacements map[string]string) (Config, error) {
-	c := DefaultModuleConfig
+	c := mapstruct.Clone(DefaultModuleConfig)
 	c.replacementsMap = pathReplacements
 
 	if cfg == nil {
@@ -191,7 +191,7 @@ func decodeConfig(logger logg.Logger, cfg config.Provider, pathReplacements map[
 
 	if moduleSet {
 		m := cfg.GetStringMap("module")
-		if err := mapstructure.WeakDecode(m, &c); err != nil {
+		if _, err := mapstruct.DecodeInto(m, &c); err != nil {
 			return c, err
 		}
 

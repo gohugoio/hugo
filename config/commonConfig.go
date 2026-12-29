@@ -17,7 +17,6 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
-	"slices"
 	"sort"
 	"strings"
 
@@ -30,7 +29,7 @@ import (
 	"github.com/gohugoio/hugo/hugofs/hglob"
 
 	"github.com/gohugoio/hugo/common/herrors"
-	"github.com/mitchellh/mapstructure"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/spf13/cast"
 )
 
@@ -171,13 +170,6 @@ func (w BuildStats) Enabled() bool {
 	return !w.DisableTags || !w.DisableClasses || !w.DisableIDs
 }
 
-func (b BuildConfig) clone() BuildConfig {
-	b.CacheBusters = slices.Clone(b.CacheBusters)
-	b.CleanDestinationDir.KeepFiles = slices.Clone(b.CleanDestinationDir.KeepFiles)
-	b.CleanDestinationDir.KeepDirs = slices.Clone(b.CleanDestinationDir.KeepDirs)
-	return b
-}
-
 func (b BuildConfig) UseResourceCache(err error) bool {
 	if b.UseResourceCacheWhen == "never" {
 		return false
@@ -227,7 +219,7 @@ func (b *BuildConfig) CompileConfig(logger loggers.Logger) error {
 func DecodeBuildConfig(cfg Provider) BuildConfig {
 	m := cfg.GetStringMap("build")
 
-	b := defaultBuild.clone()
+	b := mapstruct.Clone(defaultBuild)
 	if m == nil {
 		return b
 	}
@@ -239,7 +231,7 @@ func DecodeBuildConfig(cfg Provider) BuildConfig {
 		}
 	}
 
-	err := mapstructure.WeakDecode(m, &b)
+	_, err := mapstruct.DecodeInto(m, &b)
 	if err != nil {
 		return b
 	}
@@ -266,7 +258,7 @@ type SitemapConfig struct {
 }
 
 func DecodeSitemap(prototype SitemapConfig, input map[string]any) (SitemapConfig, error) {
-	err := mapstructure.WeakDecode(input, &prototype)
+	_, err := mapstruct.DecodeInto(input, &prototype)
 	return prototype, err
 }
 
@@ -511,7 +503,7 @@ const (
 func DecodeServer(cfg Provider) (Server, error) {
 	s := &Server{}
 
-	_ = mapstructure.WeakDecode(cfg.GetStringMap("server"), s)
+	_, _ = mapstruct.DecodeInto(cfg.GetStringMap("server"), s)
 
 	for i, redir := range s.Redirects {
 		redir.To = strings.TrimSuffix(redir.To, "index.html")

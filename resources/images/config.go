@@ -26,8 +26,8 @@ import (
 	"github.com/gohugoio/hugo/common/hashing"
 	"github.com/gohugoio/hugo/common/hmaps"
 	"github.com/gohugoio/hugo/config"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/media"
-	"github.com/mitchellh/mapstructure"
 
 	"github.com/gohugoio/gift"
 )
@@ -206,7 +206,7 @@ func DecodeConfig(in map[string]any) (*config.ConfigNamespace[ImagingConfig, Ima
 			},
 		}
 
-		if err := mapstructure.Decode(m, &i.Imaging); err != nil {
+		if _, err := mapstruct.DecodeInto(m, &i.Imaging); err != nil {
 			return i, nil, err
 		}
 

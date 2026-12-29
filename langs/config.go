@@ -23,7 +23,7 @@ import (
 	"github.com/gohugoio/hugo/common/paths"
 	"github.com/gohugoio/hugo/common/predicate"
 	"github.com/gohugoio/hugo/config"
-	"github.com/mitchellh/mapstructure"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 )
 
 // LanguageConfig holds the configuration for a single language.
@@ -248,7 +248,7 @@ func DecodeConfig(defaultContentLanguage, rootLocale, rootLanguageCode string, d
 	v, err := config.DecodeNamespace[map[string]LanguageConfig](m, func(in any) (LanguagesInternal, any, error) {
 		var languages LanguagesInternal
 		var conf map[string]LanguageConfig
-		if err := mapstructure.Decode(m, &conf); err != nil {
+		if _, err := mapstruct.DecodeInto(m, &conf); err != nil {
 			return languages, nil, err
 		}
 		languages.LanguageConfigs = conf

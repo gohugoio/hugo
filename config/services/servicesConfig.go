@@ -15,7 +15,7 @@ package services
 
 import (
 	"github.com/gohugoio/hugo/config"
-	"github.com/mitchellh/mapstructure"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 )
 
 const (
@@ -78,7 +78,7 @@ type RSS struct {
 func DecodeConfig(cfg config.Provider) (c Config, err error) {
 	m := cfg.GetStringMap(servicesConfigKey)
 
-	err = mapstructure.WeakDecode(m, &c)
+	_, err = mapstruct.DecodeInto(m, &c)
 
 	// Keep backwards compatibility.
 	if c.GoogleAnalytics.ID == "" {

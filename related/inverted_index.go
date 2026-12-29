@@ -36,7 +36,7 @@ import (
 	"github.com/spf13/cast"
 
 	"github.com/gohugoio/hugo/common/types"
-	"github.com/mitchellh/mapstructure"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 )
 
 const (
@@ -653,7 +653,7 @@ func DecodeConfig(m hmaps.Params) (Config, error) {
 
 	var c Config
 
-	if err := mapstructure.WeakDecode(m, &c); err != nil {
+	if _, err := mapstruct.DecodeInto(m, &c); err != nil {
 		return c, err
 	}
 

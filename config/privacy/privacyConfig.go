@@ -15,7 +15,7 @@ package privacy
 
 import (
 	"github.com/gohugoio/hugo/config"
-	"github.com/mitchellh/mapstructure"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 )
 
 const privacyConfigKey = "privacy"
@@ -100,7 +100,7 @@ type X struct {
 func DecodeConfig(cfg config.Provider) (pc Config, err error) {
 	pc.GoogleAnalytics.RespectDoNotTrack = true
 	m := cfg.GetStringMap(privacyConfigKey)
-	err = mapstructure.WeakDecode(m, &pc)
+	_, err = mapstruct.DecodeInto(m, &pc)
 
 	return
 }
