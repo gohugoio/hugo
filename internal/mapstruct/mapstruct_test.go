@@ -217,6 +217,12 @@ func TestDecodeDoesNotShareDefaults(t *testing.T) {
 
 		c.Assert(defaults, eq, newConfig())
 	}
+
+	defaults := newConfig()
+	got := Clone(defaults)
+	c.Assert(got, eq, defaults)
+	got.Map["a"].(m)["b"].([]any)[0] = "x"
+	c.Assert(defaults, eq, newConfig())
 }
 
 func TestDecodeErrors(t *testing.T) {
@@ -240,7 +246,7 @@ func TestDecodeErrors(t *testing.T) {
 		{"duplicate keys", m{"int": 1, "Int": 2}, `Int: the keys "Int" and "int" set the same option`},
 		{"rune too long", m{"comma": ";;"}, `comma: expected exactly one character, got ";;"`},
 		{"rune empty", m{"comma": ""}, `comma: expected exactly one character, got ""`},
-		{"duration", m{"dur": "x"}, `dur: cannot convert x .*`},
+		{"duration", m{"dur": "10"}, `dur: time: missing unit in duration "10"`},
 		{"unmarshaler", m{"shorthand": 1}, `shorthand: no numbers`},
 	} {
 		t.Run(test.name, func(t *testing.T) {

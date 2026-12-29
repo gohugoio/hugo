@@ -85,22 +85,17 @@ type Info struct {
 // Decode returns a deep copy of defaults overlaid with the values in m. On error,
 // a copy of defaults is returned.
 //
-// Unexported fields in defaults, and pointers to types that have them, are not deep
-// copied. The defaults must not contain cycles.
-//
-// Note that values decoded into fields of type any are shared with m.
+// See Clone for how the defaults are copied. Note that values decoded into fields of type any are shared with m.
 func Decode[T any](m map[string]any, defaults T, renames ...Rename) (T, Info, error) {
 	var d decoder
 	m = d.applyRenames(m, renames)
 
-	result := defaults
-	deepCopy(reflect.ValueOf(&result).Elem())
+	result := Clone(defaults)
 	d.decode(reflect.ValueOf(&result).Elem(), m, false)
 
 	if err := d.err(); err != nil {
 		// The result may be partially decoded.
-		deepCopy(reflect.ValueOf(&defaults).Elem())
-		return defaults, Info{}, err
+		return Clone(defaults), Info{}, err
 	}
 
 	slices.Sort(d.info.Unknown)
@@ -494,17 +489,21 @@ func (d *decoder) decodeInt(dst, src reflect.Value) {
 			i = 1
 		}
 	case src.Kind() == reflect.String:
-		var err error
 		if dst.Type() == durationType {
-			var dur time.Duration
-			dur, err = time.ParseDuration(src.String())
+			dur, err := time.ParseDuration(src.String())
+			if err != nil {
+				// This explains what is wrong, e.g. a missing unit.
+				d.fail(err)
+				return
+			}
 			i = int64(dur)
 		} else if src.String() != "" {
+			var err error
 			i, err = strconv.ParseInt(src.String(), 0, 64)
-		}
-		if err != nil {
-			d.failConvert(dst, src)
-			return
+			if err != nil {
+				d.failConvert(dst, src)
+				return
+			}
 		}
 	default:
 		d.failConvert(dst, src)
