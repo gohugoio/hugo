@@ -14,6 +14,7 @@
 package images
 
 import (
+	"errors"
 	"image"
 	"image/color"
 	"image/draw"
@@ -31,15 +32,45 @@ import (
 
 var _ gift.Filter = (*textFilter)(nil)
 
+// Keep these fields unexported, any exported field will be part of the filter's hash.
 type textFilter struct {
-	text        string
-	color       color.Color
-	x, y        int
-	alignx      string
-	aligny      string
-	size        float64
-	linespacing int
-	fontSource  hugio.ReadSeekCloserProvider
+	text       string
+	color      color.Color
+	fontSource hugio.ReadSeekCloserProvider
+	opts       textOptions
+}
+
+// textOptions holds the options that can be set in images.Text, except font.
+type textOptions struct {
+	Color       any
+	Size        float64
+	X, Y        int
+	AlignX      string
+	AlignY      string
+	LineSpacing int
+}
+
+var defaultTextOptions = textOptions{
+	Size:        20,
+	X:           10,
+	Y:           10,
+	AlignX:      "left",
+	AlignY:      "top",
+	LineSpacing: 2,
+}
+
+func (o textOptions) validate() error {
+	switch o.AlignX {
+	case "left", "center", "right":
+	default:
+		return errors.New("alignx must be one of left, center, right")
+	}
+	switch o.AlignY {
+	case "top", "center", "bottom":
+	default:
+		return errors.New("aligny must be one of top, center, bottom")
+	}
+	return nil
 }
 
 func (f textFilter) Draw(dst draw.Image, src image.Image, options *gift.Options) {
@@ -63,7 +94,7 @@ func (f textFilter) Draw(dst draw.Image, src image.Image, options *gift.Options)
 
 	// Set font options
 	face, err := opentype.NewFace(otf, &opentype.FaceOptions{
-		Size:    f.size,
+		Size:    f.opts.Size,
 		DPI:     72,
 		Hinting: font.HintingNone,
 	})
@@ -82,13 +113,13 @@ func (f textFilter) Draw(dst draw.Image, src image.Image, options *gift.Options)
 	maxWidth := dst.Bounds().Dx() - 20
 
 	var availableWidth int
-	switch f.alignx {
+	switch f.opts.AlignX {
 	case "right":
-		availableWidth = f.x
+		availableWidth = f.opts.X
 	case "center":
-		availableWidth = min((maxWidth-f.x), f.x) * 2
+		availableWidth = min((maxWidth-f.opts.X), f.opts.X) * 2
 	case "left":
-		availableWidth = maxWidth - f.x
+		availableWidth = maxWidth - f.opts.X
 	}
 
 	fontHeight := face.Metrics().Ascent.Ceil()
@@ -112,11 +143,11 @@ func (f textFilter) Draw(dst draw.Image, src image.Image, options *gift.Options)
 		finalLines = append(finalLines, currentLine)
 	}
 	// Total height of the text from the top of the first line to the baseline of the last line
-	totalHeight := len(finalLines)*fontHeight + (len(finalLines)-1)*f.linespacing
+	totalHeight := len(finalLines)*fontHeight + (len(finalLines)-1)*f.opts.LineSpacing
 
 	// Correct y position based on font and size
-	y := f.y + fontHeight
-	switch f.aligny {
+	y := f.opts.Y + fontHeight
+	switch f.opts.AlignY {
 	case "top":
 		// Do nothing
 	case "center":
@@ -130,18 +161,18 @@ func (f textFilter) Draw(dst draw.Image, src image.Image, options *gift.Options)
 		line = strings.TrimSpace(line)
 		strWidth := font.MeasureString(face, line)
 		var x int
-		switch f.alignx {
+		switch f.opts.AlignX {
 		case "right":
-			x = f.x - strWidth.Ceil()
+			x = f.opts.X - strWidth.Ceil()
 		case "center":
-			x = f.x - (strWidth.Ceil() / 2)
+			x = f.opts.X - (strWidth.Ceil() / 2)
 
 		case "left":
-			x = f.x
+			x = f.opts.X
 		}
 		d.Dot = fixed.P(x, y)
 		d.DrawString(line)
-		y = y + fontHeight + f.linespacing
+		y = y + fontHeight + f.opts.LineSpacing
 	}
 }
 

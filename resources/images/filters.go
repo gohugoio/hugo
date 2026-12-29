@@ -22,6 +22,7 @@ import (
 
 	"github.com/gohugoio/hugo/common/hmaps"
 	"github.com/gohugoio/hugo/common/hugio"
+	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/resources/resource"
 	"github.com/makeworld-the-better-one/dither/v2"
@@ -95,70 +96,63 @@ func (*Filters) Opacity(opacity any) gift.Filter {
 // Text creates a filter that draws text with the given options.
 func (*Filters) Text(text string, options ...any) gift.Filter {
 	tf := textFilter{
-		text:        text,
-		color:       color.White,
-		size:        20,
-		x:           10,
-		y:           10,
-		alignx:      "left",
-		aligny:      "top",
-		linespacing: 2,
+		text:  text,
+		color: color.White,
+		opts:  defaultTextOptions,
 	}
 
-	var opt hmaps.Params
+	// The hash is created from the options passed in and not from textOptions,
+	// so that adding a new option does not change the hash of existing images.
+	var hashOpts hmaps.Params
+
 	if len(options) > 0 {
-		opt = hmaps.MustToParamsAndPrepare(options[0])
-		for option, v := range opt {
-			switch option {
-			case "color":
-				if color, ok, _ := ToColorGo(v); ok {
-					tf.color = color
-				}
-			case "size":
-				tf.size = cast.ToFloat64(v)
-			case "x":
-				tf.x = cast.ToInt(v)
-			case "y":
-				tf.y = cast.ToInt(v)
-			case "alignx":
-				tf.alignx = cast.ToString(v)
-				if tf.alignx != "left" && tf.alignx != "center" && tf.alignx != "right" {
-					panic("alignx must be one of left, center, right")
-				}
-			case "aligny":
-				tf.aligny = cast.ToString(v)
-				if tf.aligny != "top" && tf.aligny != "center" && tf.aligny != "bottom" {
-					panic("aligny must be one of top, center, bottom")
-				}
-
-			case "linespacing":
-				tf.linespacing = cast.ToInt(v)
-			case "font":
-				if err, ok := v.(error); ok {
-					panic(fmt.Sprintf("invalid font source: %s", err))
-				}
-				fontSource, ok1 := v.(hugio.ReadSeekCloserProvider)
-				identifier, ok2 := v.(resource.Identifier)
-
-				if !(ok1 && ok2) {
-					panic(fmt.Sprintf("invalid text font source: %T", v))
-				}
-
-				tf.fontSource = fontSource
-
-				// The input value isn't hashable and will not make a stable key.
-				// Replace it with a string in the map used as basis for the
-				// hash string.
-				opt["font"] = identifier.Key()
-
+		var m map[string]any
+		if !types.IsNil(options[0]) {
+			var err error
+			m, err = hmaps.ToStringMapE(options[0])
+			if err != nil {
+				panic(fmt.Sprintf("invalid text options: %s", err))
 			}
+		}
+
+		if _, err := mapstruct.DecodeInto(m, &tf.opts); err != nil {
+			panic(fmt.Sprintf("invalid text options: %s", err))
+		}
+		if err := tf.opts.validate(); err != nil {
+			panic(err.Error())
+		}
+
+		if c, ok, _ := ToColorGo(tf.opts.Color); ok {
+			tf.color = c
+		}
+
+		// The map may be shared, so do not modify it.
+		hashOpts = hmaps.PrepareParamsClone(m)
+
+		// This is not in textOptions because nil, e.g. a font that was not found,
+		// must be an error and not the default font.
+		// Note that a resource is hashed by its key.
+		if v, found := hashOpts["font"]; found {
+			tf.fontSource = toFontSource(v)
 		}
 	}
 
 	return filter{
-		Options: newFilterOpts(text, opt),
+		Options: newFilterOpts(text, hashOpts),
 		Filter:  tf,
 	}
+}
+
+func toFontSource(v any) hugio.ReadSeekCloserProvider {
+	if err, ok := v.(error); ok {
+		panic(fmt.Sprintf("invalid font source: %s", err))
+	}
+	fontSource, ok1 := v.(hugio.ReadSeekCloserProvider)
+	_, ok2 := v.(resource.Identifier)
+	if !(ok1 && ok2) {
+		panic(fmt.Sprintf("invalid text font source: %T", v))
+	}
+	return fontSource
 }
 
 // Padding creates a filter that resizes the image canvas without resizing the
