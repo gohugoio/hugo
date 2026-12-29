@@ -16,14 +16,13 @@ package minifiers
 import (
 	encjson "encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/gohugoio/hugo/common/hmaps"
 	"github.com/gohugoio/hugo/common/hugo"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/spf13/cast"
 
-	"github.com/mitchellh/mapstructure"
 	"github.com/tdewolff/minify/v2/css"
 	"github.com/tdewolff/minify/v2/html"
 	"github.com/tdewolff/minify/v2/js"
@@ -111,89 +110,45 @@ var defaultConfig = MinifyConfig{
 	Tdewolff: defaultTdewolffConfig,
 }
 
-func DecodeConfig(v any) (conf MinifyConfig, err error) {
-	conf = defaultConfig
-	// Clone the slice to prevent mapstructure from mutating defaultConfig.
-	conf.Tdewolff.SVG.KeepNamespaces = slices.Clone(conf.Tdewolff.SVG.KeepNamespaces)
+// Options renamed upstream.
+var renames = []mapstruct.Rename{
+	// Renamed in tdewolff/minify v2.7.0.
+	// https://github.com/tdewolff/minify/commit/2fed4401348ce36bd6c20e77335a463e69d94386
+	{Old: "tdewolff.css.decimals", New: "tdewolff.css.precision", Convert: decimalsToPrecision},
+	{Old: "tdewolff.svg.decimals", New: "tdewolff.svg.precision", Convert: decimalsToPrecision},
+	// Renamed in tdewolff/minify v2.20.13.
+	// https://github.com/tdewolff/minify/commit/342cbc1974162db0ad3327f7a42a623b2cd3ebbc
+	{Old: "tdewolff.html.keepconditionalcomments", New: "tdewolff.html.keepspecialcomments"},
+	// Deprecated in favor of Version in tdewolff/minify v2.24.1.
+	// https://github.com/tdewolff/minify/commit/57e3ebe0e6914b82c9ab0849a14f86bc29cd2ebf
+	{Old: "tdewolff.css.keepcss2", New: "tdewolff.css.version", Convert: keepCSS2ToVersion},
+}
 
+func decimalsToPrecision(v any) (any, bool) {
+	i := cast.ToInt(v)
+	return i, i > 0
+}
+
+func keepCSS2ToVersion(v any) (any, bool) {
+	return 2, cast.ToBool(v)
+}
+
+func DecodeConfig(v any) (MinifyConfig, error) {
 	if v == nil {
-		return
+		return defaultConfig, nil
 	}
 
-	m := hmaps.ToStringMap(v)
-
-	// Handle deprecations.
-	if td, found := m["tdewolff"]; found {
-		tdm := hmaps.ToStringMap(td)
-
-		// Decimals was renamed to Precision in tdewolff/minify v2.7.0.
-		// https://github.com/tdewolff/minify/commit/2fed4401348ce36bd6c20e77335a463e69d94386
-		for _, key := range []string{"css", "svg"} {
-			if v, found := tdm[key]; found {
-				vm := hmaps.ToStringMap(v)
-				ko := "decimals"
-				kn := "precision"
-				if vv, found := vm[ko]; found {
-					hugo.Deprecate(
-						fmt.Sprintf("project config key minify.tdewolff.%s.%s", key, ko),
-						fmt.Sprintf("Use config key minify.tdewolff.%s.%s instead.", key, kn),
-						"v0.150.0",
-					)
-					if _, found = vm[kn]; !found {
-						vvi := cast.ToInt(vv)
-						if vvi > 0 {
-							vm[kn] = vvi
-						}
-					}
-					delete(vm, ko)
-				}
-			}
-		}
-
-		// KeepConditionalComments was renamed to KeepSpecialComments in tdewolff/minify v2.20.13.
-		// https://github.com/tdewolff/minify/commit/342cbc1974162db0ad3327f7a42a623b2cd3ebbc
-		if v, found := tdm["html"]; found {
-			vm := hmaps.ToStringMap(v)
-			ko := "keepconditionalcomments"
-			kn := "keepspecialcomments"
-			if vv, found := vm[ko]; found {
-				hugo.Deprecate(
-					fmt.Sprintf("project config key minify.tdewolff.html.%s", ko),
-					fmt.Sprintf("Use config key minify.tdewolff.html.%s instead.", kn),
-					"v0.150.0",
-				)
-				if _, found := vm[kn]; !found {
-					vm[kn] = cast.ToBool(vv)
-				}
-				delete(vm, ko)
-			}
-		}
-
-		// KeepCSS2 was deprecated in favor of Version in tdewolff/minify v2.24.1.
-		// https://github.com/tdewolff/minify/commit/57e3ebe0e6914b82c9ab0849a14f86bc29cd2ebf
-		if v, found := tdm["css"]; found {
-			vm := hmaps.ToStringMap(v)
-			ko := "keepcss2"
-			kn := "version"
-			if vv, found := vm[ko]; found {
-				hugo.Deprecate(
-					fmt.Sprintf("project config key minify.tdewolff.css.%s", ko),
-					fmt.Sprintf("Use config key minify.tdewolff.css.%s instead.", kn),
-					"v0.150.0",
-				)
-				if _, found := vm[kn]; !found {
-					if cast.ToBool(vv) {
-						vm[kn] = 2
-					}
-				}
-				delete(vm, ko)
-			}
-		}
-	}
-
-	err = mapstructure.WeakDecode(m, &conf)
+	conf, info, err := mapstruct.Decode(hmaps.ToStringMap(v), defaultConfig, renames...)
 	if err != nil {
-		return
+		return conf, err
+	}
+
+	for _, r := range info.Renamed {
+		hugo.Deprecate(
+			"project config key minify."+r.Old,
+			fmt.Sprintf("Use config key minify.%s instead.", r.New),
+			"v0.150.0",
+		)
 	}
 
 	conf.Minifier = strings.ToLower(strings.TrimSpace(conf.Minifier))
@@ -206,5 +161,5 @@ func DecodeConfig(v any) (conf MinifyConfig, err error) {
 		return conf, fmt.Errorf("invalid minify.minifier %q; must be %q or %q", conf.Minifier, minifierTdewolff, minifierMyMinify)
 	}
 
-	return
+	return conf, nil
 }
