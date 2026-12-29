@@ -14,8 +14,8 @@ import (
 
 	"github.com/gohugoio/hugo/common/hashing"
 	"github.com/gohugoio/hugo/common/hmaps"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/tpl"
-	"github.com/mitchellh/mapstructure"
 )
 
 type templateTransformContext struct {
@@ -470,7 +470,7 @@ func (c *templateTransformContext) collectConfig(n *parse.PipeNode) {
 			c.err = fmt.Errorf(errMsg, err)
 			return
 		}
-		if err := mapstructure.WeakDecode(m, &c.t.ParseInfo.Config); err != nil {
+		if _, err := mapstruct.DecodeInto(m, &c.t.ParseInfo.Config); err != nil {
 			c.err = fmt.Errorf(errMsg, err)
 		}
 	}

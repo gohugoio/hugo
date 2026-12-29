@@ -12,6 +12,7 @@ import (
 	"github.com/gohugoio/hugo/common/types/css"
 	"github.com/gohugoio/hugo/deps"
 	"github.com/gohugoio/hugo/identity"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/markup/highlight"
 	"github.com/gohugoio/hugo/markup/markup_config"
 	"github.com/gohugoio/hugo/resources"
@@ -23,7 +24,6 @@ import (
 	"github.com/gohugoio/hugo/resources/resource_transformers/tocss/sass"
 	"github.com/gohugoio/hugo/tpl/internal"
 	"github.com/gohugoio/hugo/tpl/internal/resourcehelpers"
-	"github.com/mitchellh/mapstructure"
 	"github.com/spf13/cast"
 )
 
@@ -62,7 +62,7 @@ func (ns *Namespace) ChromaStyles(opts any) (resource.Resource, error) {
 			highlight.ChromaStylesOptions `mapstructure:",squash"`
 		}
 
-		if err := mapstructure.WeakDecode(m, &o); err != nil {
+		if _, err := mapstruct.DecodeInto(m, &o); err != nil {
 			return nil, err
 		}
 		if o.TargetPath == "" {

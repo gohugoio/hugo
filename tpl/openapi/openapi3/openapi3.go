@@ -30,11 +30,11 @@ import (
 	"github.com/gohugoio/hugo/common/hugio"
 	"github.com/gohugoio/hugo/deps"
 	"github.com/gohugoio/hugo/identity"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/parser/metadecoders"
 	"github.com/gohugoio/hugo/resources"
 	"github.com/gohugoio/hugo/resources/resource"
 	resourcestpl "github.com/gohugoio/hugo/tpl/resources"
-	"github.com/mitchellh/mapstructure"
 )
 
 // New returns a new instance of the openapi3-namespaced template functions.
@@ -85,7 +85,7 @@ func (ns *Namespace) Unmarshal(ctx context.Context, args ...any) (*OpenAPIDocume
 		if err != nil {
 			return nil, err
 		}
-		if err := mapstructure.WeakDecode(optsm, &opts); err != nil {
+		if _, err := mapstruct.DecodeInto(optsm, &opts); err != nil {
 			return nil, err
 		}
 		key += "_" + hashing.HashString(optsm)

@@ -21,7 +21,6 @@ import (
 
 	qt "github.com/frankban/quicktest"
 	"github.com/google/go-cmp/cmp"
-	"github.com/mitchellh/mapstructure"
 )
 
 type m = map[string]any
@@ -130,6 +129,7 @@ func TestDecode(t *testing.T) {
 		{"rune", m{"comma": ";"}, func(p *parent) { p.Comma = ';' }},
 		{"multibyte rune", m{"comma": "→"}, func(p *parent) { p.Comma = '→' }},
 		{"digit rune", m{"comma": "9"}, func(p *parent) { p.Comma = '9' }},
+		{"empty rune", m{"comma": ""}, func(p *parent) { p.Comma = 0 }},
 		{"rune from int", m{"comma": 59}, func(p *parent) { p.Comma = ';' }},
 		{"duration", m{"dur": "10s"}, func(p *parent) { p.Dur = 10 * time.Second }},
 		{"duration from int", m{"dur": -1}, func(p *parent) { p.Dur = -1 }},
@@ -270,7 +270,7 @@ func TestDecodeErrors(t *testing.T) {
 		{"array too long", m{"pair": []any{1, 2, 3}}, `pair: expected at most 2 elements, got 3`},
 		{"duplicate keys", m{"int": 1, "Int": 2}, `Int: the keys "Int" and "int" set the same option`},
 		{"rune too long", m{"comma": ";;"}, `comma: expected exactly one character, got ";;"`},
-		{"rune empty", m{"comma": ""}, `comma: expected exactly one character, got ""`},
+		{"rune invalid", m{"comma": "\xff"}, `comma: expected exactly one character, got "\\xff"`},
 		{"duration", m{"dur": "10"}, `dur: time: missing unit in duration "10"`},
 		{"unmarshaler", m{"shorthand": 1}, `shorthand: no numbers`},
 	} {
@@ -371,7 +371,7 @@ func BenchmarkDecode(b *testing.B) {
 	}
 	defaults := newDefaults()
 
-	b.Run("mapstruct", func(b *testing.B) {
+	b.Run("Decode", func(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
 			if _, _, err := Decode(input, defaults); err != nil {
@@ -380,13 +380,32 @@ func BenchmarkDecode(b *testing.B) {
 		}
 	})
 
-	b.Run("mapstructure", func(b *testing.B) {
+	b.Run("DecodeInto", func(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
-			p := newDefaults()
-			if err := mapstructure.WeakDecode(input, &p); err != nil {
+			var p parent
+			if _, err := DecodeInto(input, &p); err != nil {
 				b.Fatal(err)
 			}
 		}
 	})
+}
+
+func TestDecodeBytes(t *testing.T) {
+	t.Parallel()
+	c := qt.New(t)
+
+	var dst struct{ Body []byte }
+	in := []byte("abc")
+	for _, v := range []any{in, "abc", []any{97, 98, 99}, [3]byte{97, 98, 99}} {
+		dst.Body = nil
+		_, err := DecodeInto(m{"body": v}, &dst)
+		c.Assert(err, qt.IsNil)
+		c.Assert(string(dst.Body), qt.Equals, "abc")
+	}
+
+	_, err := DecodeInto(m{"body": in}, &dst)
+	c.Assert(err, qt.IsNil)
+	dst.Body[0] = 'x'
+	c.Assert(string(in), qt.Equals, "abc")
 }

@@ -25,12 +25,12 @@ import (
 	"github.com/gohugoio/hugo/common/hugio"
 	"github.com/gohugoio/hugo/common/paths"
 	"github.com/gohugoio/hugo/identity"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/resources/resource_transformers/tocss/sass"
 
 	"github.com/evanw/esbuild/pkg/api"
 
 	"github.com/gohugoio/hugo/media"
-	"github.com/mitchellh/mapstructure"
 )
 
 var (
@@ -106,7 +106,7 @@ func DecodeExternalOptions(m map[string]any) (ExternalOptions, error) {
 		SourcesContent: true,
 	}
 
-	if err := mapstructure.WeakDecode(m, &opts); err != nil {
+	if _, err := mapstruct.DecodeInto(m, &opts); err != nil {
 		return opts, err
 	}
 

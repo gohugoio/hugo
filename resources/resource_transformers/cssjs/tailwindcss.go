@@ -25,10 +25,10 @@ import (
 	"github.com/gohugoio/hugo/common/hugo"
 	"github.com/gohugoio/hugo/common/loggers"
 	"github.com/gohugoio/hugo/config/security"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/resources"
 	"github.com/gohugoio/hugo/resources/internal"
 	"github.com/gohugoio/hugo/resources/resource"
-	"github.com/mitchellh/mapstructure"
 )
 
 var (
@@ -170,6 +170,6 @@ func decodeTailwindCSSOptions(m map[string]any) (opts TailwindCSSOptions, err er
 	if m == nil {
 		return
 	}
-	err = mapstructure.WeakDecode(m, &opts)
+	_, err = mapstruct.DecodeInto(m, &opts)
 	return
 }

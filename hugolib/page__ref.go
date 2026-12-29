@@ -17,8 +17,7 @@ import (
 	"fmt"
 
 	"github.com/gohugoio/hugo/common/text"
-
-	"github.com/mitchellh/mapstructure"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 )
 
 func newPageRef(p *pageState) pageRef {
@@ -47,7 +46,7 @@ func (p pageRef) RelRefFrom(argsm map[string]any, source any) (string, error) {
 
 func (p pageRef) decodeRefArgs(args map[string]any) (refArgs, *Site, error) {
 	var ra refArgs
-	err := mapstructure.WeakDecode(args, &ra)
+	_, err := mapstruct.DecodeInto(args, &ra)
 	if err != nil {
 		return ra, nil, nil
 	}

@@ -44,12 +44,12 @@ type Decoder struct {
 
 	// Delimiter is the field delimiter. Used in the CSV decoder. Default is
 	// ','.
-	Delimiter rune
+	Delimiter rune `mapstructure:",rune"`
 
 	// Comment, if not 0, is the comment character. Lines beginning with the
 	// Comment character without preceding whitespace are ignored. Used in the
 	// CSV decoder.
-	Comment rune
+	Comment rune `mapstructure:",rune"`
 
 	// If true, a quote may appear in an unquoted field and a non-doubled quote
 	// may appear in a quoted field. Used in the CSV decoder. Default is false.

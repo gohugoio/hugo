@@ -25,9 +25,9 @@ import (
 
 	"github.com/gohugoio/hugo/common/hashing"
 	"github.com/gohugoio/hugo/deps"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/tpl"
 	"github.com/gohugoio/hugo/tpl/partials"
-	"github.com/mitchellh/mapstructure"
 )
 
 // New returns a new instance of the templates-namespaced template functions.
@@ -134,7 +134,7 @@ func (ns *Namespace) _PopPartialDecorator(ctx context.Context, id string) any {
 func (ns *Namespace) DoDefer(ctx context.Context, id string, optsv any) string {
 	var opts DeferOpts
 	if optsv != nil {
-		if err := mapstructure.WeakDecode(optsv, &opts); err != nil {
+		if _, err := mapstruct.DecodeInto(optsv, &opts); err != nil {
 			panic(err)
 		}
 	}

@@ -20,8 +20,8 @@ import (
 
 	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/config"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/related"
-	"github.com/mitchellh/mapstructure"
 	"github.com/spf13/cast"
 	"golang.org/x/sync/errgroup"
 )
@@ -62,7 +62,7 @@ func (p Pages) Related(ctx context.Context, optsv any) (Pages, error) {
 	case related.Document:
 		opts.Document = v
 	case map[string]any:
-		if err := mapstructure.WeakDecode(v, &opts); err != nil {
+		if _, err := mapstruct.DecodeInto(v, &opts); err != nil {
 			return nil, err
 		}
 	default:

@@ -22,9 +22,9 @@ import (
 
 	"github.com/gohugoio/hugo/common/hmaps"
 	"github.com/gohugoio/hugo/common/hugio"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/resources/resource"
 	"github.com/makeworld-the-better-one/dither/v2"
-	"github.com/mitchellh/mapstructure"
 
 	"github.com/gohugoio/gift"
 	"github.com/spf13/cast"
@@ -236,7 +236,7 @@ func (*Filters) Dither(options ...any) gift.Filter {
 	}
 
 	if len(options) != 0 {
-		err := mapstructure.WeakDecode(options[0], &ditherOptions)
+		_, err := mapstruct.DecodeInto(options[0], &ditherOptions)
 		if err != nil {
 			panic(fmt.Sprintf("failed to decode options: %s", err))
 		}

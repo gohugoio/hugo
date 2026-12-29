@@ -23,8 +23,8 @@ import (
 
 	bp "github.com/gohugoio/hugo/bufferpool"
 	"github.com/gohugoio/hugo/common/hmaps"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 
-	"github.com/mitchellh/mapstructure"
 	"github.com/spf13/cast"
 )
 
@@ -103,7 +103,7 @@ func (ns *Namespace) Jsonify(args ...any) (template.HTML, error) {
 		if err != nil {
 			break
 		}
-		if err = mapstructure.WeakDecode(m, &opts); err != nil {
+		if _, err = mapstruct.DecodeInto(m, &opts); err != nil {
 			break
 		}
 		obj = args[1]
