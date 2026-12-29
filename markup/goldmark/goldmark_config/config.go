@@ -14,6 +14,18 @@
 // Package goldmark_config holds Goldmark related configuration.
 package goldmark_config
 
+import (
+	"errors"
+
+	"github.com/gohugoio/hugo/internal/mapstruct"
+)
+
+var (
+	_ mapstruct.Unmarshaler = (*Typographer)(nil)
+	_ mapstruct.Unmarshaler = (*Footnote)(nil)
+	_ mapstruct.Unmarshaler = (*ParserAttribute)(nil)
+)
+
 const (
 	AutoIDTypeBlackfriday         = "blackfriday"
 	AutoIDTypeGitHub              = "github"
@@ -179,6 +191,19 @@ type Footnote struct {
 	BacklinkHTML       string
 }
 
+// UnmarshalMapstruct is for internal use only.
+// This was changed from a bool to a struct in 0.151.0.
+func (f *Footnote) UnmarshalMapstruct(v any) error {
+	enable, ok := v.(bool)
+	if !ok {
+		return errors.ErrUnsupported
+	}
+	if !enable {
+		*f = Footnote{}
+	}
+	return nil
+}
+
 // Typographer holds typographer configuration.
 type Typographer struct {
 	// Whether to disable typographer.
@@ -204,6 +229,19 @@ type Typographer struct {
 	RightAngleQuote string
 	// Value used for apostrophe.
 	Apostrophe string
+}
+
+// UnmarshalMapstruct is for internal use only.
+// This was changed from a bool to a struct in 0.112.0.
+func (t *Typographer) UnmarshalMapstruct(v any) error {
+	enable, ok := v.(bool)
+	if !ok {
+		return errors.ErrUnsupported
+	}
+	if !enable {
+		*t = Typographer{Disable: true}
+	}
+	return nil
 }
 
 // Extras holds extras configuration.
@@ -319,4 +357,15 @@ type ParserAttribute struct {
 	Title bool
 	// Enables custom attributes for blocks.
 	Block bool
+}
+
+// UnmarshalMapstruct is for internal use only.
+// This was changed from a bool to a struct in 0.81.0.
+func (a *ParserAttribute) UnmarshalMapstruct(v any) error {
+	title, ok := v.(bool)
+	if !ok {
+		return errors.ErrUnsupported
+	}
+	*a = ParserAttribute{Title: title}
+	return nil
 }
