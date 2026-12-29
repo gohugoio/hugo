@@ -63,6 +63,22 @@ func TestExpandCropRectToMinSize(t *testing.T) {
 			height:       561,
 			expectedRect: image.Rect(0, 0, 899, 560),
 		},
+		{
+			name:         "source too narrow",
+			r:            image.Rect(0, 80, 240, 160),
+			bounds:       image.Rect(0, 0, 240, 240),
+			width:        720,
+			height:       240,
+			expectedRect: image.Rect(0, 80, 240, 160),
+		},
+		{
+			name:         "source too short",
+			r:            image.Rect(80, 0, 160, 240),
+			bounds:       image.Rect(0, 0, 240, 240),
+			width:        240,
+			height:       720,
+			expectedRect: image.Rect(80, 0, 160, 240),
+		},
 	} {
 		c.Run(test.name, func(c *qt.C) {
 			got := expandCropRectToMinSize(test.r, test.bounds, test.width, test.height)

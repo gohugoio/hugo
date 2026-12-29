@@ -82,7 +82,7 @@ func (p *ImageProcessor) smartCrop(img image.Image, width, height int, filter gi
 }
 
 func expandCropRectToMinSize(r, bounds image.Rectangle, width, height int) image.Rectangle {
-	if r.Empty() {
+	if r.Empty() || width > bounds.Dx() || height > bounds.Dy() {
 		return r
 	}
 
