@@ -25,8 +25,8 @@ import (
 
 	"github.com/gohugoio/hugo/common/hmaps"
 	"github.com/gohugoio/hugo/config"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 
-	"github.com/mitchellh/mapstructure"
 	"github.com/spf13/afero"
 )
 
@@ -217,28 +217,18 @@ func DecodeConfig(fs afero.Fs, bcfg config.BaseConfig, m map[string]any) (Config
 	_, isOsFs := fs.(*afero.OsFs)
 
 	for k, v := range m {
-		if _, ok := v.(hmaps.Params); !ok {
+		params, ok := v.(hmaps.Params)
+		if !ok {
 			continue
 		}
-		var ok bool
 		cc, ok := c[k]
 		if !ok {
 			return nil, fmt.Errorf("%q is not a valid cache name", k)
 		}
 
-		dc := &mapstructure.DecoderConfig{
-			Result:           &cc,
-			DecodeHook:       mapstructure.StringToTimeDurationHookFunc(),
-			WeaklyTypedInput: true,
-		}
-
-		decoder, err := mapstructure.NewDecoder(dc)
+		cc, _, err := mapstruct.Decode(params, cc)
 		if err != nil {
-			return c, err
-		}
-
-		if err := decoder.Decode(v); err != nil {
-			return nil, fmt.Errorf("failed to decode filecache config: %w", err)
+			return nil, fmt.Errorf("failed to decode filecache config for %q: %w", k, err)
 		}
 
 		if cc.Dir == "" {
