@@ -15,16 +15,15 @@ package markup_config
 
 import (
 	"fmt"
-	"maps"
 
 	"github.com/gohugoio/hugo/common/hmaps"
 	"github.com/gohugoio/hugo/config"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/markup/asciidocext/asciidocext_config"
 	"github.com/gohugoio/hugo/markup/goldmark/goldmark_config"
 	"github.com/gohugoio/hugo/markup/highlight"
 	"github.com/gohugoio/hugo/markup/rst/rst_config"
 	"github.com/gohugoio/hugo/markup/tableofcontents"
-	"github.com/mitchellh/mapstructure"
 )
 
 type Config struct {
@@ -60,8 +59,6 @@ func (c *Config) Init() error {
 
 func Decode(cfg config.Provider) (conf Config, err error) {
 	conf = Default
-	// Clone the map to prevent mapstructure from mutating Default.
-	conf.AsciiDocExt.Attributes = maps.Clone(conf.AsciiDocExt.Attributes)
 
 	m := cfg.GetStringMap("markup")
 	if m == nil {
@@ -69,9 +66,7 @@ func Decode(cfg config.Provider) (conf Config, err error) {
 	}
 	m = hmaps.CleanConfigStringMap(m)
 
-	normalizeConfig(m)
-
-	err = mapstructure.WeakDecode(m, &conf)
+	conf, _, err = mapstruct.Decode(m, Default)
 	if err != nil {
 		return
 	}
@@ -85,45 +80,6 @@ func Decode(cfg config.Provider) (conf Config, err error) {
 	}
 
 	return
-}
-
-func normalizeConfig(m map[string]any) {
-	v, err := hmaps.GetNestedParam("goldmark.parser", ".", m)
-	if err == nil {
-		vm := hmaps.ToStringMap(v)
-		// Changed from a bool in 0.81.0
-		if vv, found := vm["attribute"]; found {
-			if vvb, ok := vv.(bool); ok {
-				vm["attribute"] = goldmark_config.ParserAttribute{
-					Title: vvb,
-				}
-			}
-		}
-	}
-
-	// Handle changes to the Goldmark configuration.
-	v, err = hmaps.GetNestedParam("goldmark.extensions", ".", m)
-	if err == nil {
-		vm := hmaps.ToStringMap(v)
-
-		// We changed the typographer extension config from a bool to a struct in 0.112.0.
-		migrateGoldmarkConfig(vm, "typographer", goldmark_config.Typographer{Disable: true})
-
-		// We changed the footnote extension config from a bool to a struct in 0.151.0.
-		migrateGoldmarkConfig(vm, "footnote", goldmark_config.Footnote{Enable: false})
-	}
-}
-
-func migrateGoldmarkConfig(vm map[string]any, key string, falseVal any) {
-	if vv, found := vm[key]; found {
-		if vvb, ok := vv.(bool); ok {
-			if !vvb {
-				vm[key] = falseVal
-			} else {
-				delete(vm, key)
-			}
-		}
-	}
 }
 
 var Default = Config{
