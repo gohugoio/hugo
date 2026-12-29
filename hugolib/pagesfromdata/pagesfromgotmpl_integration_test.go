@@ -1130,3 +1130,32 @@ changeFreq = "daily"
 	b.AssertFileContent("public/index.html", "/p1|daily|0.7|false$/p2|weekly|0.7|false$/p3|daily|0.7|true$")
 	b.AssertFileContent("public/sitemap.xml", "/p1/", "/p2/", "! /p3/", "! <priority>0</priority>")
 }
+
+func TestPagesFromGoTmplSharedNestedParams(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "404", "section"]
+baseURL = "https://example.com"
+-- data/pages.toml --
+[Nested]
+InnerKey = "pv"
+-- data/resources.toml --
+[Nested]
+InnerKey = "rv"
+-- content/_content.gotmpl --
+{{ range seq 20 }}
+{{ $.AddPage (dict "path" (printf "p%d" .) "title" "P" "params" hugo.Data.pages) }}
+{{ $.AddResource (dict "path" (printf "p%d/r.txt" .) "params" hugo.Data.resources "content" (dict "mediaType" "text/plain" "value" "a")) }}
+{{ end }}
+-- layouts/home.html --
+{{ jsonify hugo.Data.pages }}|{{ jsonify hugo.Data.resources }}|
+-- layouts/page.html --
+{{ .Params.nested.innerkey }}|{{ with .Resources.Get "r.txt" }}{{ .Params.nested.innerkey }}{{ end }}|
+`
+	b := hugolib.Test(t, files)
+	b.AssertFileContent("public/p1/index.html", "pv|rv|")
+	b.AssertFileContent("public/p20/index.html", "pv|rv|")
+	b.AssertFileContent("public/index.html", `{"Nested":{"InnerKey":"pv"}}|{"Nested":{"InnerKey":"rv"}}|`)
+}

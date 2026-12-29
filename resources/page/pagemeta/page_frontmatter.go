@@ -470,6 +470,9 @@ func (p *PageConfigLate) Compile(e *PageConfigEarly, logger loggers.Logger, outp
 
 	if p.Params == nil {
 		p.Params = make(hmaps.Params)
+	} else if e.IsFromContentAdapter {
+		// Nested maps may be shared, e.g. with other pages or site data.
+		p.Params = hmaps.PrepareParamsClone(p.Params)
 	} else {
 		hmaps.PrepareParams(p.Params)
 	}
@@ -526,7 +529,8 @@ func (rc *ResourceConfig) Validate() error {
 
 func (rc *ResourceConfig) Compile(basePath string, fim hugofs.FileMetaInfo, conf config.AllProvider, mediaTypes media.Types) error {
 	if rc.Params != nil {
-		hmaps.PrepareParams(rc.Params)
+		// Nested maps may be shared, e.g. with other resources or site data.
+		rc.Params = hmaps.PrepareParamsClone(rc.Params)
 	}
 
 	// Note that NormalizePathStringBasic will make sure that we don't preserve the unnormalized path.

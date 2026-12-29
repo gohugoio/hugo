@@ -458,21 +458,17 @@ func cloneParamsDeep(m Params, depth int) Params {
 func PrepareParamsClone(m Params) Params {
 	m2 := make(Params)
 	for k, v := range m {
-		var retyped bool
 		lKey := strings.ToLower(k)
 		if lKey == MergeStrategyKey {
 			v = toMergeStrategy(v)
-			retyped = true
 		} else {
 			switch vv := v.(type) {
 			case map[any]any:
 				var p Params = cast.ToStringMap(v)
 				v = PrepareParamsClone(p)
-				retyped = true
 			case map[string]any:
 				var p Params = v.(map[string]any)
 				v = PrepareParamsClone(p)
-				retyped = true
 			case map[string]string:
 				p := make(Params)
 				for k, v := range vv {
@@ -480,15 +476,16 @@ func PrepareParamsClone(m Params) Params {
 				}
 				v = p
 				PrepareParams(p)
-				retyped = true
 			}
 		}
 
-		if retyped || k != lKey {
-			m2[lKey] = v
-		} else {
-			m2[k] = v
+		if k == lKey {
+			if _, found := m2[k]; found {
+				// Already set from a mixed case key, which wins, as in PrepareParams.
+				continue
+			}
 		}
+		m2[lKey] = v
 	}
 	return m2
 }
