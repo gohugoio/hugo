@@ -226,8 +226,6 @@ func TestEditBaseofParseAfterExecute(t *testing.T) {
 baseURL = "https://example.com"
 disableLiveReload = true
 disableKinds = ["taxonomy", "term", "rss", "404", "sitemap"]
-[internal]
-fastRenderMode = true
 -- layouts/baseof.html --
 Baseof!
 {{ block "main" . }}default{{ end }}
@@ -259,7 +257,7 @@ title: "Home"
 Home!
 `
 
-	b := hugolib.TestRunning(t, files)
+	b := hugolib.TestRunning(t, files, hugolib.TestOptWithConfig(func(c *hugolib.IntegrationTestConfig) { c.FastRenderMode = true }))
 	b.AssertFileContent("public/index.html", "Home!")
 	b.EditFileReplaceAll("layouts/baseof.html", "baseof", "Baseof!").Build()
 	b.BuildPartial("/")
