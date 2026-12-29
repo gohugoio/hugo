@@ -24,12 +24,12 @@ import (
 	"github.com/gohugoio/hugo/common/paths"
 	"github.com/gohugoio/hugo/hugofs"
 	"github.com/gohugoio/hugo/identity"
+	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/resources/page"
 	"github.com/gohugoio/hugo/resources/page/pagemeta"
 	"github.com/gohugoio/hugo/resources/resource"
 	"github.com/gohugoio/hugo/tpl"
 	"github.com/gohugoio/hugo/tpl/tplimpl"
-	"github.com/mitchellh/mapstructure"
 	"github.com/spf13/cast"
 )
 
@@ -96,7 +96,7 @@ func (p *pagesFromDataTemplateContext) AddPage(v any) (string, error) {
 	}
 
 	// The rest will be handled after the cascade is calculated and applied.
-	if err := mapstructure.WeakDecode(pe.Frontmatter, pe); err != nil {
+	if _, err := mapstruct.DecodeInto(pe.Frontmatter, pe); err != nil {
 		err = fmt.Errorf("failed to decode page map: %w", err)
 		return "", err
 	}
@@ -122,7 +122,7 @@ func (p *pagesFromDataTemplateContext) AddResource(v any) (string, error) {
 	}
 
 	var rd pagemeta.ResourceConfig
-	if err := mapstructure.WeakDecode(m, &rd); err != nil {
+	if _, err := mapstruct.DecodeInto(m, &rd); err != nil {
 		return "", err
 	}
 	rd.ContentAdapterSourceEntryHash = hash

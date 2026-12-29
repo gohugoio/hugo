@@ -1029,3 +1029,37 @@ bar = "cascade"
 
 	b.AssertFileContent("public/index.html", strings.Repeat("page|page|cascade|cascade$", 20))
 }
+
+func TestPagesFromGoTmplInvalidValues(t *testing.T) {
+	t.Parallel()
+
+	filesTemplate := `
+-- hugo.toml --
+disableKinds = ["taxonomy", "term", "rss", "sitemap"]
+-- data/d.toml --
+date = 2020-01-02
+-- content/_content.gotmpl --
+ADD
+-- layouts/all.html --
+{{ .Title }}
+`
+
+	for _, test := range []struct {
+		add    string
+		expect string
+	}{
+		{`{{ .AddPage (dict "path" "a" "Path" "b") }}`, `the keys "Path" and "path" set the same option`},
+		{`{{ .AddPage (dict "path" "a" "linkTitle" "a" "linktitle" "b") }}`, `the keys "linkTitle" and "linktitle" set the same option`},
+		{`{{ .AddResource (dict "path" "a" "title" "a" "Title" "b") }}`, `the keys "Title" and "title" set the same option`},
+		{`{{ .AddPage (dict "path" "a" "weight" "b") }}`, `weight: cannot convert b (type string) to int`},
+		// Used to be silently ignored.
+		{`{{ .AddPage (dict "path" "a" "dates" (dict "date" hugo.Data.d.date)) }}`, `dates.date: cannot convert 2020-01-02 (type toml.LocalDate) to time.Time`},
+	} {
+		t.Run(test.expect, func(t *testing.T) {
+			files := strings.ReplaceAll(filesTemplate, "ADD", test.add)
+			b, err := hugolib.TestE(t, files)
+			b.Assert(err, qt.IsNotNil)
+			b.Assert(err.Error(), qt.Contains, test.expect)
+		})
+	}
+}
