@@ -1,0 +1,32 @@
+# Command-line flags should override nested settings in the config and OS environment variables.
+
+hugo --minify
+grep '<p>a b</p>' public/index.html
+
+hugo --minify=false --environment minified
+grep '<p>a   b</p>' public/index.html
+
+env HUGO_MINIFY_MINIFYOUTPUT=false
+hugo --minify
+grep '<p>a b</p>' public/index.html
+env HUGO_MINIFY_MINIFYOUTPUT=
+
+cp hugo.toml public/stale.txt
+hugo
+exists public/stale.txt
+grep '<p>a   b</p>' public/index.html
+hugo --cleanDestinationDir
+! exists public/stale.txt
+
+-- hugo.toml --
+baseURL = "https://example.org/"
+disableKinds = ["rss", "sitemap", "robotsTXT", "404", "taxonomy", "term"]
+[minify]
+minifyOutput = false
+[build.cleanDestinationDir]
+enable = false
+-- config/minified/hugo.toml --
+[minify]
+minifyOutput = true
+-- layouts/home.html --
+<p>a   b</p>

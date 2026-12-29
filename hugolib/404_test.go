@@ -70,8 +70,6 @@ func Test404EditTemplate(t *testing.T) {
 -- hugo.toml --
 baseURL = "http://example.com/"
 disableLiveReload = true
-[internal]
-fastRenderMode = true
 -- layouts/baseof.html --
 Base: {{ block "main" . }}{{ end }}
 -- layouts/404.html --
@@ -81,7 +79,7 @@ Not found.
 	
 	`
 
-	b := TestRunning(t, files)
+	b := TestRunning(t, files, TestOptWithConfig(func(c *IntegrationTestConfig) { c.FastRenderMode = true }))
 
 	b.AssertFileContent("public/404.html", `Not found.`)
 

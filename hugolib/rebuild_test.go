@@ -1561,8 +1561,6 @@ func TestRebuildEditNotPermalinkableCustomOutputFormatTemplateInFastRenderMode(t
 -- hugo.toml --
 baseURL = "https://example.com/docs/"
 disableLiveReload = true
-[internal]
-fastRenderMode = true
 disableKinds = ["taxonomy", "term", "sitemap", "robotsTXT", "404"]
 [outputFormats]
   [outputFormats.SearchIndex]
@@ -1585,7 +1583,7 @@ Home.
 Text. {{ .Title }}|{{ .RelPermalink }}|
 
 `
-	b := TestRunning(t, files, TestOptInfo())
+	b := TestRunning(t, files, TestOptInfo(), TestOptWithConfig(func(c *IntegrationTestConfig) { c.FastRenderMode = true }))
 
 	b.AssertFileContent("public/search.txt", "Text.")
 

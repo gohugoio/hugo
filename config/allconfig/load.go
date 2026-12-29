@@ -231,7 +231,13 @@ func (l configLoader) cleanExternalConfig(cfg config.Provider) error {
 
 func (l configLoader) applyFlagsOverrides(cfg config.Provider) error {
 	for _, k := range cfg.Keys() {
-		l.cfg.Set(k, cfg.Get(k))
+		v := cfg.Get(k)
+		if p, ok := v.(hmaps.Params); ok {
+			// This is called more than once. Clone nested values to prevent
+			// config files and OS environment variables from overwriting the flags.
+			v = hmaps.CloneParamsDeep(p)
+		}
+		l.cfg.Set(k, v)
 	}
 	return nil
 }
