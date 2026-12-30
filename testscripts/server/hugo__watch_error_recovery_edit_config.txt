@@ -1,0 +1,23 @@
+# Test hugo --watch when adding an error to the config file and then fixing it.
+
+# See https://github.com/rogpeppe/go-internal/issues/228
+[windows] skip
+
+hugo -w &
+
+sleep 5
+grep 'Title: Old' public/index.html
+
+replace hugo.toml 'title =' 'titlefoo'
+sleep 4
+
+replace hugo.toml 'titlefoo "Old"' 'title = "New"'
+sleep 5
+grep 'Title: New' public/index.html
+
+-- hugo.toml --
+title = "Old"
+baseURL = "https://example.org/"
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "robotsTXT", "404"]
+-- layouts/home.html --
+Title: {{ site.Title }}|

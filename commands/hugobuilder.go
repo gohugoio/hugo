@@ -730,7 +730,7 @@ func (c *hugoBuilder) fullRebuild(changeType string) {
 			// Set the processing on pause until the state is recovered.
 			c.errState.setPaused(true)
 			c.handleBuildErr(err, "Failed to reload config")
-			if c.s.doLiveReload {
+			if c.s != nil && c.s.doLiveReload {
 				livereload.ForceRefresh()
 			}
 		} else {
@@ -747,7 +747,8 @@ func (c *hugoBuilder) fullRebuild(changeType string) {
 			c.recoverIfBroken(err)
 			if err != nil {
 				c.r.logger.Errorln(err)
-			} else if c.s != nil && c.s.doLiveReload {
+			}
+			if c.s != nil && c.s.doLiveReload && (err == nil || c.showErrorInBrowser) {
 				livereload.ForceRefresh()
 			}
 		}
