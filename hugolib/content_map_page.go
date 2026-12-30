@@ -1188,6 +1188,7 @@ func (m *pageMap) CreateSiteTaxonomies(ctx context.Context) (page.TaxonomyList, 
 	for _, viewName := range m.cfg.taxonomyConfig.views {
 		key := viewName.pluralTreeKey
 		taxonomies[viewName.plural] = make(page.Taxonomy)
+		taxonomyPage, _ := m.treePages.Get(key).(page.Page)
 		w := &doctree.NodeShiftTreeWalker[contentNode]{
 			Tree:     m.treePages,
 			Prefix:   paths.AddTrailingSlash(key),
@@ -1213,7 +1214,7 @@ func (m *pageMap) CreateSiteTaxonomies(ctx context.Context) (page.TaxonomyList, 
 						doctree.LockTypeRead,
 						paths.AddTrailingSlash(s),
 						func(ss string, wn *weightedContentNode) (bool, error) {
-							taxonomy[k] = append(taxonomy[k], page.NewWeightedPage(wn.weight, wn.n.(page.Page), wn.term.Page()))
+							taxonomy[k] = append(taxonomy[k], page.NewWeightedPage(wn.weight, wn.n.(page.Page), wn.term.Page(), taxonomyPage))
 							return false, nil
 						},
 					)

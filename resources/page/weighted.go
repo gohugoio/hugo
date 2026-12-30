@@ -53,10 +53,14 @@ type WeightedPage struct {
 	// because we cannot add additional state to the WeightedPages slice
 	// without breaking lots of templates in the wild.
 	owner Page
+
+	// The taxonomy page. This is not necessarily the parent of owner,
+	// as both terms and taxonomies may be nested.
+	taxonomy Page
 }
 
-func NewWeightedPage(weight int, p Page, owner Page) WeightedPage {
-	return WeightedPage{Weight: weight, Page: p, owner: owner}
+func NewWeightedPage(weight int, p, owner, taxonomy Page) WeightedPage {
+	return WeightedPage{Weight: weight, Page: p, owner: owner, taxonomy: taxonomy}
 }
 
 func (w WeightedPage) String() string {
