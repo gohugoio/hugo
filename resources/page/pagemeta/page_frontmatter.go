@@ -1087,6 +1087,16 @@ func (f *frontmatterFieldHandlers) newDateFieldHandler(key string, setter func(d
 	// so .Params.name is a time.Time whether set at the top level or in the params section.
 	storeParamsDate := !strings.Contains(paramsKey, ".")
 
+	paramsRootKey, _, _ := strings.Cut(paramsKey, ".")
+
+	// hasLiteralKey reports whether paramsKey, which may contain dots, is a key in any of the candidates.
+	hasLiteralKey := func(candidates ...hmaps.Params) bool {
+		return slices.ContainsFunc(candidates, func(m hmaps.Params) bool {
+			_, found := m[paramsKey]
+			return found
+		})
+	}
+
 	// lookupTop looks up key at the top level of front matter.
 	// The parsed date is stored back into Params if storeKey is not empty.
 	lookupTop := func(d *FrontMatterDescriptor) (v any, storeKey string) {
@@ -1123,6 +1133,14 @@ func (f *frontmatterFieldHandlers) newDateFieldHandler(key string, setter func(d
 		if predefined {
 			v, found := d.CascadeParamsDates[paramsKey]
 			return v, "", found
+		}
+		// The params section is merged into Params later, replacing any existing value.
+		replacedKey := paramsRootKey
+		if hasLiteralKey(d.PageConfigEarly.Frontmatter, d.PageConfigLate.Params) {
+			replacedKey = paramsKey
+		}
+		if _, found := params[replacedKey]; found {
+			return nil, "", false
 		}
 		v, storeKey = lookupTop(d)
 		return v, storeKey, false
