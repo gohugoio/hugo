@@ -1,0 +1,69 @@
+# Modules vendored in a theme keep their version when vendored in the project,
+# and version control directories are not copied.
+cd versioned
+hugo mod vendor
+cmp _vendor/modules.txt golden.txt
+exists _vendor/inside@1/data/a.toml
+! exists _vendor/inside
+! exists _vendor/inside@1/data/.git
+
+# Everything must be written below _vendor/<module>.
+cd ../dot
+! hugo mod vendor
+stderr 'cannot vendor module "."'
+! exists _vendor/data
+
+cd ../git
+! hugo mod vendor
+stderr 'cannot vendor module "lib/.git"'
+! exists _vendor/lib
+
+# Windows does not support directory names with trailing dots.
+[windows] stop
+cd ../dotdot
+hugo mod vendor
+exists _vendor/..@1/data/a.toml
+! exists data
+
+-- versioned/hugo.toml --
+theme = "mytheme"
+-- versioned/golden.txt --
+# inside@1 v1.0.0
+-- versioned/themes/mytheme/hugo.toml --
+[[module.imports]]
+path = "inside"
+version = "1"
+-- versioned/themes/mytheme/_vendor/modules.txt --
+# inside@1 v1.0.0
+-- versioned/themes/mytheme/_vendor/inside@1/data/a.toml --
+a = 1
+-- versioned/themes/mytheme/_vendor/inside@1/data/.git/config --
+[core]
+-- dot/hugo.toml --
+theme = "mytheme"
+-- dot/themes/mytheme/hugo.toml --
+[[module.imports]]
+path = "."
+-- dot/themes/mytheme/_vendor/modules.txt --
+# . v1.0.0
+-- dot/themes/mytheme/_vendor/data/a.toml --
+a = 1
+-- git/hugo.toml --
+theme = "mytheme"
+-- git/themes/mytheme/hugo.toml --
+[[module.imports]]
+path = "lib/.git"
+-- git/themes/mytheme/_vendor/modules.txt --
+# lib/.git v1.0.0
+-- git/themes/mytheme/_vendor/lib/.git/data/a.toml --
+a = 1
+-- dotdot/hugo.toml --
+theme = "mytheme"
+-- dotdot/themes/mytheme/hugo.toml --
+[[module.imports]]
+path = ".."
+version = "1"
+-- dotdot/themes/mytheme/_vendor/modules.txt --
+# ..@1 v1.0.0
+-- dotdot/themes/mytheme/_vendor/..@1/data/a.toml --
+a = 1

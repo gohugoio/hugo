@@ -36,6 +36,7 @@ import (
 	"github.com/gohugoio/hugo/common/hstrings"
 	"github.com/gohugoio/hugo/common/hugio"
 	"github.com/gohugoio/hugo/common/loggers"
+	"github.com/gohugoio/hugo/common/paths"
 	"github.com/gohugoio/hugo/config"
 
 	hglob "github.com/gohugoio/hugo/hugofs/hglob"
@@ -230,19 +231,29 @@ func (c *Client) Vendor() error {
 			return fmt.Errorf("cannot vendor module %q, need at least one mount", t.PathVersionQuery(false))
 		}
 
+		modulePath := filepath.Clean(t.PathVersionQuery(true))
+		if modulePath == "." || !filepath.IsLocal(modulePath) || paths.HasVCSElement(modulePath) {
+			return fmt.Errorf("cannot vendor module %q: invalid path", t.PathVersionQuery(false))
+		}
+		moduleVendorDir := filepath.Join(vendorDir, modulePath)
+
 		fmt.Fprintln(&modulesContent, "# "+t.PathVersionQuery(true)+" "+t.Version())
 
 		dir := t.Dir()
 
-		// Don't follow symlinks out of the module.
+		// Don't follow symlinks out of the module or copy version control directories.
 		shouldCopy := func(filename string) bool {
+			rel, err := filepath.Rel(dir, filename)
+			if err != nil || paths.HasVCSElement(rel) {
+				return false
+			}
 			symlink, err := symlinks.IsSymlinkOrHasSymlinkParent(dir, filename)
 			return err == nil && !symlink
 		}
 
 		for _, mount := range t.Mounts() {
 			sourceFilename := filepath.Join(dir, mount.Source)
-			targetFilename := filepath.Join(vendorDir, t.PathVersionQuery(true), mount.Source)
+			targetFilename := filepath.Join(moduleVendorDir, mount.Source)
 			if !shouldCopy(sourceFilename) {
 				continue
 			}
@@ -272,7 +283,7 @@ func (c *Client) Vendor() error {
 		resourcesDir := filepath.Join(dir, files.FolderResources)
 		_, err := c.fs.Stat(resourcesDir)
 		if err == nil && shouldCopy(resourcesDir) {
-			if err := hugio.CopyDir(c.fs, resourcesDir, filepath.Join(vendorDir, t.PathVersionQuery(true), files.FolderResources), shouldCopy); err != nil {
+			if err := hugio.CopyDir(c.fs, resourcesDir, filepath.Join(moduleVendorDir, files.FolderResources), shouldCopy); err != nil {
 				return fmt.Errorf("failed to copy resources to vendor dir: %w", err)
 			}
 		}
@@ -281,7 +292,7 @@ func (c *Client) Vendor() error {
 		configDir := filepath.Join(dir, "config")
 		_, err = c.fs.Stat(configDir)
 		if err == nil && shouldCopy(configDir) {
-			if err := hugio.CopyDir(c.fs, configDir, filepath.Join(vendorDir, t.PathVersionQuery(true), "config"), shouldCopy); err != nil {
+			if err := hugio.CopyDir(c.fs, configDir, filepath.Join(moduleVendorDir, "config"), shouldCopy); err != nil {
 				return fmt.Errorf("failed to copy config dir to vendor dir: %w", err)
 			}
 		}
@@ -295,7 +306,7 @@ func (c *Client) Vendor() error {
 			if !shouldCopy(configFile) {
 				continue
 			}
-			if err := hugio.CopyFile(c.fs, configFile, filepath.Join(vendorDir, t.PathVersionQuery(true), filepath.Base(configFile))); err != nil {
+			if err := hugio.CopyFile(c.fs, configFile, filepath.Join(moduleVendorDir, filepath.Base(configFile))); err != nil {
 				if !herrors.IsNotExist(err) {
 					return err
 				}
