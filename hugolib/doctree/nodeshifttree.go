@@ -179,19 +179,23 @@ func (r *NodeShiftTree[T]) delete(key string) (T, bool) {
 	return deleted, wasDeleted
 }
 
+// DeletePrefixRaw deletes all nodes with the given prefix in all dimensions.
 func (t *NodeShiftTree[T]) DeletePrefixRaw(prefix string) int {
-	count := 0
+	// Deleting while walking may skip nodes, so collect the keys first.
+	var keys []string
 	var zero T
 	var walkFn radix.WalkFn[T] = func(key string, value T) (radix.WalkFlag, T, error) {
-		if v, ok := t.tree.Delete(key); ok {
-			resource.MarkStale(v)
-			count++
-		}
+		keys = append(keys, key)
 		return radix.WalkContinue, zero, nil
 	}
 	t.tree.WalkPrefix(prefix, walkFn)
+	for _, key := range keys {
+		if v, ok := t.tree.Delete(key); ok {
+			resource.MarkStale(v)
+		}
+	}
 
-	return count
+	return len(keys)
 }
 
 // Insert inserts v into the tree at the given key and the
