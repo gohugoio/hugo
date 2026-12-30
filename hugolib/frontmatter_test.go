@@ -278,6 +278,87 @@ p8|Date: 2014-12-31|PublishDate: 2015-12-31|
 `)
 }
 
+// See issue 15924.
+func TestFrontMatterDateSourceNestedReplacedByParams(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.yaml --
+disableKinds: [rss, section, sitemap, taxonomy, term]
+frontmatter:
+  date:
+    - params.nested.myDate
+    - date
+cascade:
+  params:
+    nested:
+      myDate: 2001-01-01
+  target:
+    path: '{/p1,/p2,/p3}'
+-- content/p1.md --
+---
+title: p1
+date: 2002-01-01
+---
+-- content/p2.md --
+---
+title: p2
+date: 2010-01-01
+params:
+  nested:
+    other: x
+---
+-- content/p3.md --
+---
+title: p3
+date: 2002-01-01
+params:
+  nested:
+    myDate: 2011-01-01
+---
+-- content/p4.md --
+---
+title: p4
+date: 2012-01-01
+nested:
+  myDate: 2002-01-01
+params:
+  nested:
+    other: x
+---
+-- content/p5.md --
+---
+title: p5
+date: 2002-01-01
+nested.myDate: 2013-01-01
+params:
+  nested:
+    other: x
+---
+-- layouts/home.html --
+{{ range site.RegularPages.ByTitle }}
+{{ .Title }}|Date: {{ .Date.Format "2006-01-02" }}|
+{{ end }}
+-- layouts/page.html --
+{{ .Title }}
+`
+
+	b := Test(t, files)
+
+	b.AssertFileContent("public/index.html", `
+# Cascade.
+p1|Date: 2001-01-01|
+# Page params replace the cascaded map.
+p2|Date: 2010-01-01|
+# Page params.
+p3|Date: 2011-01-01|
+# Page params replace the top level map.
+p4|Date: 2012-01-01|
+# Page params do not replace a key containing a dot.
+p5|Date: 2013-01-01|
+`)
+}
+
 // See issue 15849.
 func TestFrontMatterDateSourceInvalidParamsPrefix(t *testing.T) {
 	t.Parallel()
