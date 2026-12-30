@@ -2746,3 +2746,83 @@ func TestRebuildAggregatedDatesEditBody(t *testing.T) {
 	b.AssertFileContent("public/a/p/index.html", "P|2024-04-03|Edited")
 	b.AssertRenderCountPage(1)
 }
+
+func TestRebuildAddOutputFormatNotUsedByAnyPageIssue15912(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com"
+disableLiveReload = true
+-- layouts/list.html --
+List: {{ .Title }}|
+-- layouts/page.html --
+Single: {{ .Title }}|{{ .Content }}|
+-- layouts/page.json.json --
+{{ .Plain | jsonify }}
+-- content/a.md --
+---
+title: "A"
+---
+one
+-- content/b.md --
+---
+title: "B"
+---
+two
+`
+	b := TestRunning(t, files)
+	b.AssertFileContent("public/a/index.html", "Single: A|<p>one</p>\n|")
+	b.AssertFileExists("public/a/index.json", false)
+
+	b.EditFileReplaceAll("content/a.md", `title: "A"`, "title: \"A\"\noutputs: [HTML, JSON]").Build()
+	b.AssertFileContent("public/a/index.html", "Single: A|<p>one</p>\n|")
+	b.AssertFileContent("public/a/index.json", `"one\n"`)
+	b.AssertFileContent("public/b/index.html", "Single: B|<p>two</p>\n|")
+	b.AssertFileExists("public/b/index.json", false)
+
+	b.EditFileReplaceAll("content/b.md", "two", "three").Build()
+	b.AssertFileContent("public/b/index.html", "Single: B|<p>three</p>\n|")
+	b.AssertFileContent("public/index.xml", "<title>B</title>")
+
+	b.EditFileReplaceAll("content/a.md", "outputs: [HTML, JSON]", "").Build()
+	b.EditFileReplaceAll("content/b.md", "three", "four").Build()
+	b.AssertFileContent("public/a/index.html", "Single: A|<p>one</p>\n|")
+	b.AssertFileContent("public/b/index.html", "Single: B|<p>four</p>\n|")
+	b.AssertFileContent("public/index.xml", "four")
+}
+
+func TestRebuildRemoveLastUseOfOutputFormatIssue15912(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com"
+disableLiveReload = true
+-- layouts/list.html --
+List: {{ .Title }}|
+-- layouts/page.html --
+Single: {{ .Title }}|{{ .Content }}|
+-- layouts/page.json.json --
+{{ .Plain | jsonify }}
+-- content/a.md --
+---
+title: "A"
+outputs: [HTML, JSON]
+---
+one
+-- content/b.md --
+---
+title: "B"
+---
+two
+`
+	b := TestRunning(t, files)
+	b.AssertFileContent("public/a/index.json", `"one\n"`)
+
+	b.EditFileReplaceAll("content/a.md", "outputs: [HTML, JSON]", "").Build()
+	b.EditFileReplaceAll("content/b.md", "two", "three").Build()
+	b.AssertFileContent("public/b/index.html", "Single: B|<p>three</p>\n|")
+	// The home page's RSS feed must still be rendered after the set of output formats shrinks.
+	b.AssertFileContent("public/index.xml", "three")
+}

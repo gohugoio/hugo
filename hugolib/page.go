@@ -696,38 +696,8 @@ func (ps *pageState) initPage() error {
 		// We do this even if this page does not get rendered on
 		// its own. It may be referenced via one of the site collections etc.
 		// it will then need an output format.
-		ps.pageOutputs = make([]*pageOutput, len(renderFormats))
-		created := make(map[string]*pageOutput)
-		shouldRenderPage := !ps.m.noRender()
-
-		for i, f := range renderFormats {
-
-			if po, found := created[f.Name]; found {
-				ps.pageOutputs[i] = po
-				continue
-			}
-
-			render := shouldRenderPage
-			if render {
-				_, render = outputFormatsForPage.GetByName(f.Name)
-			}
-
-			po := newPageOutput(ps, pp, f, render)
-
-			// Create a content provider for the first,
-			// we may be able to reuse it.
-			if i == 0 {
-				var contentProvider *pageContentOutput
-				contentProvider, initErr = newPageContentOutput(po)
-				if initErr != nil {
-					return
-				}
-				po.setContentProvider(contentProvider)
-			}
-
-			ps.pageOutputs[i] = po
-			created[f.Name] = po
-
+		if initErr = ps.createPageOutputs(pp, outputFormatsForPage, renderFormats, nil); initErr != nil {
+			return
 		}
 
 		if initErr = ps.initCommonProviders(pp); initErr != nil {
@@ -736,6 +706,79 @@ func (ps *pageState) initPage() error {
 	})
 
 	return initErr
+}
+
+// createPageOutputs creates one page output per format in renderFormats.
+// Page outputs in existing are reused by output format name.
+func (ps *pageState) createPageOutputs(pp pagePaths, outputFormatsForPage, renderFormats output.Formats, existing []*pageOutput) error {
+	pageOutputs := make([]*pageOutput, len(renderFormats))
+	created := make(map[string]*pageOutput)
+	for _, po := range existing {
+		created[po.f.Name] = po
+	}
+	shouldRenderPage := !ps.m.noRender()
+
+	for i, f := range renderFormats {
+
+		if po, found := created[f.Name]; found {
+			pageOutputs[i] = po
+			continue
+		}
+
+		render := shouldRenderPage
+		if render {
+			_, render = outputFormatsForPage.GetByName(f.Name)
+		}
+
+		po := newPageOutput(ps, pp, f, render)
+
+		// Create a content provider for the first,
+		// we may be able to reuse it.
+		if i == 0 {
+			contentProvider, err := newPageContentOutput(po)
+			if err != nil {
+				return err
+			}
+			po.setContentProvider(contentProvider)
+		}
+
+		pageOutputs[i] = po
+		created[f.Name] = po
+
+	}
+
+	ps.pageOutputs = pageOutputs
+
+	return nil
+}
+
+// syncPageOutputsWithRenderFormats makes sure that the page outputs match the
+// current set of output formats for all sites. That set may change on rebuilds,
+// e.g. when an output format gets used for the first time, see issue 15912.
+func (ps *pageState) syncPageOutputsWithRenderFormats() error {
+	if !ps.m.standaloneOutputFormat.IsZero() {
+		return nil
+	}
+	renderFormats := ps.s.h.renderFormats
+	if len(ps.pageOutputs) == len(renderFormats) {
+		inSync := true
+		for i, po := range ps.pageOutputs {
+			if po.f.Name != renderFormats[i].Name {
+				inSync = false
+				break
+			}
+		}
+		if inSync {
+			return nil
+		}
+	}
+
+	pp, ok := ps.OutputFormatsProvider.(pagePaths)
+	if !ok {
+		return nil
+	}
+
+	return ps.createPageOutputs(pp, ps.outputFormats(), renderFormats, ps.pageOutputs)
 }
 
 func (ps *pageState) renderResources() error {
@@ -891,6 +934,10 @@ func (ps *pageState) posOffset(offset int) text.Position {
 // This is serialized.
 func (ps *pageState) shiftToOutputFormat(isRenderingSite bool, idx int) error {
 	if err := ps.initPage(); err != nil {
+		return err
+	}
+
+	if err := ps.syncPageOutputsWithRenderFormats(); err != nil {
 		return err
 	}
 
