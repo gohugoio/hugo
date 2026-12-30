@@ -2746,3 +2746,44 @@ func TestRebuildAggregatedDatesEditBody(t *testing.T) {
 	b.AssertFileContent("public/a/p/index.html", "P|2024-04-03|Edited")
 	b.AssertRenderCountPage(1)
 }
+
+// See issue 15914.
+func TestRebuildAfterFailedFirstBuildIsInvalid(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableLiveReload = true
+-- layouts/all.html --
+{{ .Title }}|
+-- content/_content.gotmpl --
+{{ index (slice) "fail" }}
+-- content/p.md --
+`
+	b, err := TestE(t, files, TestOptRunning())
+	b.Assert(err, qt.ErrorMatches, `(?s).*_content\.gotmpl.*`)
+	b.Assert(b.H.IsInvalid(), qt.IsTrue)
+
+	_, err = b.EditFileReplaceAll("content/_content.gotmpl", `{{ index (slice) "fail" }}`, "").BuildE()
+	b.Assert(err, qt.ErrorMatches, `(?s).*_content\.gotmpl.*`)
+}
+
+func TestRebuildAfterFailedRebuildIsValid(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableLiveReload = true
+-- layouts/all.html --
+{{ .Title }}|
+-- content/_content.gotmpl --
+{{ $.AddPage (dict "path" "p" "title" "P1") }}
+`
+	b := TestRunning(t, files)
+	_, err := b.EditFileReplaceAll("content/_content.gotmpl", `"P1"`, `(index (slice) "fail")`).BuildE()
+	b.Assert(err, qt.IsNotNil)
+	b.Assert(b.H.IsInvalid(), qt.IsFalse)
+
+	b.EditFileReplaceAll("content/_content.gotmpl", `(index (slice) "fail")`, `"P2"`).Build()
+	b.AssertFileContent("public/p/index.html", "P2|")
+}

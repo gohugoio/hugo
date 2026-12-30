@@ -120,6 +120,9 @@ type HugoSites struct {
 	skipRebuildForFilenamesMu sync.Mutex
 	skipRebuildForFilenames   map[string]bool
 
+	// The build error that made this instance unusable, see IsInvalid.
+	invalidErr atomic.Pointer[error]
+
 	init *hugoSitesInit
 
 	numWorkersSite  int
@@ -254,6 +257,14 @@ func (h *HugoSites) ShouldSkipFileChangeEvent(ev fsnotify.Event) bool {
 
 func (h *HugoSites) Close() error {
 	return h.Deps.Close()
+}
+
+// IsInvalid reports whether a failed build left h in a state it cannot be rebuilt from,
+// either because the first build failed before all content was collected or
+// because of a broken WASM instance, see warpc.ErrBroken.
+// A new HugoSites must then be created.
+func (h *HugoSites) IsInvalid() bool {
+	return h.invalidErr.Load() != nil
 }
 
 func (h *HugoSites) isRebuild() bool {

@@ -38,6 +38,7 @@ import (
 	"github.com/gohugoio/hugo/hugolib/pagesfromdata"
 	"github.com/gohugoio/hugo/hugolib/segments"
 	"github.com/gohugoio/hugo/identity"
+	"github.com/gohugoio/hugo/internal/warpc"
 	"github.com/gohugoio/hugo/output"
 	"github.com/gohugoio/hugo/publisher"
 	"github.com/gohugoio/hugo/source"
@@ -102,6 +103,17 @@ func (h *HugoSites) Build(config BuildCfg, events ...fsnotify.Event) (err error)
 		}
 		defer unlock()
 	}
+
+	if errp := h.invalidErr.Load(); errp != nil {
+		return *errp
+	}
+
+	var firstProcessFailed bool
+	defer func() {
+		if firstProcessFailed || errors.Is(err, warpc.ErrBroken) {
+			h.invalidErr.Store(&err)
+		}
+	}()
 
 	defer func() {
 		for _, s := range h.Sites {
@@ -173,6 +185,7 @@ func (h *HugoSites) Build(config BuildCfg, events ...fsnotify.Event) (err error)
 			ctx := context.Background()
 
 			if err := h.process(ctx, infol, conf, init, events...); err != nil {
+				firstProcessFailed = !h.isRebuild()
 				return fmt.Errorf("process: %w", err)
 			}
 			h.reportProgress(func() (state terminal.ProgressState, progress float64) {

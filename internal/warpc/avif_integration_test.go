@@ -174,4 +174,5 @@ sourcefilename: ../../resources/testdata/sunset.jpg
 	b, err := hugolib.TestE(t, files)
 	b.Assert(err, qt.ErrorMatches, `(?s).*failed to resize image.*avif: timed out after 1ms.*`)
 	b.Assert(errors.Is(err, warpc.ErrBroken), qt.IsTrue)
+	b.Assert(b.H.IsInvalid(), qt.IsTrue)
 }
