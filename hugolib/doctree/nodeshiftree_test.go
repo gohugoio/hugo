@@ -395,3 +395,18 @@ func BenchmarkWalk(b *testing.B) {
 
 	}
 }
+
+func TestDeletePrefixRawDeletesAll(t *testing.T) {
+	c := qt.New(t)
+
+	tree := doctree.New(doctree.Config[*testValue]{Shifter: &testShifter{}})
+	for i := range 100 {
+		tree.InsertRaw(fmt.Sprintf("/a/%b", i), &testValue{ID: "a"})
+	}
+	tree.InsertRaw("/b", &testValue{ID: "b"})
+
+	c.Assert(tree.DeletePrefixRaw("/a/"), qt.Equals, 100)
+	c.Assert(tree.Len(), qt.Equals, 1)
+	c.Assert(tree.DeletePrefixRaw(""), qt.Equals, 1)
+	c.Assert(tree.Len(), qt.Equals, 0)
+}
