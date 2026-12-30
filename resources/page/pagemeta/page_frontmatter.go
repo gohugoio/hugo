@@ -1083,13 +1083,11 @@ func (f *frontmatterFieldHandlers) newDateFieldHandler(key string, setter func(d
 	paramsKey, hasParamsPrefix := strings.CutPrefix(key, paramsPrefix)
 	predefined := isPredefinedDateField(paramsKey)
 
-	// The parsed date of a source that isn't nested is stored back into Params,
-	// so .Params.name is a time.Time whether set at the top level or in the params section.
-	storeParamsDate := !strings.Contains(paramsKey, ".")
-
 	paramsRootKey, _, _ := strings.Cut(paramsKey, ".")
 
 	// hasLiteralKey reports whether paramsKey, which may contain dots, is a key in any of the candidates.
+	// If so, the parsed date is stored back into Params, so the param is a time.Time
+	// whether set at the top level or in the params section.
 	hasLiteralKey := func(candidates ...hmaps.Params) bool {
 		return slices.ContainsFunc(candidates, func(m hmaps.Params) bool {
 			_, found := m[paramsKey]
@@ -1111,7 +1109,7 @@ func (f *frontmatterFieldHandlers) newDateFieldHandler(key string, setter func(d
 			return v, key
 		}
 		v, _ = hmaps.GetNestedParam(paramsKey, ".", d.PageConfigEarly.Frontmatter, d.PageConfigLate.Params)
-		if storeParamsDate {
+		if hasLiteralKey(d.PageConfigEarly.Frontmatter, d.PageConfigLate.Params) {
 			storeKey = paramsKey
 		}
 		return v, storeKey
@@ -1121,14 +1119,14 @@ func (f *frontmatterFieldHandlers) newDateFieldHandler(key string, setter func(d
 	// over the top level of front matter, and dot notation reaches nested keys.
 	// Predefined date fields are never looked up in the params section unless prefixed,
 	// and a prefixed predefined date field is never looked up at the top level.
-	lookup := func(d *FrontMatterDescriptor) (v any, storeKey string, fromParams bool) {
+	lookup := func(d *FrontMatterDescriptor) (v any, storeKey string, storeParamsDate bool) {
 		if predefined && !hasParamsPrefix {
 			v, storeKey = lookupTop(d)
 			return v, storeKey, false
 		}
 		params, _ := d.PageConfigEarly.Frontmatter["params"].(hmaps.Params)
 		if v, _ := hmaps.GetNestedParam(paramsKey, ".", params); v != nil {
-			return v, "", true
+			return v, "", hasLiteralKey(params)
 		}
 		if predefined {
 			v, found := d.CascadeParamsDates[paramsKey]
@@ -1147,7 +1145,7 @@ func (f *frontmatterFieldHandlers) newDateFieldHandler(key string, setter func(d
 	}
 
 	return func(d *FrontMatterDescriptor) (bool, error) {
-		v, storeKey, fromParams := lookup(d)
+		v, storeKey, storeParamsDate := lookup(d)
 		if v == "" || v == nil {
 			return false, nil
 		}
@@ -1166,7 +1164,7 @@ func (f *frontmatterFieldHandlers) newDateFieldHandler(key string, setter func(d
 			}
 		}
 
-		if fromParams && storeParamsDate {
+		if storeParamsDate {
 			if d.ParamsDates == nil {
 				d.ParamsDates = make(map[string]time.Time)
 			}

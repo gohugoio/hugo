@@ -359,6 +359,75 @@ p5|Date: 2013-01-01|
 `)
 }
 
+// See issue 15924.
+func TestFrontMatterDateSourceKeyWithDot(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.yaml --
+disableKinds: [rss, section, sitemap, taxonomy, term]
+frontmatter:
+  date:
+    - SOURCE
+cascade:
+  params:
+    my.date: 2010-01-01
+  target:
+    path: /p1
+-- content/p1.md --
+---
+title: p1
+---
+-- content/p2.md --
+---
+title: p2
+my.date: 2011-01-01
+---
+-- content/p3.md --
++++
+title = 'p3'
+"my.date" = 2012-01-01
++++
+-- content/p4.md --
+---
+title: p4
+params:
+  my.date: 2013-01-01
+---
+-- content/p5.md --
+---
+title: p5
+my:
+  date: 2014-01-01
+---
+-- layouts/home.html --
+{{ range site.RegularPages.ByTitle }}
+{{ .Title }}|Date: {{ .Date.Format "2006-01-02" }}|{{ with index .Params "my.date" }}{{ printf "%T" . }}{{ end }}|
+{{ end }}
+-- layouts/page.html --
+{{ .Title }}
+`
+
+	for _, source := range []string{"my.date", "params.my.date"} {
+		t.Run(source, func(t *testing.T) {
+			t.Parallel()
+			b := Test(t, strings.ReplaceAll(files, "SOURCE", source))
+			b.AssertFileContent("public/index.html", `
+# Cascade.
+p1|Date: 2010-01-01|time.Time|
+# Top level string.
+p2|Date: 2011-01-01|time.Time|
+# Top level TOML date.
+p3|Date: 2012-01-01|time.Time|
+# Page params.
+p4|Date: 2013-01-01|time.Time|
+# Nested map, no literal key.
+p5|Date: 2014-01-01||
+`)
+		})
+	}
+}
+
 // See issue 15849.
 func TestFrontMatterDateSourceInvalidParamsPrefix(t *testing.T) {
 	t.Parallel()
