@@ -649,6 +649,9 @@ type FrontMatterDescriptor struct {
 
 	PageConfigEarly *PageConfigEarly
 
+	// Date sources set in cascade.params, including any shadowed by a top-level key in front matter.
+	CascadeParamsDates hmaps.Params
+
 	// The below will be modified.
 	PageConfigLate *PageConfigLate
 	Location       *time.Location // The Location to use to parse dates without time zone info.
@@ -1118,7 +1121,8 @@ func (f *frontmatterFieldHandlers) newDateFieldHandler(key string, setter func(d
 			return v, "", true
 		}
 		if predefined {
-			return nil, "", false
+			v, found := d.CascadeParamsDates[paramsKey]
+			return v, "", found
 		}
 		v, storeKey = lookupTop(d)
 		return v, storeKey, false

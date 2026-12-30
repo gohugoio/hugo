@@ -133,6 +133,151 @@ FRONTMATTER
 	}
 }
 
+// See issue 15924.
+func TestFrontMatterDateSourceCascadeParams(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.yaml --
+disableKinds:
+  - rss
+  - section
+  - sitemap
+  - taxonomy
+  - term
+frontmatter:
+  date:
+    - params.date
+    - myDate
+  publishDate:
+    - params.myPublishDate
+cascade:
+  - params:
+      date: 2000-12-31T09:30:01-08:00
+      myPublishDate: 2001-12-31T09:30:01-08:00
+    target:
+      path: /s1/p1
+  - params:
+      date: 2008-12-31T09:30:01-08:00
+      myPublishDate: 2009-12-31T09:30:01-08:00
+    target:
+      path: /s1/p5
+  - params:
+      date: 1966-12-31T09:30:01-08:00
+      myPublishDate: 1967-12-31T09:30:01-08:00
+    target:
+      path: /s1/p6
+  - params:
+      date: 1970-12-31T09:30:01-08:00
+      myPublishDate: 1971-12-31T09:30:01-08:00
+    target:
+      path: /s1/p7
+-- content/s1/_index.md --
+---
+title: s1
+date: 2010-12-31T09:30:01-08:00
+cascade:
+  - params:
+      date: 2006-12-31T09:30:01-08:00
+      myPublishDate: 2007-12-31T09:30:01-08:00
+    target:
+      path: /s1/p4
+  - params:
+      date: 2010-12-31T09:30:01-08:00
+      myPublishDate: 2011-12-31T09:30:01-08:00
+    target:
+      path: /s1/p6
+  - params:
+      date: 1972-12-31T09:30:01-08:00
+      myPublishDate: 1973-12-31T09:30:01-08:00
+    target:
+      path: /s1/p7
+---
+-- content/s1/p1.md --
+---
+title: p1
+date: 1964-12-31T09:30:01-08:00
+publishDate: 1965-12-31T09:30:01-08:00
+---
+-- content/s1/p2.md --
+---
+title: p2
+myDate: 2002-12-31T09:30:01-08:00
+myPublishDate: 2003-12-31T09:30:01-08:00
+---
+-- content/s1/p3.md --
+---
+title: p3
+params:
+  date: 2004-12-31T09:30:01-08:00
+  myPublishDate: 2005-12-31T09:30:01-08:00
+---
+-- content/s1/p4.md --
+---
+title: p4
+---
+-- content/s1/p5.md --
+---
+title: p5
+---
+-- content/s1/p6.md --
+---
+title: p6
+date: 1968-12-31T09:30:01-08:00
+publishDate: 1969-12-31T09:30:01-08:00
+---
+-- content/s1/p7.md --
+---
+title: p7
+date: 1974-12-31T09:30:01-08:00
+publishDate: 1975-12-31T09:30:01-08:00
+params:
+  date: 2012-12-31T09:30:01-08:00
+  myPublishDate: 2013-12-31T09:30:01-08:00
+---
+-- content/s2/_index.md --
++++
+title = 's2'
+[cascade.params]
+date = 2014-12-31T09:30:01-08:00
+myPublishDate = 2015-12-31T09:30:01-08:00
+[cascade.target]
+path = '/s2/p8'
++++
+-- content/s2/p8.md --
++++
+title = 'p8'
++++
+-- layouts/home.html --
+{{ range site.RegularPages.ByTitle }}
+{{ .Title }}|Date: {{ .Date.Format "2006-01-02" }}|PublishDate: {{ .PublishDate.Format "2006-01-02" }}|
+{{ end }}
+-- layouts/page.html --
+{{ .Title }}
+`
+
+	b := Test(t, files)
+
+	b.AssertFileContent("public/index.html", `
+# Site cascade wins over top level.
+p1|Date: 2000-12-31|PublishDate: 2001-12-31|
+# Top level, custom names.
+p2|Date: 2002-12-31|PublishDate: 2003-12-31|
+# Page params.
+p3|Date: 2004-12-31|PublishDate: 2005-12-31|
+# Section cascade.
+p4|Date: 2006-12-31|PublishDate: 2007-12-31|
+# Site cascade.
+p5|Date: 2008-12-31|PublishDate: 2009-12-31|
+# Section cascade wins over site cascade and top level.
+p6|Date: 2010-12-31|PublishDate: 2011-12-31|
+# Page params win over cascades and top level.
+p7|Date: 2012-12-31|PublishDate: 2013-12-31|
+# Section cascade, TOML dates.
+p8|Date: 2014-12-31|PublishDate: 2015-12-31|
+`)
+}
+
 // See issue 15849.
 func TestFrontMatterDateSourceInvalidParamsPrefix(t *testing.T) {
 	t.Parallel()

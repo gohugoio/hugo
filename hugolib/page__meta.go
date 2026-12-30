@@ -581,6 +581,7 @@ func (ps *pageState) setMetaPost(cascades *page.PageMatcherParamsConfigs) error 
 
 	// Cascade defined on itself has higher priority than inherited ones.
 	allCascades := hiter.Concat(ps.m.cascadeCompiled.All(), cascades.All())
+	cascadeParamsDates := make(hmaps.Params)
 
 	for v := range allCascades {
 		if !v.Target.Match(ps.Kind(), ps.Path(), ps.s.Conf.Environment(), ps.s.siteVector) {
@@ -591,6 +592,11 @@ func (ps *pageState) setMetaPost(cascades *page.PageMatcherParamsConfigs) error 
 			if _, found := ps.m.pageConfig.Params[kk]; !found {
 				ps.m.pageConfig.Params[kk] = vv
 				ps.m.userParamKeys[kk] = true
+			}
+			if ps.s.frontmatterHandler.IsDateKey("params." + kk) {
+				if _, found := cascadeParamsDates[kk]; !found {
+					cascadeParamsDates[kk] = vv
+				}
 			}
 		}
 		for kk, vv := range v.Fields {
@@ -607,7 +613,7 @@ func (ps *pageState) setMetaPost(cascades *page.PageMatcherParamsConfigs) error 
 		}
 	}
 
-	if err := ps.setMetaPostParams(); err != nil {
+	if err := ps.setMetaPostParams(cascadeParamsDates); err != nil {
 		return err
 	}
 
@@ -625,7 +631,7 @@ func (ps *pageState) setMetaPost(cascades *page.PageMatcherParamsConfigs) error 
 	return nil
 }
 
-func (ps *pageState) setMetaPostParams() error {
+func (ps *pageState) setMetaPostParams(cascadeParamsDates hmaps.Params) error {
 	pm := ps.m
 	var mtime time.Time
 	var contentBaseName string
@@ -644,13 +650,14 @@ func (ps *pageState) setMetaPostParams() error {
 	}
 
 	descriptor := &pagemeta.FrontMatterDescriptor{
-		PageConfigEarly: pm.pageConfigSource,
-		PageConfigLate:  pm.pageConfig,
-		BaseFilename:    contentBaseName,
-		ModTime:         mtime,
-		GitAuthorDate:   gitAuthorDate,
-		Location:        langs.GetLocation(ps.s.Language()),
-		PathOrTitle:     ps.pathOrTitle(),
+		PageConfigEarly:    pm.pageConfigSource,
+		PageConfigLate:     pm.pageConfig,
+		CascadeParamsDates: cascadeParamsDates,
+		BaseFilename:       contentBaseName,
+		ModTime:            mtime,
+		GitAuthorDate:      gitAuthorDate,
+		Location:           langs.GetLocation(ps.s.Language()),
+		PathOrTitle:        ps.pathOrTitle(),
 	}
 
 	if isContentAdapter {
@@ -879,6 +886,7 @@ params:
 
 	for k, v := range descriptor.ParamsDates {
 		pcfg.Params[k] = v
+		pm.userParamKeys[k] = true
 	}
 
 	if !sitemapSet {
