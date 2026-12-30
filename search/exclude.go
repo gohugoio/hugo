@@ -20,6 +20,7 @@ import (
 	"strings"
 
 	"github.com/gohugoio/hugo/common/hhtml"
+	"golang.org/x/net/html/atom"
 )
 
 const cssIdent = `(?:--|-?[\pL_])[\pL\pN_-]*`
@@ -99,12 +100,14 @@ func (sel selector) matches(element, tag string) bool {
 	return true
 }
 
-// StripExcluded returns s without the HTML elements matching any of c.ExcludeSelectors.
-func (c Config) StripExcluded(s string) string {
-	if len(c.excludeSelectors) == 0 {
-		return s
-	}
+func (c Config) isExcluded(element, tag string) bool {
+	return isSkipTag(atom.Lookup([]byte(element))) ||
+		slices.ContainsFunc(c.excludeSelectors, func(sel selector) bool { return sel.matches(element, tag) })
+}
 
+// StripExcluded returns s without the HTML elements that are never indexed (e.g. svg)
+// and those matching any of c.ExcludeSelectors.
+func (c Config) StripExcluded(s string) string {
 	var (
 		b        strings.Builder
 		stack    []string // Names of the open elements.
@@ -127,8 +130,7 @@ func (c Config) StripExcluded(s string) string {
 				excluded, low = -1, t.Start
 			}
 			if excluded == -1 {
-				tag := s[t.Start:sc.Pos()]
-				if slices.ContainsFunc(c.excludeSelectors, func(sel selector) bool { return sel.matches(t.Name, tag) }) {
+				if c.isExcluded(t.Name, s[t.Start:sc.Pos()]) {
 					b.WriteString(s[low:t.Start])
 					if hhtml.IsBlockElement(t.Name) {
 						// Keep the text before and after apart.

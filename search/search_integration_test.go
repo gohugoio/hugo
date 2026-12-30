@@ -2099,6 +2099,64 @@ plaincode
 	qt.Assert(t, err, qt.ErrorMatches, `.*invalid search\.excludeSelectors\[0\]: unsupported selector "div > pre".*`)
 }
 
+// See issue 15931.
+func TestSearchSkippedElementsInSummary(t *testing.T) {
+	t.Parallel()
+
+	filesTemplate := `
+-- hugo.toml --
+baseURL = "https://example.org/"
+[markup.goldmark.renderer]
+unsafe = true
+[search]
+enable = true
+SEARCH
+-- content/automatic.md --
+---
+title: P1
+---
+ELEMENTS
+-- content/manual.md --
+---
+title: P2
+---
+ELEMENTS
+
+<!--more-->
+
+More.
+-- content/frontmatter.md --
+---
+title: P3
+summary: 'ELEMENTS'
+---
+-- content/description.md --
+---
+title: P4
+description: Mydescription.
+---
+ELEMENTS
+-- content/heading.md --
+---
+title: P5
+---
+## Heading
+
+ELEMENTS
+-- layouts/all.html --
+{{ .Content }}|{{ .Summary }}
+`
+	const elements = `Ordinary <svg><title>wsvg</title></svg> <noscript>wnoscript</noscript> <template>wtemplate</template> text.`
+
+	for _, config := range []string{"", "excludeSelectors = []", "fragments = true"} {
+		files := strings.NewReplacer("SEARCH", config, "ELEMENTS", elements).Replace(filesTemplate)
+		b := hugolib.Test(t, files)
+
+		b.AssertFileContent("public/automatic/index.html", "wsvg", "wnoscript", "wtemplate")
+		b.AssertFileContent("public/_search/meta.json", "Ordinary text.", "Mydescription.", "! wsvg", "! wnoscript", "! wtemplate")
+	}
+}
+
 // See issue 15887.
 func TestSearchBuildList(t *testing.T) {
 	t.Parallel()
