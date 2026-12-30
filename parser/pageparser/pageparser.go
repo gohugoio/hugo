@@ -88,6 +88,11 @@ func ParseFrontMatterAndContent(r io.Reader) (ContentFrontMatter, error) {
 
 	iter.PeekWalk(walkFn)
 
+	if frontMatterSource == nil {
+		// No front matter, everything is content.
+		cf.Content = input
+	}
+
 	cf.FrontMatter, err = metadecoders.Default.UnmarshalToMap(frontMatterSource, cf.FrontMatterFormat)
 	return cf, err
 }
