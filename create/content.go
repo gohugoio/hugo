@@ -140,7 +140,6 @@ func (b *contentBuilder) buildDir() error {
 	}
 
 	var contentTargetFilenames []string
-	var baseDir string
 
 	for _, fi := range b.dirMap.contentFiles {
 
@@ -150,9 +149,6 @@ func (b *contentBuilder) buildDir() error {
 		abs, err := b.cf.CreateContentPlaceHolder(targetFilename, b.force)
 		if err != nil {
 			return err
-		}
-		if baseDir == "" {
-			baseDir = strings.TrimSuffix(abs, targetFilename)
 		}
 
 		contentTargetFilenames = append(contentTargetFilenames, abs)
@@ -182,21 +178,27 @@ func (b *contentBuilder) buildDir() error {
 	}
 
 	// Copy the rest as is.
-	for _, fi := range b.dirMap.otherFiles {
-		meta := fi.Meta()
+	for _, af := range b.dirMap.otherFiles {
+		_, targetFilename, err := b.h.AbsProjectContentDir(filepath.Join(b.targetPath, af.rel))
+		if err != nil {
+			return err
+		}
 
-		in, err := meta.Open()
+		in, err := af.fi.Meta().Open()
 		if err != nil {
 			return fmt.Errorf("failed to open non-content file: %w", err)
 		}
-		targetFilename := filepath.Join(baseDir, b.targetPath, strings.TrimPrefix(fi.Meta().Filename, b.archetypeFi.Meta().Filename))
 		targetDir := filepath.Dir(targetFilename)
 
 		if err := b.sourceFs.MkdirAll(targetDir, 0o777); err != nil && !os.IsExist(err) {
 			return fmt.Errorf("failed to create target directory for %q: %w", targetDir, err)
 		}
 
-		out, err := b.sourceFs.Create(targetFilename)
+		flag := os.O_RDWR | os.O_CREATE | os.O_TRUNC
+		if !b.force {
+			flag |= os.O_EXCL
+		}
+		out, err := b.sourceFs.OpenFile(targetFilename, flag, 0o666)
 		if err != nil {
 			return err
 		}
@@ -210,7 +212,11 @@ func (b *contentBuilder) buildDir() error {
 		out.Close()
 	}
 
-	b.h.Log.Printf("Content dir %q created", filepath.Join(baseDir, b.targetPath))
+	_, targetDir, err := b.h.AbsProjectContentDir(b.targetPath)
+	if err != nil {
+		return err
+	}
+	b.h.Log.Printf("Content dir %q created", targetDir)
 
 	return nil
 }
@@ -301,6 +307,7 @@ func (b *contentBuilder) applyArcheType(contentFilename string, archetypeFi hugo
 
 func (b *contentBuilder) mapArcheTypeDir() error {
 	var m archetypeMap
+	root := filepath.FromSlash(b.archetypeFi.Meta().PathInfo.Path())
 
 	walkFn := func(ctx context.Context, path string, fim hugofs.FileMetaInfo) error {
 		if fim.IsDir() {
@@ -321,7 +328,12 @@ func (b *contentBuilder) mapArcheTypeDir() error {
 			return nil
 		}
 
-		m.otherFiles = append(m.otherFiles, fim)
+		// Files may be mounted from anywhere, so use the virtual path.
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		m.otherFiles = append(m.otherFiles, archetypeFile{rel: rel, fi: fim})
 
 		return nil
 	}
@@ -329,7 +341,7 @@ func (b *contentBuilder) mapArcheTypeDir() error {
 	walkCfg := hugofs.WalkwayConfig{
 		WalkFn: walkFn,
 		Fs:     b.archeTypeFs,
-		Root:   filepath.FromSlash(b.archetypeFi.Meta().PathInfo.Path()),
+		Root:   root,
 	}
 
 	w := hugofs.NewWalkway(walkCfg)
@@ -395,8 +407,13 @@ type archetypeMap struct {
 	// These needs to be parsed and executed as Go templates.
 	contentFiles []hugofs.FileMetaInfo
 	// These are just copied to destination.
-	otherFiles []hugofs.FileMetaInfo
+	otherFiles []archetypeFile
 	// If the templates needs a fully built site. This can potentially be
 	// expensive, so only do when needed.
 	siteUsed bool
+}
+
+type archetypeFile struct {
+	rel string // Relative to the archetype directory.
+	fi  hugofs.FileMetaInfo
 }
