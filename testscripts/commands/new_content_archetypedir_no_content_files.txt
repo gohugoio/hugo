@@ -1,0 +1,28 @@
+# Archetype directories without content files must be created below content.
+mkdir content
+hugo new content layouts
+stdout 'Content dir .*content.+layouts. created'
+exists content/layouts/_partials/a.txt
+! exists layouts
+
+# Existing files are only overwritten with --force.
+cp mine.txt content/layouts/_partials/a.txt
+! hugo new content layouts
+stderr 'a\.txt'
+cmp content/layouts/_partials/a.txt mine.txt
+hugo new content layouts --force
+cmp content/layouts/_partials/a.txt themes/mytheme/archetypes/default/_partials/a.txt
+
+# Nothing gets written to the current directory when using --source.
+mkdir other
+cd other
+hugo new content about --source ..
+exists ../content/about/_partials/a.txt
+! exists about
+
+-- hugo.toml --
+theme = "mytheme"
+-- mine.txt --
+Mine.
+-- themes/mytheme/archetypes/default/_partials/a.txt --
+Theirs.

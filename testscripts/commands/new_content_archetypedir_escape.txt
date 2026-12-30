@@ -1,0 +1,47 @@
+# Windows does not support directory names with trailing dots.
+[windows] skip
+mv themes/mytheme/a/default-sibling themes/mytheme/a/default..
+mv themes/mytheme/a/other-sibling themes/mytheme/a/other..
+
+# The directory names in the theme share a prefix, and are mounted to the same archetype.
+mkdir content
+hugo new content about
+cmp hugo.toml hugo.toml.orig
+exists content/about/a.txt
+exists content/about/hugo.toml
+! exists about
+
+# The same, but with mounts to the archetypes root only.
+hugo new content --kind other foo
+exists content/foo/a.txt
+exists content/foo/b.txt
+! exists foo
+! exists other
+
+-- hugo.toml --
+title = "Mine"
+theme = "mytheme"
+-- hugo.toml.orig --
+title = "Mine"
+theme = "mytheme"
+-- themes/mytheme/hugo.toml --
+[[module.mounts]]
+source = "a/other.."
+target = "archetypes"
+[[module.mounts]]
+source = "a"
+target = "archetypes"
+[[module.imports]]
+path = "mytheme/a/default.."
+ignoreConfig = true
+[[module.imports.mounts]]
+source = "."
+target = "archetypes/default"
+-- themes/mytheme/a/default/a.txt --
+A.
+-- themes/mytheme/a/default-sibling/hugo.toml --
+title = "Theirs"
+-- themes/mytheme/a/other/a.txt --
+A.
+-- themes/mytheme/a/other-sibling/other/b.txt --
+B.
