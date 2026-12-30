@@ -906,3 +906,88 @@ moo { color: #fff; }
 	b, err := hugolib.TestE(t, files)
 	b.Assert(err, qt.ErrorMatches, `(?s).*Dart Sass not found; install it or add its location to PATH, see https://gohugo.io/functions/css/sass/#dart-sass.*`)
 }
+
+// See issue 15933.
+func TestTransformImportDirectory(t *testing.T) {
+	t.Parallel()
+	if !dartsass.Supports() {
+		t.Skip()
+	}
+
+	files := `
+-- hugo.toml --
+disableKinds = ['page','section','rss','sitemap','taxonomy','term']
+theme = "mytheme"
+-- assets/sass/_index.scss --
+root { color: red; }
+-- assets/sass/_foo.scss --
+foo-file { color: red; }
+-- assets/sass/foo/_index.scss --
+foo { color: red; }
+-- assets/sass/css/_index.css --
+css { color: red; }
+-- assets/sass/_partial/_index.scss --
+partial { color: red; }
+-- assets/sass/dir.dot/_index.scss --
+dirdot { color: red; }
+-- assets/sass/_file.dot.scss --
+filedot { color: red; }
+-- assets/sass/nested/_index.scss --
+@forward "IMPORT";
+-- themes/mytheme/assets/sass/intheme/_index.scss --
+intheme { color: red; }
+-- node_modules/pkg/inpkg/_index.scss --
+@forward "../other/";
+-- node_modules/pkg/other/_index.scss --
+other { color: red; }
+-- assets/sass/main.scss --
+@forward "MAIN";
+-- layouts/home.html --
+{{ $ctx := slice (resources.FromString "inctx/_index.scss" "inctx { color: red; }") }}
+{{ $opts := dict "transpiler" "dartsass" "outputStyle" "compressed" "includePaths" (slice "node_modules/pkg") "importContext" $ctx }}
+{{ $r := resources.Get "sass/main.scss" | css.Sass $opts }}
+T1: {{ $r.Content }}|
+`
+
+	for _, test := range []struct {
+		name     string
+		main     string
+		nested   string
+		expected string
+	}{
+		{"Trailing slash", "./foo/", "../foo/", "foo"},
+		{"Prefer file without trailing slash", "./foo", "../foo", "foo-file"},
+		{"Index in parent", "", "../", "root"},
+		{"Index in parent, no trailing slash", "", "..", "root"},
+		{"CSS index", "css/", "../css/", "css"},
+		{"Underscore directory", "_partial", "../_partial", "partial"},
+		{"Directory with dot", "dir.dot", "../dir.dot", "dirdot"},
+		{"Directory with dot and trailing slash", "dir.dot/", "../dir.dot/", "dirdot"},
+		{"File with dot", "file.dot", "../file.dot", "filedot"},
+		{"Directory in theme", "intheme/", "../intheme/", "intheme"},
+		{"Include path", "inpkg/", "inpkg/", "other"},
+		{"Import context", "inctx/", "inctx/", "inctx"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			run := func(main string) {
+				if main == "" {
+					return
+				}
+				f := strings.NewReplacer("MAIN", main, "IMPORT", test.nested).Replace(files)
+				b := hugolib.Test(t, f, hugolib.TestOptOsFs())
+				b.AssertFileContent("public/index.html", "T1: "+test.expected+"{color:red}|")
+			}
+			run(test.main)
+			run("nested/")
+			run("nested")
+		})
+	}
+
+	t.Run("Trailing slash does not match file", func(t *testing.T) {
+		t.Parallel()
+		f := strings.NewReplacer("MAIN", "file.dot/", "IMPORT", "../foo").Replace(files)
+		_, err := hugolib.TestE(t, f, hugolib.TestOptOsFs())
+		qt.Assert(t, err, qt.ErrorMatches, `(?s).*Can't find stylesheet to import.*`)
+	})
+}

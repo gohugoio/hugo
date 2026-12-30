@@ -181,12 +181,10 @@ func (t importResolver) CanonicalizeURL(url string) (string, error) {
 		osDirs = t.osDirs
 	}
 
-	name := filepath.Base(filePath)
-	namePatterns := sassNamePatterns(name)
-	name = strings.TrimPrefix(name, "_")
-	names := make([]string, len(namePatterns))
-	for i, namePattern := range namePatterns {
-		names[i] = filepath.Join(pathDir, fmt.Sprintf(namePattern, name))
+	_, name := filepath.Split(filePath)
+	names := sassFilenames(name)
+	for i, n := range names {
+		names[i] = filepath.Join(pathDir, n)
 	}
 
 	if inHugo {
@@ -194,7 +192,7 @@ func (t importResolver) CanonicalizeURL(url string) (string, error) {
 		for _, n := range names {
 			filenameToCheck := filepath.Join(prevDir, n)
 			fi, err := t.c.sfs.Fs.Stat(filenameToCheck)
-			if err == nil {
+			if err == nil && !fi.IsDir() {
 				if fim, ok := fi.(hugofs.FileMetaInfo); ok {
 					t.dependencyManager.AddIdentity(identity.CleanStringIdentity(filenameToCheck))
 					return "file://" + filepath.ToSlash(fim.Meta().Filename), nil
@@ -213,24 +211,38 @@ func (t importResolver) CanonicalizeURL(url string) (string, error) {
 	return "file://" + filepath.ToSlash(filename), nil
 }
 
-func sassNamePatterns(name string) []string {
-	if strings.Contains(name, ".") {
-		return []string{"_%s", "%s"}
+// sassFilenames returns the filenames to check, in order, when importing name,
+// which is empty for imports with a trailing slash (e.g. "foo/").
+func sassFilenames(name string) []string {
+	var names []string
+	if name != "" {
+		base := strings.TrimPrefix(name, "_")
+		if strings.Contains(name, ".") {
+			names = append(names, "_"+base, base)
+			switch path.Ext(name) {
+			case ".scss", ".sass", ".css":
+				return names
+			}
+		}
+		for _, ext := range []string{".scss", ".sass", ".css"} {
+			names = append(names, "_"+base+ext)
+			if base == name {
+				names = append(names, base+ext)
+			}
+		}
 	}
-	if strings.HasPrefix(name, "_") {
-		return []string{"_%s.scss", "_%s.sass", "_%s.css"}
+	for _, index := range []string{
+		"_index.scss", "_index.sass",
+		"index.scss", "index.sass",
+		"_index.css", "index.css",
+	} {
+		names = append(names, path.Join(name, index))
 	}
-	return []string{
-		"_%s.scss", "%s.scss",
-		"_%s.sass", "%s.sass",
-		"_%s.css", "%s.css",
-		"%s/_index.scss", "%s/_index.sass",
-		"%s/index.scss", "%s/index.sass",
-	}
+	return names
 }
 
 // resolveInImportContext resolves url in the user provided import context, if any,
-// using the same name patterns as for the file system.
+// using the same filenames as for the file system.
 func (t importResolver) resolveInImportContext(url string) resource.Resource {
 	if t.importContext == nil {
 		return nil
@@ -240,10 +252,8 @@ func (t importResolver) resolveInImportContext(url string) resource.Resource {
 		return r
 	}
 	dir, name := path.Split(url)
-	namePatterns := sassNamePatterns(name)
-	name = strings.TrimPrefix(name, "_")
-	for _, namePattern := range namePatterns {
-		if r := t.importContext.Get(path.Join(dir, fmt.Sprintf(namePattern, name))); r != nil {
+	for _, n := range sassFilenames(name) {
+		if r := t.importContext.Get(path.Join(dir, n)); r != nil {
 			return r
 		}
 	}
