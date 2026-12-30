@@ -401,6 +401,11 @@ func TestStripExcluded(t *testing.T) {
 		{".x", `<p>a<br class=x>b<img class="x"/>c</p>`, `<p>abc</p>`},
 		{".x", `<div class=x>a<br>b<script>"</div>"</script></div>c`, ` c`},
 		{".x", `<!-- <b class=x> -->a`, `<!-- <b class=x> -->a`},
+		// Never indexed.
+		{".x", `a<svg><title>x</title><g/></svg>b<svg/>c`, `abc`},
+		{".x", `a<NOSCRIPT><img>x</NOSCRIPT>b<template><p>x</template>c`, `abc`},
+		{".x", `a<script>"<b>"</script>b<style>x</style>c`, `abc`},
+		{".x", `<p>a<svg>x</p>b`, `<p>a</p>b`},
 		// Omitted and missing end tags.
 		{".x", `<p class=x>a<p>b`, ` <p>b`},
 		{".x", `<ul><li class=x><p>a<li>b</ul>c`, `<ul> <li>b</ul>c`},
