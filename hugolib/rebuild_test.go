@@ -2746,3 +2746,44 @@ func TestRebuildAggregatedDatesEditBody(t *testing.T) {
 	b.AssertFileContent("public/a/p/index.html", "P|2024-04-03|Edited")
 	b.AssertRenderCountPage(1)
 }
+
+// See issue 15914.
+func TestRebuildAfterFailedInitialBuild(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com"
+disableKinds = ["taxonomy", "term", "rss", "robotsTXT"]
+disableLiveReload = true
+[[cascade]]
+[cascade.params]
+color = "blue"
+-- content/_content.gotmpl --
+{{ errorf "boom" }}
+-- content/docs/_index.md --
+---
+title: "Docs"
+---
+-- content/docs/p2.md --
+---
+title: "P2"
+---
+-- layouts/all.html --
+{{ .Title }}|{{ .Params.color }}|
+-- layouts/404.html --
+404|
+`
+	b, err := TestE(t, files, TestOptRunning(), TestOptWatching())
+	b.Assert(err, qt.IsNotNil)
+
+	b.EditFiles("content/_content.gotmpl", `{{ .AddPage (dict "path" "p1" "title" "P1") }}`).Build()
+	b.AssertFileContent("public/p1/index.html", "P1|blue|")
+	b.AssertFileContent("public/docs/index.html", "Docs|blue|")
+	b.AssertFileContent("public/docs/p2/index.html", "P2|blue|")
+	b.AssertFileContent("public/404.html", "404|")
+	b.AssertFileExists("public/sitemap.xml", true)
+
+	b.EditFileReplaceAll("content/docs/p2.md", `"P2"`, `"P2 Edited"`).Build()
+	b.AssertFileContent("public/docs/p2/index.html", "P2 Edited|blue|")
+}

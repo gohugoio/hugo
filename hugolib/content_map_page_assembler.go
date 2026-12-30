@@ -453,7 +453,7 @@ func (a *allPagesAssembler) doCreatePages(prefix string, depth int) error {
 	}
 
 	transformPages := func(s string, n contentNode, cascades *page.PageMatcherParamsConfigs) (n2 contentNode, ns doctree.NodeTransformState, err error) {
-		if a.h.isRebuild() {
+		if a.h.isRebuild() && h.previousPageTreesWalkContext != nil {
 			cascadesPrevious := getCascades(h.previousPageTreesWalkContext, s)
 			h1, h2 := cascadesPrevious.SourceHash(), cascades.SourceHash()
 			if h1 != h2 {
@@ -1511,7 +1511,7 @@ func (a *allPagesAssembler) createMissingPages() error {
 		return err
 	}
 
-	if !a.h.isRebuild() {
+	if !a.h.isRebuild() || a.h.previousPageTreesWalkContext == nil {
 		if err := a.createMissingStandalonePages(); err != nil {
 			return err
 		}
