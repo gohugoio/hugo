@@ -17,7 +17,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"html"
 	"html/template"
 	"io"
 	"path"
@@ -403,7 +402,7 @@ func extractSearchPageInput(ctx context.Context, p *pageState, cfg search.Config
 
 	if cfg.Fields["summary"] > 0 || in.Description == "" {
 		if sum := p.Summary(ctx); sum != "" {
-			in.Summary = html.UnescapeString(tpl.StripHTML(cfg.StripExcluded(string(sum))))
+			in.Summary = search.ExtractText(cfg.StripExcluded(string(sum)))
 		}
 	}
 

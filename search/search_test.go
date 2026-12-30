@@ -165,6 +165,17 @@ func TestExtractHTMLFragments(t *testing.T) {
 	c.Assert(fragSecs[3].Body, qt.Equals, "The markup format to render.")
 }
 
+// See issue 15931.
+func TestExtractTextSkipsNonContentElements(t *testing.T) {
+	c := qt.New(t)
+
+	c.Assert(search.ExtractText(`<p>Ordinary <svg><title>wsvg</title></svg> <noscript>wnoscript</noscript> <template>wtemplate</template> text.</p>`),
+		qt.Equals, "Ordinary text.")
+	c.Assert(search.ExtractText(`<h2>Heading</h2><p>Fish &amp; chips</p><script>wscript</script><style>wstyle</style>`),
+		qt.Equals, "Heading Fish & chips")
+	c.Assert(search.ExtractText(`<svg><svg>wnested</svg></svg>After`), qt.Equals, "After")
+}
+
 func TestBuildClientJSAllLanguages(t *testing.T) {
 	c := qt.New(t)
 

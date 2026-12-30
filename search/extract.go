@@ -203,6 +203,60 @@ func ExtractHTML(htmlStr string, fragments bool) []ExtractedSection {
 	return sections
 }
 
+// ExtractText returns the plain text in htmlStr, skipping the same
+// non-content elements as ExtractHTML.
+func ExtractText(htmlStr string) string {
+	if htmlStr == "" {
+		return ""
+	}
+
+	z := html.NewTokenizer(strings.NewReader(htmlStr))
+	var (
+		b         strings.Builder
+		skipDepth int
+	)
+
+	for {
+		tt := z.Next()
+		if tt == html.ErrorToken {
+			break
+		}
+
+		switch tt {
+		case html.StartTagToken, html.SelfClosingTagToken:
+			tn, _ := z.TagName()
+			a := atom.Lookup(tn)
+			if isSkipTag(a) {
+				if tt == html.StartTagToken {
+					skipDepth++
+				}
+				continue
+			}
+			if skipDepth == 0 && isBlockTag(a) {
+				appendSpace(&b)
+			}
+		case html.EndTagToken:
+			tn, _ := z.TagName()
+			a := atom.Lookup(tn)
+			if isSkipTag(a) {
+				if skipDepth > 0 {
+					skipDepth--
+				}
+				continue
+			}
+			if skipDepth == 0 && isBlockTag(a) {
+				appendSpace(&b)
+			}
+		case html.TextToken:
+			if skipDepth == 0 {
+				b.Write(z.Text())
+			}
+		}
+	}
+
+	return collapseWhitespace(b.String())
+}
+
 func readIDAttr(z *html.Tokenizer) string {
 	for {
 		k, v, more := z.TagAttr()

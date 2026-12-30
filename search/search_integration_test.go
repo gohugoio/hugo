@@ -534,6 +534,48 @@ title: "No Desc"
 	b.Assert(meta, qt.Contains, `\"bar\"`)
 }
 
+// See issue 15931.
+func TestSearchSummarySkipsNonContentElements(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[markup.goldmark.renderer]
+unsafe = true
+[search]
+enable = true
+-- content/p1.md --
+---
+title: "P1"
+---
+Ordinary <svg><title>wsvg</title></svg> <noscript>wnoscript</noscript> <template>wtemplate</template> text.
+-- layouts/home.html --
+{{ with site.SearchClient }}{{ .RelPermalink }}{{ end }}
+-- layouts/page.html --
+{{ .Content }}
+-- layouts/list.html --
+{{ .Title }}
+`
+	b := hugolib.Test(t, files)
+
+	meta := b.FileContent("public/_search/meta.json")
+	b.Assert(meta, qt.Contains, "Ordinary text.")
+	b.Assert(meta, qt.Not(qt.Contains), "wsvg")
+	b.Assert(meta, qt.Not(qt.Contains), "wnoscript")
+	b.Assert(meta, qt.Not(qt.Contains), "wtemplate")
+
+	b.RunPublishedSearchJS("public/_search", `
+		const r = await s.search('ordinary');
+		assert.equal(r.total, 1);
+		assert.equal(r.results[0].url, '/p1/');
+		assert.equal(r.results[0].snippet, 'Ordinary text.');
+		assert.equal((await s.search('wsvg')).total, 0);
+		assert.equal((await s.search('wnoscript')).total, 0);
+		assert.equal((await s.search('wtemplate')).total, 0);
+	`)
+}
+
 // See issue 15739.
 func TestSearchFieldWeights(t *testing.T) {
 	t.Parallel()
