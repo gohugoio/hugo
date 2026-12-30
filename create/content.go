@@ -314,12 +314,20 @@ func (b *contentBuilder) mapArcheTypeDir() error {
 			return nil
 		}
 
+		// Files may be mounted from anywhere, so use the virtual path.
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		if paths.HasVCSElement(rel) {
+			return nil
+		}
+
 		pi := fim.Meta().PathInfo
 
 		if pi.IsContent() {
 			m.contentFiles = append(m.contentFiles, fim)
 			if !m.siteUsed {
-				var err error
 				m.siteUsed, err = b.usesSiteVar(fim)
 				if err != nil {
 					return err
@@ -328,11 +336,6 @@ func (b *contentBuilder) mapArcheTypeDir() error {
 			return nil
 		}
 
-		// Files may be mounted from anywhere, so use the virtual path.
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
 		m.otherFiles = append(m.otherFiles, archetypeFile{rel: rel, fi: fim})
 
 		return nil

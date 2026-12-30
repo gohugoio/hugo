@@ -284,3 +284,13 @@ func TestPathEscape(t *testing.T) {
 		}
 	}
 }
+
+func TestHasVCSElement(t *testing.T) {
+	c := qt.New(t)
+	for _, p := range []string{".git", "a/.git/config", "a/.GIT", "a/.git. /b", ".hg", ".svn/a", ".bzr"} {
+		c.Assert(HasVCSElement(filepath.FromSlash(p)), qt.IsTrue, qt.Commentf(p))
+	}
+	for _, p := range []string{"", ".", "a/b.git", ".gitignore", ".github/workflows", "a/.git@1", "git"} {
+		c.Assert(HasVCSElement(filepath.FromSlash(p)), qt.IsFalse, qt.Commentf(p))
+	}
+}

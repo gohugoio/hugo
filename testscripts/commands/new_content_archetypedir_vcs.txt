@@ -1,0 +1,22 @@
+# Version control directories in archetypes are not copied.
+mkdir content
+hugo new content about
+exists content/about/a.txt
+! exists content/about/.git
+! exists content/about/sub
+
+-- hugo.toml --
+theme = "mytheme"
+-- themes/mytheme/hugo.toml --
+[[module.mounts]]
+source = "archetypes"
+target = "archetypes"
+[[module.mounts]]
+source = "dotgit"
+target = "archetypes/default/.git"
+-- themes/mytheme/archetypes/default/a.txt --
+A.
+-- themes/mytheme/archetypes/default/sub/.git/a.txt --
+A.
+-- themes/mytheme/dotgit/config --
+[core]

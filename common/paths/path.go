@@ -347,6 +347,19 @@ func ToSlashPreserveLeading(s string) string {
 	return "/" + strings.Trim(filepath.ToSlash(s), "/")
 }
 
+// HasVCSElement reports whether any element in the file path p is the name of a
+// version control directory, e.g. .git.
+func HasVCSElement(p string) bool {
+	for s := range strings.SplitSeq(filepath.ToSlash(p), "/") {
+		// Windows ignores trailing dots and spaces.
+		switch strings.ToLower(strings.TrimRight(s, ". ")) {
+		case ".git", ".hg", ".svn", ".bzr":
+			return true
+		}
+	}
+	return false
+}
+
 // IsSameFilePath checks if s1 and s2 are the same file path.
 func IsSameFilePath(s1, s2 string) bool {
 	return path.Clean(ToSlashTrim(s1)) == path.Clean(ToSlashTrim(s2))

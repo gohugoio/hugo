@@ -162,7 +162,7 @@ func (m *moduleAdapter) PathVersionQuery(escapeQuery bool) string {
 	// to make this backward compatible, we only add the version
 	// if it was explicitly requested.
 	pathBase := m.Path()
-	if m.versionQuery == "" || !m.IsGoMod() {
+	if m.versionQuery == "" {
 		return pathBase
 	}
 
