@@ -19,6 +19,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -100,16 +101,66 @@ func walkSymlinks(root string, allowed []string, kind string) error {
 		if !hugio.IsDirEntrySymlink(d) {
 			return nil
 		}
-		target, err := hugio.EvalSymlinks(p)
+		target, err := resolveWalkedSymlink(p)
 		if err != nil {
-			// Dangling; nothing to read through.
-			return nil
+			return fmt.Errorf("failed to check symlink %q; remove it: %w", p, err)
 		}
 		if !isBelowAny(target, allowed) {
 			return fmt.Errorf("symlink %q resolves to %q outside the paths Node.js is allowed to access; remove it or add its target to security.node.permissions.%s", p, target, kind)
 		}
 		return nil
 	})
+}
+
+// Paths that may resolve differently in the Node.js process.
+var processDependentDirs = []string{"/proc", "/dev/fd"}
+
+// resolveWalkedSymlink resolves the symlink p, whose parent must be fully resolved.
+// The roots are walked only once, so a dangling symlink may become valid later,
+// e.g. when Hugo creates a directory it passes through. Missing path elements
+// are therefore treated as existing directories.
+func resolveWalkedSymlink(p string) (string, error) {
+	if runtime.GOOS == "windows" {
+		target, err := hugio.EvalSymlinks(p)
+		if err != nil {
+			return p, nil
+		}
+		return target, nil
+	}
+
+	const (
+		sep      = string(filepath.Separator)
+		maxLinks = 255
+	)
+
+	dir, rest := filepath.Dir(p), []string{filepath.Base(p)}
+	for links := 0; len(rest) > 0; {
+		next := filepath.Join(dir, rest[0])
+		rest = rest[1:]
+		if isBelowAny(next, processDependentDirs) {
+			return "", fmt.Errorf("it passes through %q", next)
+		}
+		fi, err := os.Lstat(next)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return "", err
+		}
+		if err != nil || !hugio.IsSymlink(fi) {
+			dir = next
+			continue
+		}
+		if links++; links > maxLinks {
+			return "", errors.New("too many links")
+		}
+		target, err := os.Readlink(next)
+		if err != nil {
+			return "", err
+		}
+		if filepath.IsAbs(target) {
+			dir = sep
+		}
+		rest = append(strings.Split(target, sep), rest...)
+	}
+	return dir, nil
 }
 
 // topLevelDirs drops dirs nested below another entry so they are not walked twice.

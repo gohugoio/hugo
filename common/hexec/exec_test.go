@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -531,6 +532,52 @@ func TestCheckNodeSymlinks(t *testing.T) {
 		e := newExec(".")
 		c.Assert(e.checkNodeSymlinks("allowWrite", e.nodeWriteRoots()), qt.IsNil)
 	})
+}
+
+func TestCheckNodeSymlinksNotResolvable(t *testing.T) {
+	htesting.SkipIfNoSymlinks(t)
+	if runtime.GOOS == "windows" {
+		t.Skip("skip on Windows")
+	}
+
+	for _, test := range []struct {
+		name   string
+		target string
+		expect string // Empty means allowed.
+	}{
+		{"Missing inside", "missing/a.txt", ""},
+		{"Missing and back inside", "missing/../../site/a.txt", ""},
+		{"Emacs lock file", "user@host.123", ""},
+		{"Via other dangling inside", "dangling/a.txt", ""},
+		{"Missing and back outside", "missing/a/../../../outside/secret.txt", `symlink ".*link" resolves to ".*secret.txt" outside .*allowRead`},
+		{"Via other dangling outside", "dangling/../../outside/secret.txt", `symlink ".*link" resolves to ".*secret.txt" outside .*allowRead`},
+		{"Missing outside", "../outside/missing.txt", `symlink ".*link" resolves to ".*missing.txt" outside .*allowRead`},
+		{"Working directory of process", "/proc/self/cwd/a.txt", `failed to check symlink ".*link".* passes through "/proc"`},
+		{"File descriptor of process", "/dev/fd/500/../../a.txt", `failed to check symlink ".*link".* passes through "/dev/fd"`},
+		{"Loop", "link", `failed to check symlink ".*link".* too many links`},
+		{"Name too long", strings.Repeat("a", 300), `failed to check symlink ".*link".* file name too long`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			c := qt.New(t)
+			base := t.TempDir()
+			site := filepath.Join(base, "site")
+			c.Assert(os.MkdirAll(site, 0o755), qt.IsNil)
+			c.Assert(os.MkdirAll(filepath.Join(base, "outside"), 0o755), qt.IsNil)
+			c.Assert(os.WriteFile(filepath.Join(base, "outside", "secret.txt"), nil, 0o644), qt.IsNil)
+			c.Assert(os.Symlink("missingdir", filepath.Join(site, "dangling")), qt.IsNil)
+			c.Assert(os.Symlink(test.target, filepath.Join(site, "link")), qt.IsNil)
+
+			sc := security.DefaultConfig
+			sc.Node.Permissions.AllowRead = []string{"."}
+			e := New(sc, site, loggers.NewDefault())
+			err := e.checkNodeSymlinks("allowRead", e.nodeReadRoots(""))
+			if test.expect == "" {
+				c.Assert(err, qt.IsNil)
+			} else {
+				c.Assert(err, qt.ErrorMatches, test.expect)
+			}
+		})
+	}
 }
 
 func TestTopLevelDirs(t *testing.T) {
