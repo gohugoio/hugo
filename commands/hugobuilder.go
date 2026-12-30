@@ -128,8 +128,9 @@ type hugoBuilderErrState struct {
 	recovering bool
 }
 
-// shouldRecover reports whether the result of a rebuild means that we need to
-// recreate the HugoSites object and do a full rebuild, see warpc.ErrBroken.
+// shouldRecover reports whether the result of a rebuild means that we should
+// do a full rebuild right away, see warpc.ErrBroken. Any other invalid HugoSites
+// is recreated on the next change, see HugoSites.IsInvalid.
 // To avoid a rebuild loop when the failure is deterministic, we don't recover
 // if the failing build was itself a recovery rebuild. Any other build result
 // resets this, so we recover again from later, unrelated failures.
@@ -390,6 +391,11 @@ func (c *hugoBuilder) newWatcher(pollIntervalStr string, dirList ...string) (*wa
 				if err != nil {
 					c.r.logger.Errorf("Failed to acquire a build lock: %s", err)
 					return
+				}
+				if h, err := c.hugo(); err == nil && h.IsInvalid() {
+					c.fullRebuild("")
+					unlock()
+					continue
 				}
 				c.changeDetector.PrepareNew()
 				err = c.rebuildSitesForChanges(changes)
@@ -1038,6 +1044,11 @@ func (c *hugoBuilder) handleEvents(watcher *watcher.Batcher,
 	}
 
 	if len(dynamicEvents) > 0 {
+		if h.IsInvalid() {
+			c.fullRebuild("")
+			return
+		}
+
 		partitionedEvents := partitionDynamicEvents(
 			h.BaseFs.SourceFilesystems,
 			dynamicEvents,

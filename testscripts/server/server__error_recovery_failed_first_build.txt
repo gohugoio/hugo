@@ -1,0 +1,46 @@
+# Test the hugo server command when the first build after a config change fails while collecting content.
+# See issue 15914.
+
+hugo server --renderToMemory &
+
+waitServer
+
+httpget ${HUGOTEST_BASEURL_0}adapted/ 'Adapted: Old'
+
+# This creates a new HugoSites which fails on its first build.
+replace hugo.toml 'Old' 'New'
+httpget $HUGOTEST_BASEURL_0 'Hugo Server: Error'
+
+# Still failing.
+replace content/p1.md 'P1' 'P1 Edited'
+sleep 3
+httpget $HUGOTEST_BASEURL_0 'Hugo Server: Error'
+
+replace content/_content.gotmpl '{{ index (slice) "fail" }}' ''
+httpget ${HUGOTEST_BASEURL_0}adapted/ 'Adapted: New'
+httpget ${HUGOTEST_BASEURL_0}p1/ 'P1 Edited: New'
+httpget ${HUGOTEST_BASEURL_0}p2/ 'P2: New'
+
+# Partial rebuilds work again.
+replace content/p2.md 'P2' 'P2 Edited'
+httpget ${HUGOTEST_BASEURL_0}p2/ 'P2 Edited: New'
+
+stopServer
+
+-- hugo.toml --
+title = "Old"
+baseURL = "https://example.org/"
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "robotsTXT", "404"]
+-- layouts/all.html --
+{{ .Title }}: {{ site.Title }}|
+-- content/_content.gotmpl --
+{{ if eq site.Title "New" }}{{ index (slice) "fail" }}{{ end }}
+{{ $.AddPage (dict "path" "adapted" "title" "Adapted") }}
+-- content/p1.md --
+---
+title: "P1"
+---
+-- content/p2.md --
+---
+title: "P2"
+---
