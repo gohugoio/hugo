@@ -14,8 +14,10 @@
 package page_test
 
 import (
+	"strings"
 	"testing"
 
+	qt "github.com/frankban/quicktest"
 	"github.com/gohugoio/hugo/hugolib"
 )
 
@@ -48,7 +50,8 @@ authors: [John Smith]
 
 	b := hugolib.Test(t, files)
 
-	b.AssertFileContent("public/index.html",
+	b.AssertFileContent(
+		"public/index.html",
 		"John Smith count: 2",
 		"Robert Jones count: 1",
 	)
@@ -78,4 +81,74 @@ tags: [tag-a]
 	b := hugolib.Test(t, files)
 
 	b.AssertFileContent("public/index.html", "/tags/||")
+}
+
+// See issue 15927.
+func TestTaxonomiesPageNestedTaxonomiesAndTerms(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.yaml --
+capitalizeListTitles: false
+disableKinds:
+  - section
+  - rss
+  - sitemap
+taxonomies:
+  department: departments
+  departments/collection: departments/collections
+  departments/collections/brand: departments/collections/brands
+-- content/p1.md --
+---
+title: p1
+params:
+  departments:
+    - electronics
+    - electronics/audio
+    - electronics/audio/headphones
+  departments/collections:
+    - outdoor
+    - outdoor/camping
+    - outdoor/camping/tents
+  departments/collections/brands:
+    - acme
+    - acme/pro
+    - acme/pro/titanium
+---
+-- layouts/home.html --
+{{- range $taxonomy := slice "departments" "departments/collections" "departments/collections/brands" }}
+	{{- range 20 }}
+		{{- with (index site.Taxonomies $taxonomy) }}
+			Taxonomy: {{ $taxonomy }}| Title: {{ .Page.Title }}| Path: {{ .Page.Path }}| RelPermalink: {{ .Page.RelPermalink }}
+		{{- end }}
+	{{- end }}
+{{ end }}
+-- layouts/page.html --
+{{ range $taxonomy := slice "departments" "departments/collections" "departments/collections/brands" }}
+	{{ range $.GetTerms . }}
+		Taxonomy: {{ $taxonomy }}| Path: {{ .Path }}| Title: {{ .Title }}| RelPermalink: {{ .RelPermalink }}
+	{{ end }}
+{{ end }}
+-- layouts/taxonomy.html --
+Taxonomy: {{ .Title }}|
+{{ range .Pages }}
+	Title: {{ .Title }}| Path: {{ .Path }}| RelPermalink: {{ .RelPermalink }}
+{{ end }}
+-- layouts/term.html --
+Term: {{ .Title }}|
+{{ range .Pages }}
+	Title: {{ .Title }}| Path: {{ .Path }}| RelPermalink: {{ .RelPermalink }}
+{{ end }}
+`
+
+	b := hugolib.Test(t, files)
+
+	home := b.FileContent("public/index.html")
+	for _, want := range []string{
+		"Taxonomy: departments| Title: departments| Path: /departments| RelPermalink: /departments/\n",
+		"Taxonomy: departments/collections| Title: collections| Path: /departments/collections| RelPermalink: /departments/collections/\n",
+		"Taxonomy: departments/collections/brands| Title: brands| Path: /departments/collections/brands| RelPermalink: /departments/collections/brands/\n",
+	} {
+		b.Assert(strings.Count(home, want), qt.Equals, 20, qt.Commentf(want))
+	}
 }
