@@ -45,6 +45,7 @@ func TestOrderedIntSet(t *testing.T) {
 	c.Assert(nilset.Len(), qt.Equals, 0)
 	c.Assert(nilset.Has(1), qt.Equals, false)
 	c.Assert(nilset.String(), qt.Equals, "[]")
+	c.Assert(nilset.Next(0), qt.Equals, -1)
 
 	var collected []int
 	m.ForEachKey(func(key int) bool {
