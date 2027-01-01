@@ -2787,3 +2787,41 @@ disableLiveReload = true
 	b.EditFileReplaceAll("content/_content.gotmpl", `(index (slice) "fail")`, `"P2"`).Build()
 	b.AssertFileContent("public/p/index.html", "P2|")
 }
+
+// See issue 15880.
+func TestRebuildHomeSectionsOrderChange(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.org/"
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "404"]
+-- content/a/_index.md --
+---
+title: A
+---
+-- content/b/_index.md --
+---
+title: B
+---
+-- content/a/p.md --
+---
+date: 2024-01-01
+---
+-- content/b/q.md --
+---
+date: 2024-01-02
+---
+-- layouts/home.html --
+first={{ (index site.Sections 0).Title }}!/{{ range first 1 site.Sections }}{{ .Title }}{{ end }}!
+-- layouts/section.html --
+{{ .Title }}
+-- layouts/page.html --
+{{ .Content }}
+`
+	b := TestRunning(t, files)
+	b.AssertFileContent("public/index.html", "first=B!/B!")
+
+	b.EditFileReplaceAll("content/a/p.md", "2024-01-01", "2024-01-03").Build()
+	b.AssertFileContent("public/index.html", "first=A!/A!")
+}
