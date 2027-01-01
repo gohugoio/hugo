@@ -42,6 +42,8 @@ import (
 var (
 	_    texttemplate.ExecHelper = (*templateExecHelper)(nil)
 	zero reflect.Value
+
+	pagePagesType = reflect.TypeFor[page.Pages]()
 )
 
 type templateExecHelper struct {
@@ -323,22 +325,35 @@ func (t *templateExecHelper) OnCalled(ctx context.Context, tmpl texttemplate.Pre
 		return
 	}
 
-	// This switch is mostly for speed.
-	switch name {
-	case "Unmarshal":
-	default:
+	isPagePages := result.IsValid() && result.Type() == pagePagesType
+	if name != "Unmarshal" && !isPagePages {
 		return
 	}
+
 	idm := tpl.Context.GetDependencyManagerInCurrentScope(ctx)
 	if idm == nil {
 		return
 	}
 
-	for _, arg := range args {
-		identity.WalkIdentitiesShallow(arg.Interface(), func(level int, id identity.Identity) bool {
+	addIdentities := func(v any) {
+		identity.WalkIdentitiesShallow(v, func(level int, id identity.Identity) bool {
 			idm.AddIdentity(id)
 			return false
 		})
+	}
+
+	if name == "Unmarshal" {
+		for _, arg := range args {
+			addIdentities(arg.Interface())
+		}
+	}
+
+	// A page collection may change order or membership without any of its
+	// currently accessed pages changing, so track all of them.
+	if isPagePages {
+		for _, p := range result.Interface().(page.Pages) {
+			addIdentities(p)
+		}
 	}
 }
 
