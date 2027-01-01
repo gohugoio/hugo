@@ -297,6 +297,10 @@ func TestImagesTextInvalidOptions(t *testing.T) {
 		{`(dict "aligny" "middle")`, `aligny must be one of top, center, bottom`},
 		{`(dict "size" "big")`, `invalid text options: size: cannot convert big`},
 		{`(dict "size" 1 "Size" 2)`, `invalid text options: Size: the keys "Size" and "size" set the same option`},
+		{`(dict "width" -1)`, `width, height and minsize must not be negative`},
+		{`(dict "width" 100 "size" 20 "minsize" 21)`, `minsize must not be greater than size`},
+		{`(dict "minsize" 10)`, `minsize requires width to be set`},
+		{`(dict "width" 100 "height" 100)`, `height requires minsize to be set`},
 		{`"not a map"`, `invalid text options`},
 	} {
 		t.Run(test.want, func(t *testing.T) {
