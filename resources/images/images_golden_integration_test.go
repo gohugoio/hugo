@@ -380,6 +380,62 @@ Home.
 	imagetesting.RunGolden(opts)
 }
 
+// The white box in each image shows the width and, for the fit-* images, the height passed to images.Text.
+// See issue 11364.
+func TestImagesGoldenFiltersTextBox(t *testing.T) {
+	t.Parallel()
+
+	if imagetesting.SkipGoldenTests {
+		t.Skip("Skip golden test on this architecture")
+	}
+
+	// Will be used as the base folder for generated images.
+	name := "filters/textbox"
+
+	files := `
+-- hugo.toml --
+-- assets/sunset.jpg --
+sourcefilename: ../testdata/sunset.jpg
+-- assets/font.ttf --
+sourcefilename: ../testdata/NotoSansJP-subset.ttf
+-- layouts/home.html --
+Home.
+{{ $latin := "Hugo generates images with text" }}
+{{ $cjk := "日本語のタイトルは、ちゃんと折り返されますか？" }}
+{{ $mixed := "「Hugo」で画像を生成するテストです。" }}
+
+{{/* Wrapped at width, fixed size. */}}
+{{ template "textbox" (dict "name" "wrap-latin" "text" $latin "height" 180 "opts" (dict "size" 32)) }}
+{{ template "textbox" (dict "name" "wrap-cjk" "text" $cjk "height" 180 "opts" (dict "size" 32)) }}
+{{ template "textbox" (dict "name" "wrap-mixed" "text" $mixed "height" 180 "opts" (dict "size" 32)) }}
+
+{{/* Font size reduced until the text fits the box. */}}
+{{ template "textbox" (dict "name" "fit-one-line" "text" $mixed "height" 30 "opts" (dict "size" 40 "minsize" 10 "height" 30)) }}
+{{ template "textbox" (dict "name" "fit-multiple-lines" "text" $cjk "height" 100 "opts" (dict "size" 40 "minsize" 16 "height" 100)) }}
+
+{{/* Does not fit at minsize, so it overflows the height. */}}
+{{ template "textbox" (dict "name" "fit-overflow" "text" $cjk "height" 50 "opts" (dict "size" 40 "minsize" 30 "height" 50)) }}
+
+{{ define "textbox" }}
+{{ $x := 50 }}
+{{ $y := 30 }}
+{{ $width := 300 }}
+{{ $bg := (resources.Get "sunset.jpg").Fill "400x240" }}
+{{ $box := ($bg.Crop (printf "%dx%d" $width .height)).Filter (images.Brightness 100) }}
+{{ $opts := merge .opts (dict "font" (resources.Get "font.ttf") "color" "#d6336c" "x" $x "y" $y "width" $width) }}
+{{ $img := $bg.Filter (images.Overlay $box $x $y) (images.Text .text $opts) }}
+{{ with $img | resources.Copy (printf "images/%s.jpg" .name) }}{{ .Publish }}{{ end }}
+{{ end }}
+`
+
+	opts := imagetesting.DefaultGoldenOpts
+	opts.T = t
+	opts.Name = name
+	opts.Files = files
+
+	imagetesting.RunGolden(opts)
+}
+
 func TestImagesGoldenProcessMisc(t *testing.T) {
 	t.Parallel()
 

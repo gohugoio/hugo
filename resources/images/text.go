@@ -19,6 +19,8 @@ import (
 	"image/color"
 	"image/draw"
 	"io"
+	"math"
+	"sort"
 	"strings"
 
 	"github.com/gohugoio/gift"
@@ -48,6 +50,14 @@ type textOptions struct {
 	AlignX      string
 	AlignY      string
 	LineSpacing int
+
+	// Width is the maximum line width in pixels.
+	// Setting it also allows line breaks between CJK characters.
+	Width int
+
+	// The font size is reduced from Size down to MinSize until the text fits inside Width and Height.
+	MinSize float64
+	Height  int
 }
 
 var defaultTextOptions = textOptions{
@@ -70,7 +80,36 @@ func (o textOptions) validate() error {
 	default:
 		return errors.New("aligny must be one of top, center, bottom")
 	}
+	if o.Width < 0 || o.Height < 0 || o.MinSize < 0 {
+		return errors.New("width, height and minsize must not be negative")
+	}
+	if o.MinSize > o.Size {
+		return errors.New("minsize must not be greater than size")
+	}
+	if o.MinSize > 0 && o.Width == 0 {
+		return errors.New("minsize requires width to be set")
+	}
+	if o.Height > 0 && o.MinSize == 0 {
+		return errors.New("height requires minsize to be set")
+	}
 	return nil
+}
+
+func (o textOptions) textHeight(numLines, fontHeight int) int {
+	return numLines*fontHeight + (numLines-1)*o.LineSpacing
+}
+
+func (o textOptions) fits(face font.Face, lines []string) bool {
+	for _, line := range lines {
+		if font.MeasureString(face, line).Ceil() > o.Width {
+			return false
+		}
+	}
+	if o.Height == 0 {
+		return true
+	}
+	m := face.Metrics()
+	return o.textHeight(len(lines), m.Ascent.Ceil())+m.Descent.Ceil() <= o.Height
 }
 
 func (f textFilter) Draw(dst draw.Image, src image.Image, options *gift.Options) {
@@ -92,15 +131,33 @@ func (f textFilter) Draw(dst draw.Image, src image.Image, options *gift.Options)
 		panic(err)
 	}
 
-	// Set font options
-	face, err := opentype.NewFace(otf, &opentype.FaceOptions{
-		Size:    f.opts.Size,
-		DPI:     72,
-		Hinting: font.HintingNone,
-	})
-	if err != nil {
-		panic(err)
+	newFace := func(size float64) font.Face {
+		face, err := opentype.NewFace(otf, &opentype.FaceOptions{
+			Size:    size,
+			DPI:     72,
+			Hinting: font.HintingNone,
+		})
+		if err != nil {
+			panic(err)
+		}
+		return face
 	}
+
+	text := strings.ReplaceAll(f.text, "\r", "")
+	size := f.opts.Size
+
+	if f.opts.MinSize > 0 {
+		sizeAt := func(i int) float64 {
+			return max(f.opts.Size-float64(i), f.opts.MinSize)
+		}
+		// If nothing fits, this ends up at MinSize.
+		size = sizeAt(sort.Search(int(math.Ceil(f.opts.Size-f.opts.MinSize)), func(i int) bool {
+			face := newFace(sizeAt(i))
+			return f.opts.fits(face, wrapText(face, text, f.opts.Width))
+		}))
+	}
+
+	face := newFace(size)
 
 	d := font.Drawer{
 		Dst:  dst,
@@ -110,40 +167,17 @@ func (f textFilter) Draw(dst draw.Image, src image.Image, options *gift.Options)
 
 	gift.New().Draw(dst, src)
 
-	maxWidth := dst.Bounds().Dx() - 20
-
-	var availableWidth int
-	switch f.opts.AlignX {
-	case "right":
-		availableWidth = f.opts.X
-	case "center":
-		availableWidth = min((maxWidth-f.opts.X), f.opts.X) * 2
-	case "left":
-		availableWidth = maxWidth - f.opts.X
+	var lines []string
+	if f.opts.Width > 0 {
+		lines = wrapText(face, text, f.opts.Width)
+	} else {
+		lines = f.wrapWords(face, text, dst.Bounds().Dx()-20)
 	}
 
 	fontHeight := face.Metrics().Ascent.Ceil()
 
-	// Calculate lines, consider and include linebreaks
-	finalLines := []string{}
-	f.text = strings.ReplaceAll(f.text, "\r", "")
-	for line := range strings.SplitSeq(f.text, "\n") {
-		currentLine := ""
-		// Break each line at the maximum width.
-		for str := range strings.FieldsSeq(line) {
-			fieldStrWidth := font.MeasureString(face, str)
-			currentLineStrWidth := font.MeasureString(face, currentLine)
-
-			if (currentLineStrWidth.Ceil() + fieldStrWidth.Ceil()) >= availableWidth {
-				finalLines = append(finalLines, currentLine)
-				currentLine = ""
-			}
-			currentLine += str + " "
-		}
-		finalLines = append(finalLines, currentLine)
-	}
 	// Total height of the text from the top of the first line to the baseline of the last line
-	totalHeight := len(finalLines)*fontHeight + (len(finalLines)-1)*f.opts.LineSpacing
+	totalHeight := f.opts.textHeight(len(lines), fontHeight)
 
 	// Correct y position based on font and size
 	y := f.opts.Y + fontHeight
@@ -157,7 +191,7 @@ func (f textFilter) Draw(dst draw.Image, src image.Image, options *gift.Options)
 	}
 
 	// Draw text line by line
-	for _, line := range finalLines {
+	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		strWidth := font.MeasureString(face, line)
 		var x int
@@ -178,4 +212,37 @@ func (f textFilter) Draw(dst draw.Image, src image.Image, options *gift.Options)
 
 func (f textFilter) Bounds(srcBounds image.Rectangle) image.Rectangle {
 	return image.Rect(0, 0, srcBounds.Dx(), srcBounds.Dy())
+}
+
+// wrapWords is used when no width is set.
+// Note that changing the output of this would not change the hash of existing images.
+func (f textFilter) wrapWords(face font.Face, text string, maxWidth int) []string {
+	var availableWidth int
+	switch f.opts.AlignX {
+	case "right":
+		availableWidth = f.opts.X
+	case "center":
+		availableWidth = min((maxWidth-f.opts.X), f.opts.X) * 2
+	case "left":
+		availableWidth = maxWidth - f.opts.X
+	}
+
+	// Calculate lines, consider and include linebreaks
+	finalLines := []string{}
+	for line := range strings.SplitSeq(text, "\n") {
+		currentLine := ""
+		// Break each line at the maximum width.
+		for str := range strings.FieldsSeq(line) {
+			fieldStrWidth := font.MeasureString(face, str)
+			currentLineStrWidth := font.MeasureString(face, currentLine)
+
+			if (currentLineStrWidth.Ceil() + fieldStrWidth.Ceil()) >= availableWidth {
+				finalLines = append(finalLines, currentLine)
+				currentLine = ""
+			}
+			currentLine += str + " "
+		}
+		finalLines = append(finalLines, currentLine)
+	}
+	return finalLines
 }
