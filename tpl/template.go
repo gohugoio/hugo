@@ -216,6 +216,10 @@ type DeferredExecution struct {
 
 	Executed bool
 	Result   string
+
+	// DependencyManager collects the dependencies of the deferred block
+	// when watching. It is nil otherwise.
+	DependencyManager identity.Manager
 }
 
 type CurrentTemplateInfoOps interface {
