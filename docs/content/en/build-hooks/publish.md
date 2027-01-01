@@ -20,10 +20,22 @@ Use [`hugo.Sites`][] to access all sites.
 
 ## Return value
 
-Use the [`return`][] statement to return a resource or a [slice](g) of resources:
+Use the [`return`][] statement to return a resource, a [publish target](#publish-targets), or a [slice](g) of these:
 
 - Returning no value, `nil`, or an empty slice publishes nothing.
 - Returning any other type fails the build.
+
+## Publish targets
+
+By default, Hugo publishes the resources to the `public` directory. Some files don't belong there, such as Netlify Edge Functions. To publish to another directory, return a [map](g) with the name of the target and the resources:
+
+```go-html-template
+{{ return (dict "target" "netlify-edge" "resources" $resources) }}
+```
+
+Map the name to a directory in your project configuration with the [`publishTargets`][] setting. The build fails if the target is not configured.
+
+Modules cannot configure publish targets, so if your module uses one, document the configuration that the project needs.
 
 ## Template selection
 
@@ -92,7 +104,26 @@ This example composes the handlers in `assets/workers/handlers`, including those
 > [!WARNING]
 > Hugo publishes the script, including its parameters, to the `public` directory. The `.assetsignore` file prevents Cloudflare from serving it, but other hosts may not honor that file. Do not include secrets.
 
+### Netlify Edge Function
+
+This example publishes `assets/edge/hello.js` as a Netlify Edge Function. Netlify requires the `config` object to be a static literal, so the template appends it to the script:
+
+```go-html-template {file="layouts/_build/publish-hello.html" copy=true}
+{{ $js := resources.Get "edge/hello.js" | js.Build (dict "format" "esm") }}
+{{ $config := printf "export const config = %s;" (dict "path" "/hello" | jsonify) }}
+{{ $function := resources.FromString "hello.js" (printf "%s\n%s\n" $js.Content $config) }}
+{{ return (dict "target" "netlify-edge" "resources" $function) }}
+```
+
+Map the target to the directory where Netlify looks for edge functions created by the build:
+
+{{< code-toggle file=hugo >}}
+[build.publishTargets]
+netlify-edge = '.netlify/v1/edge-functions'
+{{< /code-toggle >}}
+
 [`hugo.Sites`]: /functions/hugo/sites/
+[`publishTargets`]: /configuration/build/#publishtargets
 [`return`]: /functions/go-template/return/
 [`Site`]: /methods/site/
 [build hook]: /build-hooks/introduction/

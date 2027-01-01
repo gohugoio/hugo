@@ -329,8 +329,8 @@ func TestPublishHookErrors(t *testing.T) {
 		hook string
 		err  string
 	}{
-		{"string", `{{ return "foo" }}`, `.*build hook "/_build/publish-foo.*": must return a Resource or a slice of Resources.*got string.*`},
-		{"map", `{{ return (dict "a" "b") }}`, `.*got map.*`},
+		{"string", `{{ return "foo" }}`, `.*build hook "/_build/publish-foo.*": must return a Resource.*got string.*`},
+		{"map", `{{ return (dict "a" "b") }}`, `.*unknown key "a" in map.*`},
 		{"slice with string", `{{ return (slice (resources.FromString "a.txt" "a") "foo") }}`, `.*got string.*`},
 		{"slice with nil", `{{ return (slice (resources.Get "nope.js")) }}`, `.*got <nil>.*`},
 		{"execution", `{{ errorf "hook failed" }}`, `.*/layouts/_build/publish-foo.html:1:3.*`},
@@ -362,4 +362,106 @@ Home.
 	b.AssertFileExists("escaped.txt", false)
 	b.AssertFileExists("../escaped.txt", false)
 	b.AssertFileExists("public/escaped.txt", true)
+}
+
+func TestPublishHookTargets(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+theme = "mytheme"
+[build.publishTargets]
+Netlify-Edge = ".netlify/v1/edge-functions"
+-- layouts/home.html --
+Home.
+-- assets/f.js --
+import { path } from '@params';
+export default () => new Response(path + 'v1');
+-- themes/mytheme/layouts/_build/publish-f.html --
+{{ $f := resources.Get "f.js" | js.Build (dict "format" "esm" "targetPath" "sub/f.js" "params" (dict "path" "/a")) }}
+{{ $target := dict "target" "Netlify-Edge" "resources" (slice $f (resources.FromString "g.js" "g")) }}
+{{ return (slice $target (resources.FromString "public.txt" "p")) }}
+`
+	b := hugolib.TestRunning(t, files, hugolib.TestOptOsFs())
+	b.AssertFileContent(".netlify/v1/edge-functions/sub/f.js", `"/a"`, "v1")
+	b.AssertFileContentExact(".netlify/v1/edge-functions/g.js", "g")
+	b.AssertFileContentExact("public/public.txt", "p")
+	b.AssertFileExists("public/sub/f.js", false)
+	b.AssertFileExists("public/g.js", false)
+
+	b.EditFileReplaceAll("assets/f.js", "v1", "v2").Build()
+	b.AssertFileContent(".netlify/v1/edge-functions/sub/f.js", "v2")
+}
+
+func TestPublishHookTargetsProjectOnly(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+_merge = "deep"
+theme = "mytheme"
+MERGE
+-- layouts/home.html --
+Home.
+-- themes/mytheme/hugo.toml --
+[build.publishTargets]
+edge = "fromtheme"
+[languages.en.build.publishTargets]
+edge = "fromtheme"
+-- themes/mytheme/layouts/_build/publish-f.html --
+{{ return (dict "target" "edge" "resources" (resources.FromString "f.js" "f")) }}
+`
+	for _, merge := range []string{"", "[build]\n_merge = 'deep'", "[build.publishTargets]\n_merge = 'deep'\nother = 'other'"} {
+		b, err := hugolib.TestE(t, strings.Replace(files, "MERGE", merge, 1))
+		b.Assert(err, qt.ErrorMatches, `(?s).*publish target "edge" not found, map it to a directory in build.publishTargets.*`)
+		b.AssertFileExists("fromtheme/f.js", false)
+	}
+}
+
+func TestPublishHookTargetsInvalidDir(t *testing.T) {
+	t.Parallel()
+
+	for _, dir := range []string{"", ".", "..", "../foo", "a/../../foo", "/foo", ".git/hooks", "a/.git"} {
+		b, err := hugolib.TestE(t, "-- hugo.toml --\n[build.publishTargets]\nedge = '"+dir+"'\n")
+		b.Assert(err, qt.ErrorMatches, `(?s).*build.publishTargets: invalid directory.*`, qt.Commentf(dir))
+	}
+}
+
+func TestPublishHookTargetsErrors(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name string
+		hook string
+		err  string
+	}{
+		{"no target", `{{ return (dict "resources" slice) }}`, `.*target must be a non-empty string.*`},
+		{"invalid resource", `{{ return (dict "target" "edge" "resources" "foo") }}`, `.*got string.*`},
+		{"vcs path", `{{ return (dict "target" "edge" "resources" (resources.FromString ".git/hooks/pre-commit" "foo")) }}`, `.*invalid target path.*`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			b, err := hugolib.TestE(t, "-- hugo.toml --\n[build.publishTargets]\nedge = 'edge'\n-- layouts/home.html --\n-- layouts/_build/publish-f.html --\n"+test.hook)
+			b.Assert(err, qt.ErrorMatches, "(?s)"+test.err)
+		})
+	}
+}
+
+func TestPublishHookTargetsCannotEscape(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+[build.publishTargets]
+edge = "a/edge"
+-- layouts/home.html --
+Home.
+-- layouts/_build/publish-f.html --
+{{ return (dict "target" "edge" "resources" (resources.FromString "../../escaped.txt" "foo")) }}
+`
+	b, err := hugolib.TestE(t, files, hugolib.TestOptOsFs())
+	if err != nil {
+		b.Assert(err, qt.ErrorMatches, "(?s).*invalid target path.*")
+	}
+	b.AssertFileExists("escaped.txt", false)
+	b.AssertFileExists("a/escaped.txt", false)
 }

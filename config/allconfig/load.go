@@ -484,13 +484,18 @@ func isProjectOnlyKey(key string) bool {
 }
 
 // withoutProjectOnlyKeys returns a copy of the module config p without any of
-// the projectOnlyKeys in the root or in any of the languages.
+// the projectOnlyKeys and build.publishTargets in the root or in any of the languages.
 func withoutProjectOnlyKeys(p hmaps.Params) hmaps.Params {
 	filter := func(p hmaps.Params) hmaps.Params {
 		p = maps.Clone(p)
 		maps.DeleteFunc(p, func(k string, v any) bool {
 			return isProjectOnlyKey(k)
 		})
+		if build, ok := p["build"].(hmaps.Params); ok {
+			build = maps.Clone(build)
+			delete(build, "publishtargets")
+			p["build"] = build
+		}
 		return p
 	}
 

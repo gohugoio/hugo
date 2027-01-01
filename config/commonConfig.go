@@ -16,6 +16,7 @@ package config
 import (
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -24,6 +25,7 @@ import (
 	"github.com/gobwas/glob"
 	"github.com/gohugoio/hugo/common/hstrings"
 	"github.com/gohugoio/hugo/common/loggers"
+	"github.com/gohugoio/hugo/common/paths"
 	"github.com/gohugoio/hugo/common/predicate"
 	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/hugofs/hglob"
@@ -120,6 +122,11 @@ type BuildConfig struct {
 
 	// Removes files from the publish directory that are not found in the static source.
 	CleanDestinationDir CleanDestinationDir
+
+	// PublishTargets maps the name of a publish target to a directory relative to the working directory.
+	// Publish build hooks can use these to publish resources outside of the publish directory.
+	// Can only be set in the project config.
+	PublishTargets map[string]string
 }
 
 // CleanDestinationDir configures the removal of stale files from the publish directory.
@@ -212,6 +219,12 @@ func (b *BuildConfig) CompileConfig(logger loggers.Logger) error {
 	}
 	if err := b.CleanDestinationDir.compile(); err != nil {
 		return fmt.Errorf("failed to compile build.cleanDestinationDir: %w", err)
+	}
+	for name, dir := range b.PublishTargets {
+		dir = filepath.Clean(filepath.FromSlash(dir))
+		if dir == "." || !filepath.IsLocal(dir) || paths.HasVCSElement(dir) {
+			return fmt.Errorf("build.publishTargets: invalid directory %q for %q: must be a subdirectory of the project", b.PublishTargets[name], name)
+		}
 	}
 	return nil
 }
