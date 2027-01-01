@@ -55,6 +55,12 @@ func TestScanner(t *testing.T) {
 	c.Assert(scan("<P>a</P>"), qt.Equals, "<p>@0 </p>@4")
 	c.Assert(scan(`<a title="1>2" data-x='">'>x</a>`), qt.Equals, "<a>@0 </a>@28")
 	c.Assert(scan("<br/><img src=x /><p>"), qt.Equals, "<br/>@0 <img/>@5 <p>@18")
+	// See issue 15946. A trailing '/' in an unquoted attribute value
+	// is part of the value, so the tag is not self-closing.
+	c.Assert(scan("<a href=/docs/>x</a>"), qt.Equals, "<a>@0 </a>@16")
+	c.Assert(scan("<a href=https://example.com/>x</a>"), qt.Equals, "<a>@0 </a>@30")
+	c.Assert(scan("<script src=/app/>alert(1)</script>visible"), qt.Equals, "<script>@0 </script>@26")
+	c.Assert(scan("<a href=/search?q=a/b>x</a>"), qt.Equals, "<a>@0 </a>@23")
 	c.Assert(scan("I <3 Hugo <b>"), qt.Equals, "<b>@10")
 	c.Assert(scan("<!-- <b> --><!DOCTYPE html><![CDATA[<b>]]><?xml?></ x>"), qt.Equals, "markup@0 markup@12 markup@27 markup@42 markup@49")
 	c.Assert(scan("<script>if (a</b) {}</SCRIPT ><p>"), qt.Equals, "<script>@0 </script>@20 <p>@30")
