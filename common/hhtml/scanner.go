@@ -128,6 +128,12 @@ func (sc *Scanner) Next(limit int) (t Token, ok bool) {
 					} else {
 						sc.pos += j + 1
 					}
+				} else {
+					// An unquoted value runs to whitespace or '>', so a
+					// trailing '/' is part of the value, not self-closing.
+					for sc.pos < limit && !isSpace(sc.s[sc.pos]) && sc.s[sc.pos] != '>' {
+						sc.pos++
+					}
 				}
 			}
 		}
