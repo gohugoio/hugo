@@ -229,6 +229,9 @@ func getPluralCount(v any) any {
 
 // go-i18n expects floats to be represented by string.
 func toPluralCountValue(in any) any {
+	if in == nil || in == "" {
+		return nil
+	}
 	k := reflect.TypeOf(in).Kind()
 	switch {
 	case hreflect.IsFloat(k):

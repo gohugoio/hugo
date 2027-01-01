@@ -452,6 +452,9 @@ func TestGetPluralCount(t *testing.T) {
 	c.Assert(getPluralCount("1234"), qt.Equals, "1234")
 	c.Assert(getPluralCount("0.5"), qt.Equals, "0.5")
 	c.Assert(getPluralCount(nil), qt.Equals, nil)
+	c.Assert(getPluralCount(""), qt.Equals, nil)
+	c.Assert(getPluralCount(map[string]any{"Count": nil}), qt.Equals, nil)
+	c.Assert(getPluralCount(map[string]any{"Count": ""}), qt.Equals, nil)
 }
 
 func prepareTranslationProvider(t testing.TB, test i18nTest, cfg config.Provider) *TranslationProvider {
