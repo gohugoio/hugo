@@ -391,3 +391,45 @@ Home.
 	b.Assert(err, qt.Not(qt.IsNil))
 	b.Assert(err.Error(), qt.Contains, "templates.Defer cannot be used inside a partialCached partial")
 }
+
+func TestDeferSharedKeyEditDependencyIssue15945(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+disableKinds = ["taxonomy", "term", "section", "rss", "sitemap", "404"]
+-- content/p1.md --
+---
+title: p1
+---
+-- content/p2.md --
+---
+title: p2
+---
+-- content/p3.md --
+---
+title: p3
+---
+-- content/target.md --
+---
+title: Target-0
+---
+-- layouts/home.html --
+Home.
+-- layouts/page.html --
+{{ if ne .RelPermalink "/target/" }}
+{{ with (templates.Defer (dict "key" "shared")) }}Title: {{ (site.GetPage "/target").Title }}|{{ end }}
+{{ end }}
+`
+
+	b := hugolib.TestRunning(t, files)
+
+	for i := range 3 {
+		old := fmt.Sprintf("Target-%d", i)
+		new := fmt.Sprintf("Target-%d", i+1)
+		b.EditFileReplaceAll("content/target.md", old, new).Build()
+		for _, p := range []string{"p1", "p2", "p3"} {
+			b.AssertFileContent("public/"+p+"/index.html", "Title: "+new+"|")
+		}
+	}
+}

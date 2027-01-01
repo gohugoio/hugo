@@ -25,6 +25,7 @@ import (
 
 	"github.com/gohugoio/hugo/common/hashing"
 	"github.com/gohugoio/hugo/deps"
+	"github.com/gohugoio/hugo/identity"
 	"github.com/gohugoio/hugo/internal/mapstruct"
 	"github.com/gohugoio/hugo/tpl"
 	"github.com/gohugoio/hugo/tpl/partials"
@@ -149,15 +150,30 @@ func (ns *Namespace) DoDefer(ctx context.Context, id string, optsv any) string {
 
 	id = fmt.Sprintf("%s_%s%s", id, key, tpl.HugoDeferredTemplateSuffix)
 
-	_, _ = ns.deps.BuildState.DeferredExecutions.Executions.GetOrCreate(id,
+	depsManagerIn := tpl.Context.GetDependencyManagerInCurrentScope(ctx)
+
+	de, _ := ns.deps.BuildState.DeferredExecutions.Executions.GetOrCreate(id,
 		func() (*tpl.DeferredExecution, error) {
+			var depsManagerShared identity.Manager
+			if ns.deps.Conf.Watching() {
+				// Pages sharing a key execute the block once, with the context
+				// of the first page. Collect its dependencies in a shared manager
+				// that every page using the key depends on, as partialCached does.
+				depsManagerShared = identity.NewManager()
+				ctx = tpl.Context.DependencyManagerScopedProvider.Set(ctx, depsManagerShared.(identity.DependencyManagerScopedProvider))
+			}
 			return &tpl.DeferredExecution{
-				TemplatePath: templateName,
-				Ctx:          ctx,
-				Data:         opts.Data,
-				Executed:     false,
+				TemplatePath:      templateName,
+				Ctx:               ctx,
+				Data:              opts.Data,
+				Executed:          false,
+				DependencyManager: depsManagerShared,
 			}, nil
 		})
+
+	if de.DependencyManager != nil && depsManagerIn != nil {
+		depsManagerIn.AddIdentity(de.DependencyManager)
+	}
 
 	return id
 }
