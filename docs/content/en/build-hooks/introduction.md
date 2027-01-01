@@ -10,6 +10,7 @@ weight: 10
 
 Build hooks are templates that Hugo invokes at specific points during a build to supply computed data or run build-time logic:
 
+- [Publish][]
 - [Search metadata][]
 
 ## How build hooks work
@@ -30,6 +31,7 @@ layouts/
 
 Hugo selects build hook templates using the [template lookup order][], the same way it selects [render hook templates][] and [shortcode templates][]. Place a `_build` directory at any level of the `layouts` directory to limit a hook to pages in a given section, and include page kind, custom layout, output format, or language identifiers in the file name as needed.
 
+[Publish]: /build-hooks/publish/
 [Search metadata]: /build-hooks/search-meta/
 [`return`]: /functions/go-template/return/
 [render hook templates]: /render-hooks/introduction/

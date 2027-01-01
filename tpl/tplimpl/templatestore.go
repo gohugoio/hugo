@@ -665,6 +665,20 @@ func (s *TemplateStore) LookupPagesLayout(q TemplateQuery) *TemplInfo {
 	return best1.templ
 }
 
+// BuildHooks returns the top level build hook templates of the given type sorted by path,
+// e.g. layouts/_build/publish-worker.html for type "publish".
+// Empty templates, typically used to disable a hook in a module, are not included.
+func (s *TemplateStore) BuildHooks(typ string) []*TemplInfo {
+	var hooks []*TemplInfo
+	for _, v := range s.treeMain.Get("") {
+		if v.category == CategoryBuild && v.D.Variant1 == typ && strings.TrimSpace(v.content) != "" {
+			hooks = append(hooks, v)
+		}
+	}
+	sort.Sort(byPath(hooks))
+	return hooks
+}
+
 func (s *TemplateStore) LookupPartial(pth string) *TemplInfo {
 	ti, _ := s.cacheLookupPartials.GetOrCreate(pth, func() (*TemplInfo, error) {
 		pi := s.opts.PathParser.Parse(files.ComponentFolderLayouts, pth).ForType(paths.TypePartial)
