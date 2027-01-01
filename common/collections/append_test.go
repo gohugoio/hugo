@@ -127,6 +127,44 @@ func TestAppendToMultiDimensionalSlice(t *testing.T) {
 			[]any{[]int{1, 2}},
 			false,
 		},
+		// See issue 11131.
+		{
+			[][]int{{1, 2}},
+			[]any{[][]int{{3, 4}}},
+			[][]int{{1, 2}, {3, 4}},
+		},
+		{
+			[][]int{{1, 2}},
+			[]any{[][]string{{"a", "b"}}},
+			[]any{[]int{1, 2}, []string{"a", "b"}},
+		},
+		{
+			[][]int{{1, 2}},
+			[]any{[]map[string]any{{"k": "v"}}},
+			false,
+		},
+		{
+			[][]int{{1, 2}},
+			[]any{[][]map[string]any{{{"k": "v"}}}},
+			[]any{[]int{1, 2}, []map[string]any{{"k": "v"}}},
+		},
+		// Several slices of slices in one call.
+		{
+			[][]int{{1, 2}},
+			[]any{[][]int{{3, 4}}, [][]int{{5, 6}, {7, 8}}},
+			[][]int{{1, 2}, {3, 4}, {5, 6}, {7, 8}},
+		},
+		{
+			[][]int{{1, 2}},
+			[]any{[][]int{{3, 4}}, [][]string{{"a"}}},
+			false,
+		},
+		// An empty slice of slices keeps the type, even when its element type differs.
+		{
+			[][]int{{1, 2}},
+			[]any{[][]string{}},
+			[][]int{{1, 2}},
+		},
 	} {
 		result, err := Append(test.to, test.from...)
 		if b, ok := test.expected.(bool); ok && !b {

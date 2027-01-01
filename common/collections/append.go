@@ -46,6 +46,26 @@ func Append(to any, from ...any) (any, error) {
 
 		tot = tov.Type().Elem()
 		if tot.Kind() == reflect.Slice {
+			if len(from) == 1 {
+				// E.g. [][]int | append (slice (slice 3 4)).
+				fromv := reflect.ValueOf(from[0])
+				if fromv.Kind() == reflect.Slice && fromv.Type().Elem().Kind() == reflect.Slice {
+					if fromv.Len() == 0 {
+						return tov.Interface(), nil
+					}
+					if fromv.Type().Elem().AssignableTo(tot) {
+						return reflect.AppendSlice(tov, fromv).Interface(), nil
+					}
+					return appendToInterfaceSliceFromValues(tov, fromv)
+				}
+			}
+			if len(from) > 1 && allSlicesOf(tot, from) {
+				// E.g. [][]int | append (slice (slice 1 2)) (slice (slice 3 4)).
+				for _, f := range from {
+					tov = reflect.AppendSlice(tov, reflect.ValueOf(f))
+				}
+				return tov.Interface(), nil
+			}
 			totvt := tot.Elem()
 			fromvs := make([]reflect.Value, len(from))
 			for i, f := range from {
@@ -113,6 +133,18 @@ func Append(to any, from ...any) (any, error) {
 	}
 
 	return tov.Interface(), nil
+}
+
+// allSlicesOf reports whether every value in from is a slice whose elements
+// can be assigned to t, where t is itself a slice type.
+func allSlicesOf(t reflect.Type, from []any) bool {
+	for _, f := range from {
+		fv := reflect.ValueOf(f)
+		if !fv.IsValid() || fv.Kind() != reflect.Slice || fv.Type().Elem().Kind() != reflect.Slice || !fv.Type().Elem().AssignableTo(t) {
+			return false
+		}
+	}
+	return true
 }
 
 func appendToInterfaceSliceFromValues(slice1, slice2 reflect.Value) ([]any, error) {
