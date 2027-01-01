@@ -14,6 +14,9 @@
 package watcher
 
 import (
+	"path/filepath"
+	"runtime"
+	"strings"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
@@ -63,6 +66,9 @@ OuterLoop:
 	for {
 		select {
 		case ev := <-b.FileWatcher.Events():
+			if runtime.GOOS == "linux" && ev.Has(fsnotify.Rename) {
+				b.removeDescendantWatches(ev.Name)
+			}
 			evs = append(evs, ev)
 		case <-b.ticker.C:
 			if len(evs) == 0 {
@@ -75,6 +81,21 @@ OuterLoop:
 		}
 	}
 	close(b.done)
+}
+
+func (b *Batcher) removeDescendantWatches(name string) {
+	w, ok := b.FileWatcher.(interface{ WatchList() []string })
+	if !ok {
+		return
+	}
+
+	// On Linux, fsnotify leaves descendant watches at their old paths.
+	prefix := filepath.Clean(name) + string(filepath.Separator)
+	for _, path := range w.WatchList() {
+		if strings.HasPrefix(path, prefix) {
+			_ = b.FileWatcher.Remove(path)
+		}
+	}
 }
 
 // Close stops the watching of the files.
