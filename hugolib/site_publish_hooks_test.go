@@ -30,28 +30,33 @@ theme = ["worker", "analytics", "geo"]
 weight = 1
 [languages.nn]
 weight = 2
-[params.workers.analytics]
+[build.hooks.publish.worker]
+_merge = "deep"
+[build.hooks.publish.worker.params.analytics]
 id = "G-123"
 -- themes/worker/layouts/_build/publish-worker.html --
 {{ $imports := slice }}{{ $chain := slice }}
-{{ range $i, $r := resources.Match "workers/handlers/*.js" }}
-  {{ $imports = $imports | append (printf "import h%d from '%s';" $i (strings.TrimPrefix "/" $r.Name)) }}
+{{ range $i, $name := .Params.handlers }}
+  {{ $imports = $imports | append (printf "import h%d from 'workers/%s.js';" $i $name) }}
   {{ $chain = $chain | append (printf "(await h%d(request, env, ctx))" $i) }}
 {{ end }}
 {{ if not $chain }}{{ return }}{{ end }}
 {{ $src := printf "%s\nexport default { async fetch(request, env, ctx) { return %s ?? env.ASSETS.fetch(request); } };" (delimit $imports "\n") (delimit $chain " ?? ") }}
-{{ $opts := dict "targetPath" "_worker.js" "format" "esm" "params" site.Params.workers }}
+{{ $opts := dict "targetPath" "_worker.js" "format" "esm" "params" .Params }}
 {{ return (slice
   (resources.FromString "workers/_entry.js" $src | js.Build $opts)
   (resources.FromString ".assetsignore" "_worker.js\n")
 ) }}
--- themes/analytics/hugo.toml --
-[params.workers.analytics]
+-- themes/worker/hugo.toml --
+[build.hooks.publish.worker.params]
+handlers = ["analytics", "geo"]
+[build.hooks.publish.worker.params.analytics]
+id = "from theme"
 path = "/a"
--- themes/analytics/assets/workers/handlers/analytics.js --
+-- themes/analytics/assets/workers/analytics.js --
 import { analytics } from '@params';
 export default async (req) => new URL(req.url).pathname === analytics.path ? new Response(analytics.id) : undefined;
--- themes/geo/assets/workers/handlers/geo.js --
+-- themes/geo/assets/workers/geo.js --
 export default async (req) => new URL(req.url).pathname === '/geo' ? new Response('geo-v1') : undefined;
 -- layouts/home.html --
 Home.
@@ -76,11 +81,11 @@ func TestPublishHookWorkerSyntaxError(t *testing.T) {
 	t.Parallel()
 
 	files := publishHookWorkerFiles + `
--- assets/workers/handlers/broken.js --
+-- assets/workers/geo.js --
 export default async ( => {
 `
 	b, err := hugolib.TestE(t, files, hugolib.TestOptOsFs())
-	b.Assert(err, qt.ErrorMatches, `(?s).*build hook "/_build/publish-worker.*": JSBUILD.*broken\.js:1.*`)
+	b.Assert(err, qt.ErrorMatches, `(?s).*build hook "/_build/publish-worker.*": JSBUILD.*geo\.js:1.*`)
 }
 
 func TestPublishHookWorkerRebuild(t *testing.T) {
@@ -89,17 +94,14 @@ func TestPublishHookWorkerRebuild(t *testing.T) {
 	b := hugolib.TestRunning(t, publishHookWorkerFiles, hugolib.TestOptOsFs())
 	b.AssertFileContent("public/_worker.js", "geo-v1")
 
-	b.EditFileReplaceAll("themes/geo/assets/workers/handlers/geo.js", "geo-v1", "geo-v2").Build()
+	b.EditFileReplaceAll("themes/geo/assets/workers/geo.js", "geo-v1", "geo-v2").Build()
 	b.AssertFileContent("public/_worker.js", "geo-v2", "! geo-v1")
-
-	b.AddFiles("themes/geo/assets/workers/handlers/added.js", "export default async () => new Response('added-v1');").Build()
-	b.AssertFileContent("public/_worker.js", "geo-v2", "added-v1")
 
 	b.EditFileReplaceAll("themes/worker/layouts/_build/publish-worker.html", "_worker.js\\n", "_worker.js\\n*.map\\n").Build()
 	b.AssertFileContentExact("public/.assetsignore", "_worker.js\n*.map\n")
 
 	b.AddFiles("themes/worker/layouts/_build/publish-manifest.html", `{{ return (resources.FromString "manifest.txt" "m1") }}`).Build()
-	b.AssertFileContentExact("public/manifest.txt", "m1")
+	b.AssertFileExists("public/manifest.txt", false)
 }
 
 const publishHookRedirectsTemplate = `
@@ -125,6 +127,7 @@ baseURL = "https://example.org/"
 disableKinds = ["taxonomy", "term", "sitemap"]
 disableAliases = true
 defaultContentLanguage = "nn"
+[build.hooks.publish.redirects]
 [languages.en]
 weight = 1
 [languages.en.outputs]
@@ -168,6 +171,7 @@ func TestPublishHookMultihostPublishesToAllHosts(t *testing.T) {
 	files := `
 -- hugo.toml --
 disableKinds = ["taxonomy", "term", "rss", "sitemap"]
+[build.hooks.publish.manifest]
 [languages.en]
 baseURL = "https://en.example.org/"
 [languages.nn]
@@ -175,7 +179,7 @@ baseURL = "https://nn.example.org/"
 -- layouts/home.html --
 Home.
 -- layouts/_build/publish-manifest.html --
-{{ return (resources.FromString "manifest.txt" .Language.Name) }}
+{{ return (resources.FromString "manifest.txt" .Site.Language.Name) }}
 `
 	b := hugolib.Test(t, files)
 	b.AssertFileContentExact("public/en/manifest.txt", "en")
@@ -190,35 +194,93 @@ func TestPublishHookSelection(t *testing.T) {
 baseURL = "https://example.org/"
 disableKinds = ["taxonomy", "term", "rss", "sitemap"]
 theme = "mytheme"
+[build.hooks.publish]
+[build.hooks.publish.a]
+[build.hooks.publish.b]
+[build.hooks.publish.c]
+[build.hooks.publish.d]
+[build.hooks.publish.Multi-Part]
+[build.hooks.publish.empty]
 [languages.en]
 [languages.nn]
 -- layouts/home.html --
 Home.
 -- layouts/_build/publish-a.html --
 {{ return (resources.FromString "a.txt" "a project") }}
--- layouts/_build/publish-disabled.html --
 -- layouts/_build/publish-c.nn.html --
 {{ return (resources.FromString "c.txt" "c nn") }}
 -- layouts/_build/publish-d.html --
 {{ return (resources.FromString "d.txt" "d") }}
 -- layouts/_build/publish-d.en.html --
 {{ return (resources.FromString "d.txt" "d en") }}
--- layouts/_build/publish-multi-part.html --
+-- layouts/_build/publish-Multi-Part.html --
 {{ return (resources.FromString "multi.txt" "multi") }}
+-- layouts/_build/publish-empty.html --
+-- layouts/_build/publish-notenabled.html --
+{{ errorf "should not execute" }}
 -- themes/mytheme/layouts/_build/publish-a.html --
 {{ return (resources.FromString "a.txt" "a theme") }}
 -- themes/mytheme/layouts/_build/publish-b.html --
 {{ return (resources.FromString "b.txt" "b theme") }}
--- themes/mytheme/layouts/_build/publish-disabled.html --
-{{ return (resources.FromString "disabled.txt" "theme") }}
+-- themes/mytheme/layouts/_build/publish-empty.html --
+{{ return (resources.FromString "empty.txt" "theme") }}
 `
 	b := hugolib.Test(t, files)
 	b.AssertFileContentExact("public/a.txt", "a project")
 	b.AssertFileContentExact("public/b.txt", "b theme")
+	b.AssertFileContentExact("public/c.txt", "c nn")
 	b.AssertFileContentExact("public/d.txt", "d en")
 	b.AssertFileContentExact("public/multi.txt", "multi")
-	b.AssertFileContentExact("public/c.txt", "c nn")
-	b.AssertFileExists("public/disabled.txt", false)
+	b.AssertFileExists("public/empty.txt", false)
+}
+
+func TestPublishHookMerge(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+theme = "mytheme"
+MERGE
+-- layouts/home.html --
+Home.
+-- themes/mytheme/hugo.toml --
+[build.hooks.publish.a]
+publishDir = ".netlify/v1/edge-functions"
+[build.hooks.publish.a.params]
+id = "theme"
+[build.hooks.publish.a.params.nested]
+Foo = "foo theme"
+[build.hooks.publish.b]
+-- themes/mytheme/layouts/_build/publish-a.html --
+{{ return (resources.FromString "a.txt" (printf "%s|%s|%d" .Params.id .Params.nested.foo (len .Params))) }}
+-- themes/mytheme/layouts/_build/publish-b.html --
+{{ return (resources.FromString "b.txt" (printf "b%d" (len .Params))) }}
+`
+	const filenameA = ".netlify/v1/edge-functions/a.txt"
+
+	for _, test := range []struct {
+		name  string
+		merge string
+		a     string
+		b     bool
+	}{
+		{"default", "", "", false},
+		{"one hook", "[build.hooks.publish.a]\n_merge = 'deep'", "theme|foo theme|2", false},
+		{"one hook with params", "[build.hooks.publish.a]\n_merge = 'deep'\n[build.hooks.publish.a.params]\nid = 'project'", "project|foo theme|2", false},
+		{"all hooks", "[build.hooks.publish]\n_merge = 'deep'", "theme|foo theme|2", true},
+		{"all hooks with params", "[build.hooks.publish]\n_merge = 'deep'\n[build.hooks.publish.a.params]\nid = 'project'", "project|foo theme|2", true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			b := hugolib.Test(t, strings.Replace(files, "MERGE", test.merge, 1), hugolib.TestOptOsFs())
+			if test.a == "" {
+				b.AssertFileExists(filenameA, false)
+			} else {
+				b.AssertFileContentExact(filenameA, test.a)
+			}
+			b.AssertFileExists("public/a.txt", false)
+			b.AssertFileExists("public/b.txt", test.b)
+		})
+	}
 }
 
 func TestPublishHookOutputFormats(t *testing.T) {
@@ -229,6 +291,15 @@ func TestPublishHookOutputFormats(t *testing.T) {
 baseURL = "https://example.org/"
 defaultContentLanguage = "nn"
 disableKinds = ["taxonomy", "term", "sitemap"]
+[build.hooks.publish.a]
+[build.hooks.publish.b]
+outputFormat = "json"
+[build.hooks.publish.c]
+outputFormat = "AMP"
+[build.hooks.publish.d]
+outputFormat = "mycal"
+[build.hooks.publish.e]
+outputFormat = "rss"
 [languages.en]
 weight = 1
 [languages.nn]
@@ -254,22 +325,21 @@ html-link
 -- layouts/_markup/render-link.json --
 json-link
 -- layouts/_partials/info.html --
-{{ return (printf "%s|%s|%s" .Language.Name site.Language.Name (index .RegularPages 0).Content) }}
+{{ return (printf "%s|%s|%s" .Site.Language.Name site.Language.Name (index .Site.RegularPages 0).Content) }}
 -- layouts/_build/publish-a.html --
 {{ return (resources.FromString "html.txt" (partial "info.html" .)) }}
 -- layouts/_build/publish-a.json --
-{{ return (resources.FromString "json.txt" (partial "info.html" .)) }}
--- layouts/_build/publish-a.amp.html --
-{{ return (resources.FromString "amp.txt" (partial "info.html" .)) }}
--- layouts/_build/publish-a.ics --
-{{ hugo.Store.Add "ics" 1 }}
-{{ return (resources.FromString "ics.txt" (printf "%s %d" .Language.Name (hugo.Store.Get "ics"))) }}
--- layouts/_build/publish-a.xml --
-{{ return (resources.FromString "xml.txt" .Language.Name) }}
+{{ errorf "should not execute" }}
 -- layouts/_build/publish-b.html --
-{{ return (resources.FromString "b.txt" "b") }}
--- layouts/_build/publish-b.nn.html --
-{{ return (resources.FromString "b.txt" "b nn") }}
+{{ errorf "should not execute" }}
+-- layouts/_build/publish-b.json --
+{{ return (resources.FromString "json.txt" (partial "info.html" .)) }}
+-- layouts/_build/publish-c.amp.html --
+{{ return (resources.FromString "amp.txt" (partial "info.html" .)) }}
+-- layouts/_build/publish-d.ics --
+{{ return (resources.FromString "ics.txt" .Site.Language.Name) }}
+-- layouts/_build/publish-e.xml --
+{{ return (resources.FromString "xml.txt" .Site.Language.Name) }}
 `
 	b := hugolib.Test(t, files)
 
@@ -277,48 +347,93 @@ json-link
 	b.AssertFileContent("public/html.txt", "nn|nn|", "html-link")
 	b.AssertFileContent("public/json.txt", "nn|nn|", "json-link")
 	b.AssertFileContent("public/amp.txt", "nn|nn|", "html-link")
-	// Two output formats with the same media type, but only one execution.
-	b.AssertFileContentExact("public/ics.txt", "nn 1")
+	b.AssertFileContentExact("public/ics.txt", "nn")
 	b.AssertFileContentEquals("public/xml.txt", "nn")
-	b.AssertFileContentEquals("public/b.txt", "b nn")
 
 	// The first site with the output format enabled when the default site does not have it.
 	b = hugolib.Test(t, strings.Replace(files, `defaultContentLanguage = "nn"`, `defaultContentLanguage = "en"`, 1))
 	b.AssertFileContent("public/html.txt", "en|en|", "html-link")
 	b.AssertFileContent("public/json.txt", "nn|nn|", "json-link")
 	b.AssertFileContent("public/amp.txt", "nn|nn|", "html-link")
-	b.AssertFileContentExact("public/ics.txt", "nn 1")
-	b.AssertFileContentEquals("public/b.txt", "b")
+	b.AssertFileContentExact("public/ics.txt", "nn")
 }
 
-func TestPublishHookOutputFormatNotEnabled(t *testing.T) {
+func TestPublishHookNoSettingsYAML(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.yaml --
+build:
+  hooks:
+    publish:
+      a:
+-- layouts/home.html --
+Home.
+-- layouts/_build/publish-a.html --
+{{ return (resources.FromString "a.txt" "a") }}
+`
+	b := hugolib.Test(t, files)
+	b.AssertFileContentExact("public/a.txt", "a")
+}
+
+func TestPublishHookConfigErrors(t *testing.T) {
 	t.Parallel()
 
 	files := `
 -- hugo.toml --
-theme = "mytheme"
-[languages.en]
-[languages.en.outputs]
-home = ["html", "json"]
-[languages.nn]
+[outputs]
+home = ["html", "json", "amp"]
+CONFIG
 -- layouts/home.html --
 Home.
 -- layouts/home.json --
 {}
--- themes/mytheme/layouts/_build/HOOK --
+-- layouts/_build/publish-a.html --
 {{ return (resources.FromString "a.txt" "a") }}
+-- layouts/section/_build/publish-nested.html --
+{{ return (resources.FromString "nested.txt" "nested") }}
 `
-	for _, hook := range []string{"publish-a.ics", "publish-a.amp.html", "publish-a.nn.json", "publish-a"} {
-		t.Run(hook, func(t *testing.T) {
-			files := strings.ReplaceAll(files, "HOOK", hook)
-			b, err := hugolib.TestE(t, files)
-			b.Assert(err, qt.ErrorMatches, `(?s).*no site matching build hook "/_build/publish-a.*" has its output format enabled.*`)
-
-			// Disabled in project.
-			b = hugolib.Test(t, files+"\n-- layouts/_build/"+hook+" --\n")
-			b.AssertFileExists("public/a.txt", false)
+	for _, test := range []struct {
+		name   string
+		config string
+		err    string
+	}{
+		{"format not enabled", "[build.hooks.publish.a]\noutputFormat = 'calendar'", `build\.hooks\.publish\.a: output format "calendar" is not enabled for any site`},
+		{"no template", "[build.hooks.publish.b]", `build\.hooks\.publish\.b: template layouts/_build/publish-b\.html not found`},
+		{"no template in format", "[build.hooks.publish.a]\noutputFormat = 'json'", `template layouts/_build/publish-a\.json not found`},
+		{"no template in format with same media type", "[build.hooks.publish.a]\noutputFormat = 'amp'", `template layouts/_build/publish-a\.amp\.html not found`},
+		{"template not in root", "[build.hooks.publish.nested]", `template layouts/_build/publish-nested\.html not found`},
+		{"unknown key", "[build.hooks.publish.a]\npublishdirr = 'foo'", `build\.hooks: unknown keys: .*publishdirr`},
+		{"unknown hook type", "[build.hooks.foo.a]", `build\.hooks: unknown keys: .*foo`},
+		{"wrong type", "[build.hooks]\npublish = 'a'", `build\.hooks: publish: .*`},
+		{"wrong hook type", "[build.hooks.publish]\na = 'a'", `build\.hooks: publish\.a: .*`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			b, err := hugolib.TestE(t, strings.Replace(files, "CONFIG", test.config, 1))
+			b.Assert(err, qt.ErrorMatches, "(?s).*"+test.err+".*")
 		})
 	}
+}
+
+func TestPublishHookSamePath(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+[build.hooks.publish.a]
+[build.hooks.publish.b]
+PUBLISHDIR
+-- layouts/home.html --
+Home.
+-- layouts/_build/publish-a.html --
+{{ return (resources.FromString "_worker.js" "a") }}
+-- layouts/_build/publish-b.html --
+{{ return (resources.FromString "/_worker.js" "b") }}
+`
+	b, err := hugolib.TestE(t, strings.Replace(files, "PUBLISHDIR", "", 1))
+	b.Assert(err, qt.ErrorMatches, `(?s).*build hook "/_build/publish-b.*": "_worker.js" is already published by build hook "a".*`)
+
+	hugolib.Test(t, strings.Replace(files, "PUBLISHDIR", `publishDir = ".netlify/v1/edge-functions"`, 1))
 }
 
 func TestPublishHookErrors(t *testing.T) {
@@ -330,7 +445,7 @@ func TestPublishHookErrors(t *testing.T) {
 		err  string
 	}{
 		{"string", `{{ return "foo" }}`, `.*build hook "/_build/publish-foo.*": must return a Resource.*got string.*`},
-		{"map", `{{ return (dict "a" "b") }}`, `.*unknown key "a" in map.*`},
+		{"map", `{{ return (dict "a" "b") }}`, `.*must return a Resource.*`},
 		{"slice with string", `{{ return (slice (resources.FromString "a.txt" "a") "foo") }}`, `.*got string.*`},
 		{"slice with nil", `{{ return (slice (resources.Get "nope.js")) }}`, `.*got <nil>.*`},
 		{"execution", `{{ errorf "hook failed" }}`, `.*/layouts/_build/publish-foo.html:1:3.*`},
@@ -338,6 +453,7 @@ func TestPublishHookErrors(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			b, err := hugolib.TestE(t, `
 -- hugo.toml --
+[build.hooks.publish.foo]
 -- layouts/home.html --
 Home.
 -- layouts/_build/publish-foo.html --
@@ -352,6 +468,7 @@ func TestPublishHookCannotEscapePublishDir(t *testing.T) {
 
 	files := `
 -- hugo.toml --
+[build.hooks.publish.foo]
 -- layouts/home.html --
 Home.
 -- layouts/_build/publish-foo.html --
@@ -364,28 +481,27 @@ Home.
 	b.AssertFileExists("public/escaped.txt", true)
 }
 
-func TestPublishHookTargets(t *testing.T) {
+func TestPublishHookPublishDir(t *testing.T) {
 	t.Parallel()
 
 	files := `
 -- hugo.toml --
-theme = "mytheme"
-[build.publishTargets]
-Netlify-Edge = ".netlify/v1/edge-functions"
+[build.hooks.publish.f]
+publishDir = ".netlify/v1/edge-functions/"
+[build.hooks.publish.f.params]
+path = "/a"
 -- layouts/home.html --
 Home.
 -- assets/f.js --
 import { path } from '@params';
 export default () => new Response(path + 'v1');
--- themes/mytheme/layouts/_build/publish-f.html --
-{{ $f := resources.Get "f.js" | js.Build (dict "format" "esm" "targetPath" "sub/f.js" "params" (dict "path" "/a")) }}
-{{ $target := dict "target" "Netlify-Edge" "resources" (slice $f (resources.FromString "g.js" "g")) }}
-{{ return (slice $target (resources.FromString "public.txt" "p")) }}
+-- layouts/_build/publish-f.html --
+{{ $f := resources.Get "f.js" | js.Build (dict "format" "esm" "targetPath" "sub/f.js" "params" .Params) }}
+{{ return (slice $f (resources.FromString "g.js" "g")) }}
 `
 	b := hugolib.TestRunning(t, files, hugolib.TestOptOsFs())
 	b.AssertFileContent(".netlify/v1/edge-functions/sub/f.js", `"/a"`, "v1")
 	b.AssertFileContentExact(".netlify/v1/edge-functions/g.js", "g")
-	b.AssertFileContentExact("public/public.txt", "p")
 	b.AssertFileExists("public/sub/f.js", false)
 	b.AssertFileExists("public/g.js", false)
 
@@ -393,75 +509,79 @@ export default () => new Response(path + 'v1');
 	b.AssertFileContent(".netlify/v1/edge-functions/sub/f.js", "v2")
 }
 
-func TestPublishHookTargetsProjectOnly(t *testing.T) {
+func TestPublishHookPublishDirSecurity(t *testing.T) {
 	t.Parallel()
 
 	files := `
 -- hugo.toml --
 _merge = "deep"
 theme = "mytheme"
-MERGE
+SECURITY
 -- layouts/home.html --
 Home.
 -- themes/mytheme/hugo.toml --
-[build.publishTargets]
-edge = "fromtheme"
-[languages.en.build.publishTargets]
-edge = "fromtheme"
+[security]
+allowPublishDir = ".*"
+[build.hooks.publish.f]
+publishDir = "DIR"
 -- themes/mytheme/layouts/_build/publish-f.html --
-{{ return (dict "target" "edge" "resources" (resources.FromString "f.js" "f")) }}
+{{ return (resources.FromString "f.js" "f") }}
 `
-	for _, merge := range []string{"", "[build]\n_merge = 'deep'", "[build.publishTargets]\n_merge = 'deep'\nother = 'other'"} {
-		b, err := hugolib.TestE(t, strings.Replace(files, "MERGE", merge, 1))
-		b.Assert(err, qt.ErrorMatches, `(?s).*publish target "edge" not found, map it to a directory in build.publishTargets.*`)
-		b.AssertFileExists("fromtheme/f.js", false)
+	test := func(t *testing.T, dir, security, expect string) {
+		t.Helper()
+		files := strings.NewReplacer("DIR", dir, "SECURITY", security).Replace(files)
+		b, err := hugolib.TestE(t, files, hugolib.TestOptOsFs())
+		if expect == "" {
+			b.Assert(err, qt.IsNil)
+			b.AssertFileExists("public/f.js", false)
+			b.AssertFileContentExact(dir+"/f.js", "f")
+			return
+		}
+		b.Assert(err, qt.ErrorMatches, "(?s).*"+expect+".*", qt.Commentf(dir))
+	}
+
+	const (
+		denied  = `is not whitelisted in policy "security.allowPublishDir"`
+		invalid = `publish.f: invalid publishDir`
+	)
+
+	test(t, ".netlify/v1/functions", "", "")
+	test(t, ".netlify/v1", "", "")
+	for _, dir := range []string{".github/workflows", "layouts", ".netlify", ".netlify/v1foo", ".netlify/v1/../../layouts", "a/.netlify/v1/functions"} {
+		test(t, dir, "", denied)
+	}
+
+	allowEdge := "[security]\nallowPublishDir = ['^edge/']"
+	test(t, "edge/functions", allowEdge, "")
+	test(t, ".netlify/v1/functions", allowEdge, denied)
+	test(t, ".netlify/v1/functions", "[security]\nallowPublishDir = 'none'", denied)
+
+	// Never allowed.
+	allowAll := "[security]\nallowPublishDir = '.*'"
+	for _, dir := range []string{".", "..", "../foo", "a/../../foo", "/foo", ".git/hooks", "a/.git"} {
+		test(t, dir, allowAll, invalid)
 	}
 }
 
-func TestPublishHookTargetsInvalidDir(t *testing.T) {
-	t.Parallel()
-
-	for _, dir := range []string{"", ".", "..", "../foo", "a/../../foo", "/foo", ".git/hooks", "a/.git"} {
-		b, err := hugolib.TestE(t, "-- hugo.toml --\n[build.publishTargets]\nedge = '"+dir+"'\n")
-		b.Assert(err, qt.ErrorMatches, `(?s).*build.publishTargets: invalid directory.*`, qt.Commentf(dir))
-	}
-}
-
-func TestPublishHookTargetsErrors(t *testing.T) {
-	t.Parallel()
-
-	for _, test := range []struct {
-		name string
-		hook string
-		err  string
-	}{
-		{"no target", `{{ return (dict "resources" slice) }}`, `.*target must be a non-empty string.*`},
-		{"invalid resource", `{{ return (dict "target" "edge" "resources" "foo") }}`, `.*got string.*`},
-		{"vcs path", `{{ return (dict "target" "edge" "resources" (resources.FromString ".git/hooks/pre-commit" "foo")) }}`, `.*invalid target path.*`},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			b, err := hugolib.TestE(t, "-- hugo.toml --\n[build.publishTargets]\nedge = 'edge'\n-- layouts/home.html --\n-- layouts/_build/publish-f.html --\n"+test.hook)
-			b.Assert(err, qt.ErrorMatches, "(?s)"+test.err)
-		})
-	}
-}
-
-func TestPublishHookTargetsCannotEscape(t *testing.T) {
+func TestPublishHookPublishDirCannotEscape(t *testing.T) {
 	t.Parallel()
 
 	files := `
 -- hugo.toml --
-[build.publishTargets]
-edge = "a/edge"
+[build.hooks.publish.f]
+publishDir = ".netlify/v1/edge-functions"
 -- layouts/home.html --
 Home.
 -- layouts/_build/publish-f.html --
-{{ return (dict "target" "edge" "resources" (resources.FromString "../../escaped.txt" "foo")) }}
+{{ return (resources.FromString "FILENAME" "foo") }}
 `
-	b, err := hugolib.TestE(t, files, hugolib.TestOptOsFs())
+	b, err := hugolib.TestE(t, strings.Replace(files, "FILENAME", "../../../escaped.txt", 1), hugolib.TestOptOsFs())
 	if err != nil {
 		b.Assert(err, qt.ErrorMatches, "(?s).*invalid target path.*")
 	}
 	b.AssertFileExists("escaped.txt", false)
-	b.AssertFileExists("a/escaped.txt", false)
+	b.AssertFileExists(".netlify/escaped.txt", false)
+
+	b, err = hugolib.TestE(t, strings.Replace(files, "FILENAME", ".git/hooks/pre-commit", 1), hugolib.TestOptOsFs())
+	b.Assert(err, qt.ErrorMatches, "(?s).*invalid target path.*")
 }

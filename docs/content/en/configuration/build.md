@@ -14,17 +14,12 @@ This is the default configuration:
 
 {{< code-toggle config=build />}}
 
+`hooks.publish`
+: {{< new-in 0.175.0 />}}
+: (`map`) The [publish build hooks][] to invoke, keyed by name.
+
 `noJSConfigInAssets`
 : (`bool`) Whether to disable writing a `jsconfig.json` file to your `assets` directory. When the [`js.Build`][] function resolves an import to the `assets` directory of a [module](g), Hugo writes this file to map the module paths, so that code editors such as [VS Code][] can find the imported files. Default is `false`.
-
-`publishTargets`
-: {{< new-in 0.175.0 />}}
-: (`map[string]string`) A map of publish target names to directories, used by [publish build hooks][] to publish files outside of the `public` directory. Each directory must be a subdirectory of your project, relative to its root. Hugo does not remove stale files from these directories, and does not write to them when rendering to memory. You can only define this setting in your project configuration; Hugo ignores it in modules. For example:
-
-  {{< code-toggle file=hugo >}}
-  [build.publishTargets]
-  netlify-edge = '.netlify/v1/edge-functions'
-  {{< /code-toggle >}}
 
 `useResourceCacheWhen`
 : (`string`) When to read the results of the [`css.PostCSS`][] and [`css.Sass`][] functions from the [`assets`][] file cache instead of running PostCSS or Dart Sass. One of `never`, `fallback`, or `always`. Default is `fallback`.
@@ -114,6 +109,6 @@ This is the default configuration:
 [`css.Sass`]: /functions/css/sass/
 [`css.TailwindCSS`]: /functions/css/tailwindcss/#project-setup
 [`js.Build`]: /functions/js/build/
-[publish build hooks]: /build-hooks/publish/#publish-targets
+[publish build hooks]: /build-hooks/publish/#configuration
 [removing unused CSS]: /functions/templates/defer/#remove-unused-css
 [search index]: /configuration/search/

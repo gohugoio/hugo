@@ -29,6 +29,10 @@ A value you set for an allowlist replaces the default value rather than adding t
 
   This applies to content that Hugo renders as pages. It does not apply to resources added with the `AddResource` method in content adapters, which are published as is (if configured so).
 
+`allowPublishDir`
+: {{< new-in 0.175.0 />}}
+: (`[]string`) A slice of [regular expressions](g) matching the directories that [publish build hooks][] are allowed to publish to with the `publishDir` setting. Hugo matches each expression against the slash-separated path relative to the root of your project, with a trailing slash. By default, Hugo only allows the directory for build output in Netlify's Frameworks API, `.netlify/v1/`. Regardless of this setting, Hugo denies directories outside of your project and version control directories such as `.git`.
+
 `enableInlineShortcodes`
 : (`bool`) Whether to enable [inline shortcodes][]. Default is `false`.
 
@@ -125,6 +129,7 @@ Learn more about [using environment variables][] to configure your project.
 [classification]: /content-management/formats/#classification
 [inline shortcodes]: /content-management/shortcodes/#inline
 [permission model]: https://nodejs.org/api/permissions.html#permission-model
+[publish build hooks]: /build-hooks/publish/
 [quoting HTML tags]: https://orgmode.org/manual/Quoting-HTML-tags.html#Quoting-HTML-tags-1
 [symbolic links]: /getting-started/directory-structure/#symbolic-links
 [using environment variables]: /configuration/introduction/#environment-variables

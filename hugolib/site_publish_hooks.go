@@ -15,10 +15,12 @@ package hugolib
 
 import (
 	"bytes"
+	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"path"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -31,10 +33,12 @@ import (
 	"github.com/gohugoio/hugo/common/hugio"
 	"github.com/gohugoio/hugo/common/loggers"
 	"github.com/gohugoio/hugo/common/paths"
+	"github.com/gohugoio/hugo/config"
 	"github.com/gohugoio/hugo/helpers"
 	"github.com/gohugoio/hugo/hugofs"
 	"github.com/gohugoio/hugo/output"
 	"github.com/gohugoio/hugo/resources"
+	"github.com/gohugoio/hugo/resources/page"
 	"github.com/gohugoio/hugo/resources/resource"
 	"github.com/gohugoio/hugo/tpl/tplimpl"
 	"github.com/spf13/afero"
@@ -42,14 +46,33 @@ import (
 
 const buildHookPublish = "publish"
 
-// publishHook is a hook template with the site and output format to execute it for.
+// publishHook is a configured hook with the template, site and output format to execute it for.
 type publishHook struct {
+	name      string
+	conf      config.PublishHook
 	ti        *tplimpl.TemplInfo
 	s         *Site
 	formatIdx int // Index into HugoSites.renderFormats.
 }
 
-// executePublishHooks executes the publish build hooks and publishes the resources they return.
+// publishHookContext is the context passed to the publish hook templates.
+type publishHookContext struct {
+	Site   page.Site
+	Params hmaps.Params
+}
+
+// publishHookPaths maps the published filenames to the name of the hook that published them.
+type publishHookPaths map[string]string
+
+func (p publishHookPaths) add(filename, hook string) error {
+	if other, found := p[filename]; found && other != hook {
+		return fmt.Errorf("%q is already published by build hook %q", filename, other)
+	}
+	p[filename] = hook
+	return nil
+}
+
+// executePublishHooks executes the publish build hooks in build.hooks.publish and publishes the resources they return.
 // Each hook is executed once per build.
 func (h *HugoSites) executePublishHooks(l logg.LevelLogger, config *BuildCfg) error {
 	if config.SkipRender || config.PartialReRender {
@@ -66,6 +89,7 @@ func (h *HugoSites) executePublishHooks(l logg.LevelLogger, config *BuildCfg) er
 		logg.Field{Name: "count", Value: len(hooks)},
 	}, "")
 
+	published := make(publishHookPaths)
 	for i, hook := range hooks {
 		// The hooks are grouped by site and output format.
 		if i == 0 || hook.formatIdx != hooks[i-1].formatIdx {
@@ -76,7 +100,7 @@ func (h *HugoSites) executePublishHooks(l logg.LevelLogger, config *BuildCfg) er
 				}
 			}
 		}
-		if err := hook.execute(); err != nil {
+		if err := hook.execute(published); err != nil {
 			return herrors.ImproveRenderErr(err)
 		}
 	}
@@ -84,18 +108,13 @@ func (h *HugoSites) executePublishHooks(l logg.LevelLogger, config *BuildCfg) er
 	return nil
 }
 
-// resolvePublishHooks resolves one hook per name and output format,
+// resolvePublishHooks resolves the template and site for each of the configured hooks,
 // using the default site if it matches, else the first site that does.
-// It fails if there are hooks with a format not in use by any matching site.
+// The hooks returned are grouped by site and output format.
 func (h *HugoSites) resolvePublishHooks() ([]publishHook, error) {
-	templates := h.GetTemplateStore().BuildHooks(buildHookPublish)
-	if len(templates) == 0 {
+	conf := h.Configs.Base.Build.Hooks.Publish
+	if len(conf) == 0 {
 		return nil, nil
-	}
-
-	type nameFormat struct {
-		name   string
-		format string
 	}
 
 	type siteFormats struct {
@@ -115,48 +134,49 @@ func (h *HugoSites) resolvePublishHooks() ([]publishHook, error) {
 		offset += len(s.renderFormats)
 	}
 
-	var (
-		hooks    []publishHook
-		resolved = make(map[nameFormat]bool)
-		// Note that the same file may be stored once per media type.
-		selected  = make(map[string]bool)
-		supported = make(map[string]bool)
-	)
-
-	for _, sf := range sites {
-		s := sf.s
-		for i, f := range s.renderFormats {
-			for _, t := range templates {
-				if s.lookupPublishHook(t.D.Variant2, f, func(ti *tplimpl.TemplInfo) bool { return ti == t }) == nil {
+	resolve := func(name string, conf config.PublishHook) (publishHook, error) {
+		var format output.Format
+		for _, sf := range sites {
+			for i, f := range sf.s.renderFormats {
+				if f.Name != conf.OutputFormat {
 					continue
 				}
-				supported[t.PathInfo.Path()] = true
-
-				key := nameFormat{t.D.Variant2, f.Name}
-				if resolved[key] {
-					continue
-				}
-				resolved[key] = true
-
-				ti := s.lookupPublishHook(t.D.Variant2, f, nil)
-				if pth := ti.PathInfo.Path(); !selected[pth] {
-					selected[pth] = true
-					hooks = append(hooks, publishHook{ti: ti, s: s, formatIdx: sf.offset + i})
+				format = f
+				if ti := sf.s.lookupPublishHook(name, f); ti != nil {
+					return publishHook{name: name, conf: conf, ti: ti, s: sf.s, formatIdx: sf.offset + i}, nil
 				}
 			}
 		}
+		if format.Name == "" {
+			return publishHook{}, fmt.Errorf("output format %q is not enabled for any site", conf.OutputFormat)
+		}
+		suffix := format.MediaType.FirstSuffix.Suffix
+		if format.Name != suffix {
+			suffix = format.Name + "." + suffix
+		}
+		return publishHook{}, fmt.Errorf("template layouts/_build/%s-%s.%s not found", buildHookPublish, name, suffix)
 	}
 
-	for _, t := range templates {
-		if !supported[t.PathInfo.Path()] {
-			return nil, fmt.Errorf("no site matching build hook %q has its output format enabled", t.PathInfo.Path())
+	var hooks []publishHook
+	for _, name := range slices.Sorted(maps.Keys(conf)) {
+		hook, err := resolve(name, conf[name])
+		if err == nil && hook.conf.PublishDir != "" {
+			err = h.Configs.Base.Security.CheckAllowedPublishDir(hook.conf.PublishDir)
 		}
+		if err != nil {
+			return nil, fmt.Errorf("build.hooks.%s.%s: %w", buildHookPublish, name, err)
+		}
+		hooks = append(hooks, hook)
 	}
+
+	slices.SortStableFunc(hooks, func(a, b publishHook) int {
+		return cmp.Compare(a.formatIdx, b.formatIdx)
+	})
 
 	return hooks, nil
 }
 
-func (s *Site) lookupPublishHook(name string, f output.Format, consider func(*tplimpl.TemplInfo) bool) *tplimpl.TemplInfo {
+func (s *Site) lookupPublishHook(name string, f output.Format) *tplimpl.TemplInfo {
 	return s.TemplateStore.LookupPagesLayout(tplimpl.TemplateQuery{
 		Category: tplimpl.CategoryBuild,
 		Desc: tplimpl.TemplateDescriptor{
@@ -166,54 +186,56 @@ func (s *Site) lookupPublishHook(name string, f output.Format, consider func(*tp
 			MediaType:    f.MediaType.Type,
 			IsPlainText:  f.IsPlainText,
 		},
-		Sites:    s.siteVector,
-		Consider: consider,
+		Sites: s.siteVector,
 	})
 }
 
-func (p publishHook) execute() error {
+func (p publishHook) execute(published publishHookPaths) error {
 	store := p.s.TemplateStore
 	ctx := store.PrepareTopLevelRenderCtx(context.Background(), nil)
-	val, err := store.ExecuteWithReturn(ctx, p.ti, io.Discard, p.s.siteWrapped)
+	val, err := store.ExecuteWithReturn(ctx, p.ti, io.Discard, publishHookContext{Site: p.s.siteWrapped, Params: p.conf.Params})
 	if err != nil {
 		return err
 	}
-	if err := p.publish(val); err != nil {
+	if err := forEachPublishHookValue(val, func(v any) error { return p.publish(v, published) }); err != nil {
 		return fmt.Errorf("build hook %q: %w", p.ti.PathInfo.Path(), err)
 	}
 	return nil
 }
 
-// publish publishes v, which must be one of:
-//
-//   - a Resource, published to the publish directory.
-//   - a map with a target, one of the keys in build.publishTargets, and the resources to publish to it.
-//   - a slice of any of the above.
-func (p publishHook) publish(v any) error {
-	return forEachPublishHookValue(v, func(v any) error {
-		m, err := hmaps.ToStringMapE(v)
-		if err != nil {
-			return publishHookResource(v, resource.Source.Publish)
-		}
-		for k := range m {
-			if k != "target" && k != "resources" {
-				return fmt.Errorf("unknown key %q in map, must be one of target or resources", k)
+// publish publishes v, which must be a Resource, to the hook's publishDir if set, else to the publish directory.
+func (p publishHook) publish(v any, published publishHookPaths) (err error) {
+	r, ok := v.(publishHookResource)
+	if !ok {
+		return fmt.Errorf("must return a Resource that can be published, or a slice of these, got %T", v)
+	}
+
+	// Transformation errors are raised as panics, normally recovered by the template execution.
+	defer func() {
+		if rec := recover(); rec != nil {
+			rerr, ok := rec.(error)
+			if !ok {
+				panic(rec)
 			}
+			err = rerr
 		}
-		target, _ := m["target"].(string)
-		if target == "" {
-			return errors.New("target must be a non-empty string")
-		}
-		dir, found := p.s.h.Configs.Base.Build.PublishTargets[strings.ToLower(target)]
-		if !found {
-			return fmt.Errorf("publish target %[1]q not found, map it to a directory in build.publishTargets in your project config, e.g. %[1]s = \"path/to/dir\"", target)
-		}
-		return forEachPublishHookValue(m["resources"], func(v any) error {
-			return publishHookResource(v, func(r resource.Source) error {
-				return p.s.h.publishToTarget(filepath.FromSlash(dir), r)
-			})
-		})
-	})
+	}()
+
+	name := strings.TrimLeft(resources.InternalResourceTargetPath(r), "/")
+	if err := published.add(path.Join(p.conf.PublishDir, name), p.name); err != nil {
+		return err
+	}
+
+	if p.conf.PublishDir == "" {
+		return r.Publish()
+	}
+	return p.s.h.publishToDir(filepath.FromSlash(p.conf.PublishDir), filepath.FromSlash(name), r)
+}
+
+type publishHookResource interface {
+	resource.Resource
+	resource.Source
+	hugio.ReadSeekCloserProvider
 }
 
 func forEachPublishHookValue(v any, handle func(v any) error) error {
@@ -233,48 +255,19 @@ func forEachPublishHookValue(v any, handle func(v any) error) error {
 	return handle(v)
 }
 
-func publishHookResource(v any, publish func(resource.Source) error) (err error) {
-	r, ok := v.(resource.Source)
-	if !ok {
-		return fmt.Errorf("must return a Resource that can be published, a map with target and resources, or a slice of these, got %T", v)
-	}
-
-	// Transformation errors are raised as panics, normally recovered by the template execution.
-	defer func() {
-		if rec := recover(); rec != nil {
-			rerr, ok := rec.(error)
-			if !ok {
-				panic(rec)
-			}
-			err = rerr
-		}
-	}()
-
-	return publish(r)
-}
-
-// publishToTarget writes r to dir, which is relative to the working directory.
-func (h *HugoSites) publishToTarget(dir string, r resource.Source) error {
+// publishToDir writes r to name in dir, which is relative to the working directory.
+func (h *HugoSites) publishToDir(dir, name string, r hugio.ReadSeekCloserProvider) error {
 	if hugofs.IsOsFs(h.Fs.Source) && !hugofs.IsOsFs(h.Fs.PublishDir) {
 		// Rendering to memory.
 		return nil
 	}
 
-	rr, ok := r.(interface {
-		resource.Resource
-		hugio.ReadSeekCloserProvider
-	})
-	if !ok {
-		return fmt.Errorf("%T can not be published to a target", r)
-	}
-
-	name := filepath.FromSlash(strings.TrimLeft(resources.InternalResourceTargetPath(rr), "/"))
 	if !filepath.IsLocal(name) || paths.HasVCSElement(name) {
 		return fmt.Errorf("invalid target path %q", name)
 	}
 	filename := filepath.Join(dir, name)
 
-	f, err := rr.ReadSeekCloser()
+	f, err := r.ReadSeekCloser()
 	if err != nil {
 		return err
 	}

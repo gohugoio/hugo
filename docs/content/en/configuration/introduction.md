@@ -290,7 +290,7 @@ A root-level `_merge` set to `none` disables merging of module configuration ent
 
 ### Security implications
 
-Most configuration categories default to a `none` merge strategy specifically to protect your project from third-party modules. Hugo never merges the `security`, `newContentEditor`, and `build.publishTargets` settings from modules, regardless of the `_merge` value, so you must define them in your project configuration.
+Most configuration categories default to a `none` merge strategy specifically to protect your project from third-party modules. Hugo never merges the `security` and `newContentEditor` settings from modules, regardless of the `_merge` value, so you must define them in your project configuration.
 
 > [!WARNING]
 > Setting `_merge` to `shallow` or `deep` removes that protection, whether applied directly to a security-sensitive key such as `markup`, or set at the root of your configuration to change the default for every key. A root-level `_merge` set to `deep` also allows modules to set general settings that your project configuration does not define, including the legacy `enableInlineShortcodes` setting, which enables inline shortcodes. Only use a permissive `_merge` value for these keys if you trust every module in your project.

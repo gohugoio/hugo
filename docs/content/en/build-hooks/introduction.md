@@ -31,6 +31,8 @@ layouts/
 
 Hugo selects build hook templates using the [template lookup order][], the same way it selects [render hook templates][] and [shortcode templates][]. Place a `_build` directory at any level of the `layouts` directory to limit a hook to pages in a given section, and include page kind, custom layout, output format, or language identifiers in the file name as needed.
 
+Hugo only invokes [publish][] hooks that you enable in your configuration.
+
 [Publish]: /build-hooks/publish/
 [Search metadata]: /build-hooks/search-meta/
 [`return`]: /functions/go-template/return/
