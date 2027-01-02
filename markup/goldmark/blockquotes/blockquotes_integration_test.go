@@ -283,3 +283,33 @@ title: p1
 	b = hugolib.Test(t, files)
 	b.AssertFileContent("public/p1/index.html", want)
 }
+
+// See issue 15846.
+func TestBlockquoteAlertTitleWithHardWraps(t *testing.T) {
+	t.Parallel()
+
+	files := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+[markup.goldmark.renderer]
+hardWraps = true
+-- content/_index.md --
+---
+title: "Home"
+---
+> [!NOTE]
+> Useful information for readers.
+-- layouts/home.html --
+{{ .Content }}
+-- layouts/_markup/render-blockquote.html --
+{{ if eq .Type "alert" }}
+  <blockquote class="alert alert-{{ .AlertType }}">
+    <p class="alert-heading">{{ with .AlertTitle }}{{ . }}{{ else }}{{ title .AlertType }}{{ end }}</p>
+    {{ .Text }}
+  </blockquote>
+{{ end }}
+`
+
+	b := hugolib.Test(t, files)
+	b.AssertFileContent("public/index.html", `<p class="alert-heading">Note</p>`)
+}
