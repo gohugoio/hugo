@@ -1300,6 +1300,7 @@ func (c *hugoBuilder) reloadConfig() error {
 		c.conf = nil
 		newConf, err := c.r.ConfigFromConfig(configKey{counter: c.r.configVersionID.Load()}, conf)
 		if err != nil {
+			c.conf = oldConf
 			return err
 		}
 		sameLen := len(oldConf.configs.Languages) == len(newConf.configs.Languages)
