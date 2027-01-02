@@ -25,6 +25,7 @@ import (
 	qt "github.com/frankban/quicktest"
 )
 
+// TestMerge verifies the map merge behavior. See issue 15842.
 func TestMerge(t *testing.T) {
 	ns := newNs()
 
@@ -71,6 +72,15 @@ func TestMerge(t *testing.T) {
 				map[string]any{"a": 1, "b": map[string]any{"d": 1, "e": 2}},
 			},
 			map[string]any{"a": 1, "b": map[string]any{"d": 1, "e": 2, "f": 3}, "c": 3},
+			false,
+		},
+		{
+			"nested case insensitive key preserves destination casing",
+			[]any{
+				map[string]any{"Settings": map[string]any{"default": true}},
+				map[string]any{"settings": map[string]any{"custom": true}},
+			},
+			map[string]any{"settings": map[string]any{"default": true, "custom": true}},
 			false,
 		},
 		{
@@ -265,15 +275,18 @@ func TestCaseInsensitiveMapLookup(t *testing.T) {
 
 	var found bool
 
-	a, found := caseInsensitiveLookup(m1, reflect.ValueOf("A"))
+	aKey, a, found := caseInsensitiveLookup(m1, reflect.ValueOf("A"))
 	c.Assert(found, qt.Equals, true)
+	c.Assert(aKey.Interface(), qt.Equals, "a")
 	c.Assert(a.Interface(), qt.Equals, 1)
 
-	b, found := caseInsensitiveLookup(m1, reflect.ValueOf("b"))
+	bKey, b, found := caseInsensitiveLookup(m1, reflect.ValueOf("b"))
 	c.Assert(found, qt.Equals, true)
+	c.Assert(bKey.Interface(), qt.Equals, "B")
 	c.Assert(b.Interface(), qt.Equals, 2)
 
-	two, found := caseInsensitiveLookup(m2, reflect.ValueOf(2))
+	twoKey, two, found := caseInsensitiveLookup(m2, reflect.ValueOf(2))
 	c.Assert(found, qt.Equals, true)
+	c.Assert(twoKey.Interface(), qt.Equals, 2)
 	c.Assert(two.Interface(), qt.Equals, 2)
 }

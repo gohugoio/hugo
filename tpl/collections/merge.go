@@ -68,11 +68,11 @@ func (ns *Namespace) merge(src, dst any) (any, error) {
 	return mergeMap(vdst, vsrc).Interface(), nil
 }
 
-func caseInsensitiveLookup(m, k reflect.Value) (reflect.Value, bool) {
+func caseInsensitiveLookup(m, k reflect.Value) (reflect.Value, reflect.Value, bool) {
 	if m.Type().Key().Kind() != reflect.String || k.Kind() != reflect.String {
 		// Fall back to direct lookup.
 		v := m.MapIndex(k)
-		return v, hreflect.IsTruthfulValue(v)
+		return k, v, hreflect.IsTruthfulValue(v)
 	}
 
 	k2 := reflect.New(m.Type().Key()).Elem()
@@ -81,11 +81,11 @@ func caseInsensitiveLookup(m, k reflect.Value) (reflect.Value, bool) {
 	for iter.Next() {
 		k2.SetIterKey(iter)
 		if strings.EqualFold(k.String(), k2.String()) {
-			return iter.Value(), true
+			return iter.Key(), iter.Value(), true
 		}
 	}
 
-	return reflect.Value{}, false
+	return reflect.Value{}, reflect.Value{}, false
 }
 
 func mergeMap(dst, src reflect.Value) reflect.Value {
@@ -115,7 +115,7 @@ func mergeMap(dst, src reflect.Value) reflect.Value {
 		sv.SetIterValue(iter)
 		k.SetIterKey(iter)
 
-		dv, found := caseInsensitiveLookup(dst, k)
+		dstKey, dv, found := caseInsensitiveLookup(dst, k)
 
 		if found {
 			// If both are the same map key type, merge.
@@ -133,7 +133,7 @@ func mergeMap(dst, src reflect.Value) reflect.Value {
 				}
 
 				if dve.Type().Key() == sve.Type().Key() {
-					out.SetMapIndex(k, mergeMap(dve, sve))
+					out.SetMapIndex(dstKey, mergeMap(dve, sve))
 				}
 			}
 		} else {
