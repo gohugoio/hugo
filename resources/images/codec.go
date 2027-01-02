@@ -331,15 +331,18 @@ func (d *Codec) DecodeConfig(f Format, r io.Reader) (image.Config, string, error
 func (d *Codec) decodeConfig(f Format, r io.Reader, withFrameCount bool) (image.Config, int, string, error) {
 	rs, isSeeker := r.(io.ReadSeeker)
 	rr := toPeekReader(r)
-	format, err := formatFromImage(rr)
+	detectedFormat, err := formatFromImage(rr)
 	if err != nil {
 		return image.Config{}, 0, "", err
 	}
+	format := detectedFormat
 	if format == 0 {
 		format = f
 	}
 	r = rr
-	if mf := format.toImageMetaConfigFormat(withFrameCount); mf != -1 {
+	// Only use imagemeta when the file signature actually matches the format;
+	// otherwise non-PNG payloads (e.g. a JPEG named .png) return 0x0 without error.
+	if mf := detectedFormat.toImageMetaConfigFormat(withFrameCount); mf != -1 {
 		if !isSeeker {
 			// Note that this reads the entire image into memory.
 			rs, err = hugio.NewReadSeekerNoOpCloserFromReader(r)
@@ -394,6 +397,8 @@ const (
 	magicWebp = "RIFF????WEBPVP8"
 	// The GIF file header is 6 bytes long and starts with "GIF87a" or "GIF89a".
 	magicGif = "GIF8???"
+	// The PNG file header is 8 bytes long.
+	magicPng = "\x89PNG\r\n\x1a\n"
 )
 
 var (
@@ -410,6 +415,7 @@ type magicFormat struct {
 var magicFormats = []magicFormat{
 	{magic: magicWebp, format: WEBP},
 	{magic: magicGif, format: GIF},
+	{magic: magicPng, format: PNG},
 }
 
 // formatFromImage determines the image format from the magic bytes.
