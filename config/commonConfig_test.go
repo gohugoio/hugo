@@ -32,7 +32,8 @@ func TestBuild(t *testing.T) {
 		"useResourceCacheWhen": "always",
 	})
 
-	b := DecodeBuildConfig(v)
+	b, err := DecodeBuildConfig(v)
+	c.Assert(err, qt.IsNil)
 
 	c.Assert(b.UseResourceCacheWhen, qt.Equals, "always")
 
@@ -40,7 +41,8 @@ func TestBuild(t *testing.T) {
 		"useResourceCacheWhen": "foo",
 	})
 
-	b = DecodeBuildConfig(v)
+	b, err = DecodeBuildConfig(v)
+	c.Assert(err, qt.IsNil)
 
 	c.Assert(b.UseResourceCacheWhen, qt.Equals, "fallback")
 
@@ -150,7 +152,8 @@ status = 301
 func TestBuildConfigCacheBusters(t *testing.T) {
 	c := qt.New(t)
 	cfg := New()
-	conf := DecodeBuildConfig(cfg)
+	conf, err := DecodeBuildConfig(cfg)
+	c.Assert(err, qt.IsNil)
 	l := loggers.NewDefault()
 	c.Assert(conf.CompileConfig(l), qt.IsNil)
 
@@ -187,7 +190,8 @@ func TestBuildConfigCacheBusterstTailwindSetup(t *testing.T) {
 		},
 	})
 
-	conf := DecodeBuildConfig(cfg)
+	conf, err := DecodeBuildConfig(cfg)
+	c.Assert(err, qt.IsNil)
 	l := loggers.NewDefault()
 	c.Assert(conf.CompileConfig(l), qt.IsNil)
 
@@ -206,7 +210,8 @@ func TestBuildConfigCacheBustersMultipleCaptureGroups(t *testing.T) {
 			{"source": `(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\.txt`, "target": `$10$1`},
 		},
 	})
-	conf := DecodeBuildConfig(cfg)
+	conf, err := DecodeBuildConfig(cfg)
+	c.Assert(err, qt.IsNil)
 	l := loggers.NewDefault()
 	c.Assert(conf.CompileConfig(l), qt.IsNil)
 	m, err := conf.MatchCacheBuster(l, "assets/foo/bar.json")

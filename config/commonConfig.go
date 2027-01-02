@@ -14,16 +14,21 @@
 package config
 
 import (
+	"cmp"
 	"fmt"
+	"maps"
 	"net/http"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 
 	"github.com/bep/logg"
 	"github.com/gobwas/glob"
+	"github.com/gohugoio/hugo/common/hmaps"
 	"github.com/gohugoio/hugo/common/hstrings"
 	"github.com/gohugoio/hugo/common/loggers"
+	"github.com/gohugoio/hugo/common/paths"
 	"github.com/gohugoio/hugo/common/predicate"
 	"github.com/gohugoio/hugo/common/types"
 	"github.com/gohugoio/hugo/hugofs/hglob"
@@ -120,6 +125,91 @@ type BuildConfig struct {
 
 	// Removes files from the publish directory that are not found in the static source.
 	CleanDestinationDir CleanDestinationDir
+
+	// Build hooks to execute.
+	Hooks BuildHooks
+}
+
+// BuildHooks configures the build hooks that need to be enabled.
+type BuildHooks struct {
+	// Publish hooks by name. The hook "foo" executes the template layouts/_build/publish-foo.html.
+	Publish map[string]PublishHook
+}
+
+// PublishHook configures a publish build hook.
+type PublishHook struct {
+	// The name of the output format to execute the template in. Default is html.
+	OutputFormat string
+
+	// The directory to publish to, relative to the working directory.
+	// Must be allowed by security.allowPublishDir.
+	// Default is the site's publish directory.
+	PublishDir string
+
+	// Params passed to the template.
+	Params hmaps.Params
+}
+
+func (p *PublishHook) init() error {
+	p.OutputFormat = cmp.Or(strings.ToLower(p.OutputFormat), "html")
+	p.Params = hmaps.CleanConfigStringMap(p.Params)
+	if p.Params == nil {
+		p.Params = hmaps.Params{}
+	}
+	if p.PublishDir == "" {
+		return nil
+	}
+	dir := filepath.Clean(filepath.FromSlash(p.PublishDir))
+	if dir == "." || !filepath.IsLocal(dir) || paths.HasVCSElement(dir) {
+		return fmt.Errorf("invalid publishDir %q: must be a subdirectory of the project", p.PublishDir)
+	}
+	p.PublishDir = filepath.ToSlash(dir)
+	return nil
+}
+
+func decodeBuildHooks(v any) (BuildHooks, error) {
+	var hooks BuildHooks
+	m, err := hmaps.ToStringMapE(v)
+	if err != nil {
+		return hooks, err
+	}
+	m = maps.Clone(hmaps.CleanConfigStringMap(m))
+	if v, found := m["publish"]; found {
+		publish, err := hmaps.ToStringMapE(v)
+		if err != nil {
+			return hooks, fmt.Errorf("publish: %w", err)
+		}
+		publish = maps.Clone(hmaps.CleanConfigStringMap(publish))
+		for name, v := range publish {
+			if v == nil {
+				// Enabled without any settings in e.g. YAML.
+				publish[name] = map[string]any{}
+				continue
+			}
+			hook, err := hmaps.ToStringMapE(v)
+			if err != nil {
+				return hooks, fmt.Errorf("publish.%s: %w", name, err)
+			}
+			publish[name] = hmaps.CleanConfigStringMap(hook)
+		}
+		m["publish"] = publish
+	}
+
+	info, err := mapstruct.DecodeInto(m, &hooks)
+	if err != nil {
+		return hooks, err
+	}
+	// Be strict. E.g. a misspelled publishDir would make the files public.
+	if len(info.Unknown) > 0 {
+		return hooks, fmt.Errorf("unknown keys: %s", strings.Join(info.Unknown, ", "))
+	}
+	for name, hook := range hooks.Publish {
+		if err := hook.init(); err != nil {
+			return hooks, fmt.Errorf("publish.%s: %w", name, err)
+		}
+		hooks.Publish[name] = hook
+	}
+	return hooks, nil
 }
 
 // CleanDestinationDir configures the removal of stale files from the publish directory.
@@ -216,12 +306,12 @@ func (b *BuildConfig) CompileConfig(logger loggers.Logger) error {
 	return nil
 }
 
-func DecodeBuildConfig(cfg Provider) BuildConfig {
+func DecodeBuildConfig(cfg Provider) (BuildConfig, error) {
 	m := cfg.GetStringMap("build")
 
 	b := mapstruct.Clone(defaultBuild)
 	if m == nil {
-		return b
+		return b, nil
 	}
 
 	// writeStats was a bool <= v0.115.0.
@@ -231,9 +321,19 @@ func DecodeBuildConfig(cfg Provider) BuildConfig {
 		}
 	}
 
+	if v, ok := m["hooks"]; ok {
+		hooks, err := decodeBuildHooks(v)
+		if err != nil {
+			return b, fmt.Errorf("failed to decode build.hooks: %w", err)
+		}
+		m = maps.Clone(m)
+		delete(m, "hooks")
+		b.Hooks = hooks
+	}
+
 	_, err := mapstruct.DecodeInto(m, &b)
 	if err != nil {
-		return b
+		return b, nil
 	}
 
 	b.UseResourceCacheWhen = strings.ToLower(b.UseResourceCacheWhen)
@@ -242,7 +342,7 @@ func DecodeBuildConfig(cfg Provider) BuildConfig {
 		b.UseResourceCacheWhen = "fallback"
 	}
 
-	return b
+	return b, nil
 }
 
 // SitemapConfig configures the sitemap to be generated.

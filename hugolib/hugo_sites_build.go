@@ -230,6 +230,10 @@ func (h *HugoSites) Build(config BuildCfg, events ...fsnotify.Event) (err error)
 			h.SendError(fmt.Errorf("renderDeferred: %w", err))
 		}
 
+		if err := h.executePublishHooks(infol, conf); err != nil {
+			h.SendError(fmt.Errorf("publish hooks: %w", err))
+		}
+
 		// This needs to be done after the deferred rendering to get complete template usage coverage.
 		if err := h.printUnusedTemplatesOnce(); err != nil {
 			h.SendError(fmt.Errorf("printPathWarnings: %w", err))

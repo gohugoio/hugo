@@ -137,8 +137,9 @@ var allDecoderSetups = map[string]decodeWeight{
 	"build": {
 		key: "build",
 		decode: func(d decodeWeight, p decodeConfig) error {
-			p.c.Build = config.DecodeBuildConfig(p.p)
-			return nil
+			var err error
+			p.c.Build, err = config.DecodeBuildConfig(p.p)
+			return err
 		},
 		getCompiler: func(c *Config) configCompiler {
 			return &c.Build

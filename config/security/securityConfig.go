@@ -82,6 +82,8 @@ var DefaultConfig = Config{
 	// Everything else is allowed because Whitelist treats a deny-only list as
 	// "allow anything not denied".
 	AllowContent: MustNewWhitelist("! ^text/html$", "! ^text/org$"),
+	// The directory for build output in Netlify's Frameworks API.
+	AllowPublishDir: MustNewWhitelist(`^\.netlify/v1/`),
 }
 
 // Config is the top level security config.
@@ -105,6 +107,11 @@ type Config struct {
 	// "text/html"). text/html is denied by default because Hugo emits the
 	// body verbatim.
 	AllowContent Whitelist `json:"allowContent"`
+
+	// AllowPublishDir restricts the directories that publish build hooks
+	// can write to outside of the publish directory. Matched against the slash
+	// separated path relative to the working directory, with a trailing slash.
+	AllowPublishDir Whitelist `json:"allowPublishDir"`
 
 	// Allow inline shortcodes
 	EnableInlineShortcodes bool `json:"enableInlineShortcodes"`
@@ -390,6 +397,18 @@ func (c Config) CheckAllowedContent(mediaType string) error {
 		return &AccessDeniedError{
 			name:     mediaType,
 			path:     "security.allowContent",
+			policies: c.ToTOML(),
+		}
+	}
+	return nil
+}
+
+// CheckAllowedPublishDir checks dir, which must be a clean and slash separated path relative to the working directory.
+func (c Config) CheckAllowedPublishDir(dir string) error {
+	if !c.AllowPublishDir.Accept(dir + "/") {
+		return &AccessDeniedError{
+			name:     dir,
+			path:     "security.allowPublishDir",
 			policies: c.ToTOML(),
 		}
 	}
