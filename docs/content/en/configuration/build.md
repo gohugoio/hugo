@@ -14,10 +14,6 @@ This is the default configuration:
 
 {{< code-toggle config=build />}}
 
-`hooks.publish`
-: {{< new-in 0.175.0 />}}
-: (`map`) The [publish build hooks][] to invoke, keyed by name.
-
 `noJSConfigInAssets`
 : (`bool`) Whether to disable writing a `jsconfig.json` file to your `assets` directory. When the [`js.Build`][] function resolves an import to the `assets` directory of a [module](g), Hugo writes this file to map the module paths, so that code editors such as [VS Code][] can find the imported files. Default is `false`.
 
@@ -109,6 +105,5 @@ This is the default configuration:
 [`css.Sass`]: /functions/css/sass/
 [`css.TailwindCSS`]: /functions/css/tailwindcss/#project-setup
 [`js.Build`]: /functions/js/build/
-[publish build hooks]: /build-hooks/publish/#configuration
 [removing unused CSS]: /functions/templates/defer/#remove-unused-css
 [search index]: /configuration/search/
