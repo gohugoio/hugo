@@ -13,11 +13,12 @@ cd project
 
 # toJSON
 hugo convert toJSON -o output/json
-stdout 'processing 6 content files'
+stdout 'processing 7 content files'
 ! stderr .
 grep '^{' output/json/content/json.fr.md
 grep '^{' output/json/content/toml.en.md
 grep '^{' output/json/content/yaml.md
+grep 'No front matter content' output/json/content/no-front-matter.md
 grep '^{' output/json/content/bundle/index.en.md
 grep '^{' output/json/content/bundle/index.fr.md
 grep '^{' output/json/internal/internal-mount.md
@@ -28,11 +29,12 @@ exists output/json/content/_content.gotmpl
 
 # toTOML
 hugo convert toTOML -o output/toml
-stdout 'processing 6 content files'
+stdout 'processing 7 content files'
 ! stderr .
 grep '^\+\+\+' output/toml/content/json.fr.md
 grep '^\+\+\+' output/toml/content/toml.en.md
 grep '^\+\+\+' output/toml/content/yaml.md
+grep 'No front matter content' output/toml/content/no-front-matter.md
 grep '^\+\+\+' output/toml/content/bundle/index.en.md
 grep '^\+\+\+' output/toml/content/bundle/index.fr.md
 grep '^\+\+\+' output/toml/internal/internal-mount.md
@@ -43,11 +45,12 @@ exists output/toml/content/_content.gotmpl
 
 # toYAML
 hugo convert toYAML -o output/yaml
-stdout 'processing 6 content files'
+stdout 'processing 7 content files'
 ! stderr .
 grep '^---' output/yaml/content/json.fr.md
 grep '^---' output/yaml/content/toml.en.md
 grep '^---' output/yaml/content/yaml.md
+grep 'No front matter content' output/yaml/content/no-front-matter.md
 grep '^---' output/yaml/content/bundle/index.en.md
 grep '^---' output/yaml/content/bundle/index.fr.md
 grep '^---' output/yaml/internal/internal-mount.md
@@ -103,6 +106,8 @@ sites:
     languages: ['**']
 ---
 YAML content
+-- project/content/no-front-matter.md --
+No front matter content
 -- project/content/bundle/index.en.md --
 ---
 title: Bundle EN
